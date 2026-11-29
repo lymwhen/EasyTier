@@ -1141,8 +1141,8 @@ async function doCreateSession(w: SortedWolDevice) {
   const others = snapshot ? otherUserNames(snapshot, user) : []
   const subtitle = others.length
     ? (locale.value === 'cn'
-        ? `当前登录的是 ${others.join('、')}；继续将以 ${user} 静默 RDP 登录，对方的会话会被断开（其进程不会被结束）。`
-        : `${others.join(', ')} is signed in now. Continuing signs in as ${user} via a silent RDP login and disconnects that session (its processes keep running).`)
+        ? `当前登录的是 ${others.join('、')}；继续将以 ${user} 静默 RDP 登录。单会话系统会断开对方会话（其进程不结束）；已启用多会话（如 RDPWrap）时互不影响。`
+        : `${others.join(', ')} is signed in now. Continuing signs in as ${user} via a silent RDP login. A single-session host disconnects that session (its processes keep running); multi-session hosts (e.g. RDPWrap) are unaffected.`)
     : (locale.value === 'cn'
         ? '将通过路由器代理发起一次静默 RDP 登录创建桌面会话；若您正在观看该桌面，视图会被短暂接管。'
         : 'A silent RDP login via the router agent creates the desktop session. An open remote view may be briefly taken over.')
