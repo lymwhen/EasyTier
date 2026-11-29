@@ -9,8 +9,9 @@ import Dialog from 'primevue/dialog'
 import Textarea from 'primevue/textarea'
 import pkg from '~/../package.json'
 import { bootstrapAndroidStorageKeepLocal } from '~/composables/android_compat'
-import { collectNetworkInfo, deleteNetworkInstance, generateNetworkConfig, httpCancel, httpGet, httpPost, initRpcConnection, luciGetLastPath, luciProxyStart, luciProxyStop, parseNetworkConfig, runNetworkInstance, updateNetworkConfigState } from '~/composables/backend'
+import { collectNetworkInfo, deleteNetworkInstance, generateNetworkConfig, httpCancel, httpRequest, initRpcConnection, luciGetLastPath, luciProxyStart, luciProxyStop, parseNetworkConfig, runNetworkInstance, updateNetworkConfigState } from '~/composables/backend'
 import {
+  agentJson,
   type AgentTask,
   type AppCommand,
   commandKeyFor,
@@ -28,18 +29,26 @@ import { loadLastNetworkInstanceId, saveLastNetworkInstanceId } from '~/composab
 import { listenGlobalEvents } from '~/composables/event'
 import { initMobileVpnService } from '~/composables/mobile_vpn'
 import { resolveTheme, applyTheme as setTheme } from '~/composables/theme'
+import { type AgentSessionSnapshot, otherUserNames, userSessions } from '~/composables/wol_sessions'
 import {
+  applyWolAuthError,
   applyWolFailure,
   applyWolRouterFailure,
   applyWolRouterSuccess,
   applyWolSuccess,
   createWolDeviceStatus,
+  createWolIntent,
   createWolRouterStatus,
   effectiveWolState,
   forceWolOffline,
   markWolChecking,
+  wolIntentExpired,
+  wolIntentPhase,
+  WOL_SHUTDOWN_OFFLINE_HITS,
   type WolDeviceStatus,
   type WolEffectiveState,
+  type WolIntent,
+  type WolIntentKind,
   type WolRouterStatus,
   type WolStatusResponse,
 } from '~/composables/wol_status'
@@ -168,9 +177,9 @@ const T: Record<string, [string, string]> = {
   helpBackupTitle: ['Import & Export', '配置导入导出'],
   helpBackupDesc: ['In Settings > Configuration Info, you can export all WOL devices, network profiles, and router configs to the clipboard with one tap (compressed ETGC:2:...), or import from clipboard to restore. Perfect for switching phones or sharing configs.', '在设置页的「配置信息」中，可将 WOL 设备、网络配置、路由器配置一键导出到剪贴板（压缩编码 ETGC:2:...），也可从剪贴板导入恢复。更换手机或分享给他人时无需重新配置。'],
   helpCfgTitle: ['Config Example', '配置示例'],
-  helpWolParams: ['name — Device display name, customize freely\nmac — MAC address for sending WOL magic packets\nip — PC LAN IP for status detection and shutdown\ninterface — Router network interface for sending WOL (e.g. br-lan)\nrouter_ip — Router LAN IP for wake requests and path detection\nagent_port — wol-agent listening port (default 32249)\\ncommand_token — Bearer token for remote command execution, must match the agent config.toml\\ncommands — optional inline-table array of custom commands for this device, e.g. commands = [ { name = "Ping", command = "ping -n 4 127.0.0.1", mode = "INSTANT" } ] (mode INSTANT or LONG_RUNNING)', 'name — 设备显示名称，可自由设置\nmac — MAC 地址，用于发送 WOL 魔术包\nip — 电脑局域网 IP，用于状态检测和关机\ninterface — 路由器上发送 WOL 包的网口（如 br-lan）\nrouter_ip — 路由器 IP，唤醒请求目标和路径模式判断\nagent_port — wol-agent 监听端口（默认 32249）\\ncommand_token — 远程命令接口的 Bearer 令牌，需与电脑端 Agent 的 config.toml 一致\\ncommands — 可选，本设备的自定义命令内联表数组，如 commands = [ { name = "Ping", command = "ping -n 4 127.0.0.1", mode = "INSTANT" } ]（mode 为 INSTANT 或 LONG_RUNNING）'],
+  helpWolParams: ['name — Device display name, customize freely\nmac — MAC address for sending WOL magic packets\nip — PC LAN IP for status detection and shutdown\ninterface — Router network interface for sending WOL (e.g. br-lan)\nrouter_ip — Router LAN IP for wake requests and path detection\nagent_port — wol-agent listening port (default 32249)\\ntoken — Bearer token for every PC-agent API (status/stats/shutdown/commands), must match token in the agent config.toml\\nrdp_user / rdp_password — Windows credentials used by the "Create session" button through the router agent\\ncommands — optional inline-table array of custom commands for this device, e.g. commands = [ { name = "Ping", command = "ping -n 4 127.0.0.1", mode = "INSTANT" } ] (mode INSTANT or LONG_RUNNING)', 'name — 设备显示名称，可自由设置\nmac — MAC 地址，用于发送 WOL 魔术包\nip — 电脑局域网 IP，用于状态检测和关机\ninterface — 路由器上发送 WOL 包的网口（如 br-lan）\nrouter_ip — 路由器 IP，唤醒请求目标和路径模式判断\nagent_port — wol-agent 监听端口（默认 32249）\\ntoken — 电脑代理全部接口的 Bearer 令牌，需与电脑端 Agent config.toml 的 token 一致\\nrdp_user / rdp_password — “创建会话”功能经路由器代理登录桌面所用的 Windows 凭据\\ncommands — 可选，本设备的自定义命令内联表数组，如 commands = [ { name = "Ping", command = "ping -n 4 127.0.0.1", mode = "INSTANT" } ]（mode 为 INSTANT 或 LONG_RUNNING）'],
   helpWolSocks5: ['All WOL operations (wake, status check, shutdown) go through the SOCKS5 proxy when connected via EasyTier. Make sure your network config includes: socks5_proxy = "socks5://0.0.0.0:32259". The port can be customized but must match on both sides.', '通过 EasyTier 组网时，所有 WOL 操作（唤醒、状态检测、关机）均经过 SOCKS5 代理。请确保组网配置中包含：socks5_proxy = "socks5://0.0.0.0:32259"。端口可自行指定，但两端需保持一致。'],
-  helpLuciParams: ['name — Router display name, customize freely\nip — Router LAN IP\nusername — OpenWrt login username (usually root)\npassword — OpenWrt login password', 'name — 路由器显示名称，可自由设置\nip — 路由器局域网 IP\nusername — OpenWrt 登录用户名（通常为 root）\npassword — OpenWrt 登录密码'],
+  helpLuciParams: ['name — Router display name, customize freely\nip — Router LAN IP\nusername — OpenWrt login username (usually root)\npassword — OpenWrt login password\nrtoken — App API token for rapi/v1 (wake/status/session), must match the router wolplus "App API Token"', 'name — 路由器显示名称，可自由设置\nip — 路由器局域网 IP\nusername — OpenWrt 登录用户名（通常为 root）\npassword — OpenWrt 登录密码\nrtoken — 路由器代理 rapi/v1 接口（唤醒/状态/会话）令牌，需与路由器 wolplus 页面中的 App API 令牌一致'],
   helpLuciSocks5: ['To access the router LuCI panel via EasyTier tunnel, make sure your network config includes: socks5_proxy = "socks5://0.0.0.0:32259". The port can be customized but must match on both sides.', '要通过 EasyTier 隧道访问路由器 LuCI 面板，请在组网配置中添加：socks5_proxy = "socks5://0.0.0.0:32259"。端口可自行指定，但两端需保持一致。'],
   helpNetParams: ['instance_name — Unique name for this network instance\nlisteners — Listening addresses and ports for peer connections\nnetwork_name — Shared identifier for all nodes in the same virtual network\nnetwork_secret — Shared secret key for encrypting communication\npeer.uri — Remote node address to connect to\nproxy_network.cidr — LAN subnet to proxy into the virtual network\nflags.enable_exit_node — Allow this node to act as an exit gateway\nsocks5_proxy — SOCKS5 proxy for WOL / LuCI tunnel access; port must match the router configuration', 'instance_name — 网络实例名称，用于区分多个网络\nlisteners — 监听地址和端口，接收其他节点连接\nnetwork_name — 同一虚拟网络所有节点共享的网络标识\nnetwork_secret — 加密通信的共享密钥\npeer.uri — 要连接的远程节点地址\nproxy_network.cidr — 代理到虚拟网络的局域网子网\nflags.enable_exit_node — 允许本节点作为出口网关\nsocks5_proxy — SOCKS5 代理端口，用于 WOL / LuCI 隧道访问；端口需与路由器配置一致'],
   theme: ['Theme', '主题'],
@@ -205,7 +214,21 @@ const T: Record<string, [string, string]> = {
   loadingStats: ['Loading stats...', '加载中...'],
   retry: ['Retry', '重试'],
   copied: ['Copied', '已复制'],
-  commandTokenRequired: ['Command credential not configured', '未配置命令凭据'],
+  commandTokenRequired: ['Agent token not configured (devices.toml token)', '未配置电脑代理令牌（devices.toml 的 token）'],
+  panelStats: ['Performance', '性能'],
+  panelCommands: ['Commands', '命令'],
+  panelSession: ['Session', '会话'],
+  powerOn: ['Wake', '开机'],
+  powerOff: ['Shut down', '关机'],
+  tasksLedger: ['Background tasks', '后台任务'],
+  manageCommands: ['Manage commands', '管理命令'],
+  rtokenRequired: ['Router token missing (devices.toml [[router]] rtoken)', '缺少路由器令牌（devices.toml [[router]] 的 rtoken）'],
+  rdpCredsRequired: ['rdp_user / rdp_password not configured for this device', '该设备缺少 rdp_user / rdp_password 配置'],
+  sessionExists: ['An interactive session already exists', '该电脑已有交互会话'],
+  sessionCreating: ['Creating session via router agent...', '正在通过路由器代理创建会话...'],
+  sessionCreated: ['Session created', '会话已创建'],
+  sessionCreateTimeout: ['Session creation timed out', '创建会话超时，请检查路由器代理'],
+  sessionCreateFailed: ['Session creation failed', '创建会话请求失败'],
   commandAuthFailed: ['Authentication failed. Check the token on both ends', '认证失败，请检查两端配置'],
   clipboardEmpty: ['Clipboard is empty', '剪贴板为空'],
   routerConnectFailed: ['Cannot connect to router {ip}', '无法连接到路由器 {ip}'],
@@ -264,7 +287,7 @@ function settingsIconStyle(key: string): string {
 
 function switchTab(tab: Tab) {
   activeTab.value = tab
-  if (tab === 'wol') { checkAllWolStatus(); manageStatsPoll() }
+  if (tab === 'wol') { kickWolTick(0); manageStatsPoll() }
   else {
     if (statsTimer) { clearInterval(statsTimer); statsTimer = null }
   }
@@ -298,7 +321,7 @@ function setDefaultTab(tab: Tab) {
 }
 
 // ==================== WOL Tab ====================
-interface WolDevice { name: string, mac: string, ip: string, interface: string, router_ip: string, agent_port: number, command_token?: string, commands?: AppCommand[] }
+interface WolDevice { name: string, mac: string, ip: string, interface: string, router_ip: string, agent_port: number, token?: string, rdp_user?: string, rdp_password?: string, commands?: AppCommand[] }
 interface SortedWolDevice extends WolDevice {
   deviceId: string
   status: WolDeviceStatus
@@ -312,19 +335,25 @@ const wolStatus = reactive<Record<string, WolDeviceStatus>>({})
 const wolErrors = reactive<Record<string, string>>({})
 const wolRouters = reactive<Record<string, WolRouterStatus>>({})
 const wolDebug = ref('')
-const phaseTimers: Record<string, ReturnType<typeof setTimeout>> = {}
+/* 唤醒 / 关机不再是“每条命令各自一条轮询链”，而是登记为意图，由唯一的轮询循环统一驱动 */
+const wolIntents = reactive<Record<string, WolIntent>>({})
 const deviceProbeTokens: Record<string, number> = {}
 let nextDeviceProbeToken = 0
 const checkingWol = ref(false)
-let wolRecheckPending = false
-const expandedDeviceIds = reactive(new Set<string>())
+type DevicePanel = '' | 'stats' | 'commands'
+const devicePanel = reactive<Record<string, DevicePanel>>({})
+const sessionBusy = reactive<Record<string, boolean>>({})
 const statsHistory = reactive<Record<string, StatsSnapshot[]>>({})
 const statsRaw = reactive<Record<string, StatsRaw | null>>({})
 const statsError = reactive<Record<string, string>>({})
 const statsLoading = reactive<Record<string, boolean>>({})
 let statsTimer: ReturnType<typeof setInterval> | null = null
-let wolPeriod: Utils.PeriodicTask | null = null
+/* 单轮询器：一条链、串行、跑完再排下一次，间隔由是否存在活跃意图决定 */
+let wolTickTimer: ReturnType<typeof setTimeout> | null = null
+let wolLoopRunning = false
+let wolLoopRerun = false
 const WOL_STATUS_POLL_MS = 30_000
+const WOL_ACTIVE_POLL_MS = 5_000
 const WOL_STATUS_TIMEOUT_SECS = 3
 const WOL_ROUTER_TIMEOUT_SECS = 4
 const STATS_POLL_MS = 5_000
@@ -414,32 +443,114 @@ function ensureStatsKeys(deviceId: string) {
     statsError[deviceId] = ''
 }
 
-function toggleDeviceExpand(w: WolDevice) {
+function toggleDevicePanel(w: WolDevice, mode: 'stats' | 'commands') {
   const deviceId = wolDeviceKey(w)
-  if (expandedDeviceIds.has(deviceId)) {
-    expandedDeviceIds.delete(deviceId)
-  }
-  else {
-    expandedDeviceIds.add(deviceId)
-    const status = ensureWolStatus(deviceId)
-    const router = wolRouters[w.router_ip]
-    if (w.ip && status.online && router?.state === 'reachable') {
-      ensureStatsKeys(deviceId)
-      if (statsHistory[deviceId].length === 0)
-        fetchStats(deviceId, w.ip, w.agent_port || 32249)
+  animatePcBody(deviceId, () => {
+    if (devicePanel[deviceId] === mode) {
+      devicePanel[deviceId] = ''
     }
-  }
-  manageStatsPoll()
+    else {
+      devicePanel[deviceId] = mode
+      if (mode === 'stats') {
+        const status = ensureWolStatus(deviceId)
+        const router = wolRouters[w.router_ip]
+        if (w.ip && status.online && router?.state === 'reachable') {
+          ensureStatsKeys(deviceId)
+          if (statsHistory[deviceId].length === 0)
+            fetchStats(deviceId, w.ip, w.agent_port || 32249, w.token?.trim() || '')
+        }
+      }
+    }
+    manageStatsPoll()
+  })
 }
 
-async function fetchStats(deviceId: string, ip: string, port: number) {
+function openCommandsPanel(w: WolDevice) {
+  const deviceId = wolDeviceKey(w)
+  if (devicePanel[deviceId] === 'commands')
+    return
+  animatePcBody(deviceId, () => {
+    devicePanel[deviceId] = 'commands'
+    manageStatsPoll()
+  })
+}
+
+function collapseDevicePanel(w: WolDevice) {
+  const deviceId = wolDeviceKey(w)
+  if (!devicePanel[deviceId])
+    return
+  animatePcBody(deviceId, () => {
+    devicePanel[deviceId] = ''
+    manageStatsPoll()
+  })
+}
+
+/* ---- 卡片展开 / 收起 / 面板互切：统一走显式高度过渡 ---- */
+/* .pc-body 常驻 DOM，Vue 的 <Transition> 钩子不会触发；这里改为“先钉住当前高度 -> 改状态 ->
+   下一帧读目标高度 -> 过渡”，因此展开与收起都一定有动画，连点也从当前视觉高度接续 */
+const PC_BODY_MS = 360
+const PC_BODY_EASE = 'cubic-bezier(0.2, 0, 0, 1)'
+const pcBodyEls = new Map<string, HTMLElement>()
+const pcBodyTimers = new Map<string, ReturnType<typeof setTimeout>>()
+function setPcBodyRef(id: string, el: unknown) {
+  if (el instanceof HTMLElement)
+    pcBodyEls.set(id, el)
+  else
+    pcBodyEls.delete(id)
+}
+function pcMotionReduced() {
+  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
+}
+function pcBodyNatural(el: HTMLElement) {
+  const inner = el.firstElementChild as HTMLElement | null
+  return Math.round(Math.max(inner?.offsetHeight ?? 0, el.scrollHeight))
+}
+function pcBodySettle(id: string) {
+  const timer = pcBodyTimers.get(id)
+  if (timer) {
+    clearTimeout(timer)
+    pcBodyTimers.delete(id)
+  }
+  const el = pcBodyEls.get(id)
+  if (!el)
+    return
+  // 交还样式表（展开 auto / 收起 0），避免固定像素挡住后续内容变化
+  el.style.transition = ''
+  el.style.height = ''
+}
+
+async function animatePcBody(id: string, mutate: () => void) {
+  const el = pcBodyEls.get(id)
+  if (!el || pcMotionReduced()) {
+    mutate()
+    return
+  }
+  const from = el.offsetHeight
+  mutate()
+  await nextTick()
+  const to = pcBodyNatural(el)
+  el.style.transition = 'none'
+  el.style.height = `${from}px`
+  void el.offsetHeight
+  el.style.transition = `height ${PC_BODY_MS}ms ${PC_BODY_EASE}`
+  el.style.height = `${to}px`
+  pcBodyTimers.set(id, setTimeout(() => pcBodySettle(id), PC_BODY_MS + 120))
+}
+function onPcBodyTransitionEnd(e: TransitionEvent) {
+  if (e.propertyName !== 'height')
+    return
+  const node = e.currentTarget as HTMLElement
+  pcBodySettle(node.dataset.pcBody || '')
+}
+
+async function fetchStats(deviceId: string, ip: string, port: number, token: string) {
   ensureStatsKeys(deviceId)
   if (statsLoading[deviceId])
     return
   const proxy = getSocks5Proxy()
   statsLoading[deviceId] = true
   try {
-    const text = await httpGet(`http://${ip}:${port}/api/v1/stats`, proxy, STATS_FETCH_TIMEOUT_SECS)
+    const text = await authedGet(`http://${ip}:${port}/api/v1/stats`, token, STATS_FETCH_TIMEOUT_SECS, proxy)
     const data = JSON.parse(text)
     statsInfo[deviceId] = data
     const prev = statsRaw[deviceId]
@@ -537,7 +648,7 @@ function expandedOnlineDevices(): SortedWolDevice[] {
   if (activeTab.value !== 'wol')
     return []
   return sortedWol.value.filter(w =>
-    expandedDeviceIds.has(w.deviceId)
+    devicePanel[w.deviceId] === 'stats'
     && getWolEffectiveState(w) === 'online'
     && !!w.ip,
   )
@@ -555,7 +666,7 @@ function manageStatsPoll() {
   for (const device of devices) {
     ensureStatsKeys(device.deviceId)
     if (statsHistory[device.deviceId].length === 0) {
-      void fetchStats(device.deviceId, device.ip!, device.agent_port || 32249)
+      void fetchStats(device.deviceId, device.ip!, device.agent_port || 32249, device.token?.trim() || '')
     }
   }
 
@@ -568,7 +679,7 @@ function manageStatsPoll() {
       return
     }
     for (const device of currentDevices) {
-      void fetchStats(device.deviceId, device.ip!, device.agent_port || 32249)
+      void fetchStats(device.deviceId, device.ip!, device.agent_port || 32249, device.token?.trim() || '')
     }
   }, STATS_POLL_MS)
 }
@@ -904,9 +1015,14 @@ function loadWolConfig() {
     if (w.router_ip)
       ensureWolRouter(w.router_ip)
   }
-  for (const id of [...expandedDeviceIds]) {
+  for (const id of Object.keys(devicePanel)) {
     if (!validIds.has(id))
-      expandedDeviceIds.delete(id)
+      delete devicePanel[id]
+  }
+  // 配置里被删掉的设备：一并丢弃其唤醒 / 关机意图，避免幽灵计时器
+  for (const id of Object.keys(wolIntents)) {
+    if (!validIds.has(id))
+      clearWolIntent(id)
   }
   for (const id of Object.keys(wolStatus)) {
     if (validIds.has(id))
@@ -933,6 +1049,167 @@ function cleanErr(e: any): string {
   return s || 'Connection failed'
 }
 
+function authHeaders(token: string): Record<string, string> | undefined {
+  return token ? { Authorization: `Bearer ${token}` } : undefined
+}
+
+/* 401 必须与“连不上”区分：agent 应答即说明机器活着 */
+function authError(): Error & { wolAuthFailed?: boolean } {
+  return Object.assign(new Error(tt('commandAuthFailed')), { wolAuthFailed: true })
+}
+function isAuthError(e: any): boolean {
+  return e?.wolAuthFailed === true
+}
+async function authedGet(url: string, token: string, timeoutSecs: number, proxy?: string): Promise<string> {
+  const res = await httpRequest({ method: 'GET', url, proxy, timeoutSecs, headers: authHeaders(token) })
+  if (res.status === 401)
+    throw authError()
+  if (res.status < 200 || res.status >= 300)
+    throw new Error(`HTTP ${res.status}`)
+  return res.body
+}
+
+async function authedPost(url: string, token: string, timeoutSecs: number, proxy?: string, body?: string): Promise<string> {
+  const headers = body
+    ? { ...authHeaders(token), 'Content-Type': 'application/json' }
+    : authHeaders(token)
+  const res = await httpRequest({ method: 'POST', url, proxy, timeoutSecs, headers, body })
+  if (res.status === 401)
+    throw authError()
+  if (res.status < 200 || res.status >= 300)
+    throw new Error(`HTTP ${res.status}`)
+  return res.body
+}
+
+function findRouterEntry(ip?: string): LuciRouter | null {
+  const target = ip?.trim()
+  if (!target)
+    return null
+  return luciRouters.value.find(r => r.ip?.trim() === target) ?? null
+}
+
+async function agentSessionSnapshot(w: SortedWolDevice): Promise<AgentSessionSnapshot> {
+  return await agentJson<AgentSessionSnapshot>(
+    { ip: w.ip!, port: w.agent_port || 32249, proxy: getSocks5Proxy(), token: w.token?.trim() || '' },
+    'GET',
+    '/api/v1/session/state',
+  )
+}
+
+function canCreateSession(w: SortedWolDevice): boolean {
+  return getWolEffectiveState(w) === 'online'
+    && !!w.ip
+    && !!findRouterEntry(w.router_ip)?.rtoken?.trim()
+}
+
+/**
+ * 点击「会话」：先问 agent 当前会话归属，再决定行为
+ * - 已存在 rdp_user 的会话 -> 直接告知，不重复登录
+ * - 只有其他用户在线 -> 照常创建，但在二次确认里说明对方会话会被断开
+ * - agent 不可达 -> 按“无会话”继续，由创建后的轮询确认兜底
+ */
+async function doCreateSession(w: SortedWolDevice) {
+  const deviceId = w.deviceId
+  const user = w.rdp_user?.trim() || ''
+  if (sessionBusy[deviceId] || !w.ip)
+    return
+  if (!user) {
+    showSnack(tt('rdpCredsRequired'), 'error', 4500)
+    return
+  }
+  if (!findRouterEntry(w.router_ip)?.rtoken?.trim()) {
+    showSnack(tt('rtokenRequired'), 'error', 4500)
+    return
+  }
+  sessionBusy[deviceId] = true
+  let snapshot: AgentSessionSnapshot | undefined
+  try {
+    snapshot = await agentSessionSnapshot(w)
+  }
+  catch {
+    snapshot = undefined
+  }
+  finally {
+    sessionBusy[deviceId] = false
+  }
+  if (snapshot && userSessions(snapshot, user).length > 0) {
+    showSnack(locale.value === 'cn'
+      ? `${user} 的桌面会话已存在，无需重复创建`
+      : `A desktop session for ${user} already exists`, 'info', 4500)
+    return
+  }
+  const others = snapshot ? otherUserNames(snapshot, user) : []
+  const subtitle = others.length
+    ? (locale.value === 'cn'
+        ? `当前登录的是 ${others.join('、')}；继续将以 ${user} 静默 RDP 登录，对方的会话会被断开（其进程不会被结束）。`
+        : `${others.join(', ')} is signed in now. Continuing signs in as ${user} via a silent RDP login and disconnects that session (its processes keep running).`)
+    : (locale.value === 'cn'
+        ? '将通过路由器代理发起一次静默 RDP 登录创建桌面会话；若您正在观看该桌面，视图会被短暂接管。'
+        : 'A silent RDP login via the router agent creates the desktop session. An open remote view may be briefly taken over.')
+  askConfirm({
+    iconKind: 'session',
+    title: locale.value === 'cn' ? `在 ${w.name} 上创建会话？` : `Create a session on ${w.name}?`,
+    subtitle,
+    okText: locale.value === 'cn' ? '创建会话' : 'Create',
+    onOk: () => { void runCreateSession(w, user) },
+  })
+}
+
+async function runCreateSession(w: SortedWolDevice, user: string) {
+  const deviceId = w.deviceId
+  if (sessionBusy[deviceId] || !w.ip)
+    return
+  const rtoken = findRouterEntry(w.router_ip)?.rtoken?.trim() || ''
+  if (!rtoken) {
+    showSnack(tt('rtokenRequired'), 'error', 4500)
+    return
+  }
+  if (!user) {
+    showSnack(tt('rdpCredsRequired'), 'error', 4500)
+    return
+  }
+  sessionBusy[deviceId] = true
+  try {
+    const res = await httpRequest({
+      method: 'POST',
+      url: `http://${w.router_ip}/cgi-bin/rapi/v1/session/create`,
+      proxy: getSocks5Proxy(),
+      timeoutSecs: 8,
+      headers: { 'Authorization': `Bearer ${rtoken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ip: w.ip, user, pass: w.rdp_password ?? '', wait: 0 }),
+    })
+    if (res.status === 401)
+      throw new Error(tt('commandAuthFailed'))
+    if (res.status < 200 || res.status >= 300)
+      throw new Error(`HTTP ${res.status}`)
+    const data = res.body ? JSON.parse(res.body) : {}
+    if (data.success !== true)
+      throw new Error(data.message || tt('sessionCreateFailed'))
+    showSnack(tt('sessionCreating'))
+    for (let i = 0; i < 10; i++) {
+      await new Promise(resolve => setTimeout(resolve, 2000))
+      let ok = false
+      try {
+        // 只认 rdp_user 的会话：其他用户的会话不能算创建成功
+        ok = userSessions(await agentSessionSnapshot(w), user).length > 0
+      }
+      catch { /* transient; keep polling */ }
+      if (ok) {
+        showSnack(tt('sessionCreated'))
+        kickWolTick(0)
+        return
+      }
+    }
+    showSnack(tt('sessionCreateTimeout'), 'error', 4500)
+  }
+  catch (e: any) {
+    showSnack(cleanErr(e), 'error', 4500)
+  }
+  finally {
+    sessionBusy[deviceId] = false
+  }
+}
+
 async function checkRouterStatus(routerIp: string): Promise<boolean> {
   const proxy = netRunning.value ? getSocks5Proxy() : undefined
   if (netRunning.value && !proxy) {
@@ -941,15 +1218,28 @@ async function checkRouterStatus(routerIp: string): Promise<boolean> {
   }
 
   const via = proxy ? `ET ${proxy}` : 'LAN'
+  const rtoken = findRouterEntry(routerIp)?.rtoken?.trim() || ''
+  if (!rtoken) {
+    wolDebug.value = `${via} ${routerIp}: rtoken missing in devices.toml [[router]]`
+    return false
+  }
   try {
-    const text = await httpGet(
-      `http://${routerIp}/cgi-bin/wolplus-api?action=status&ip=127.0.0.1`,
+    const res = await httpRequest({
+      method: 'GET',
+      url: `http://${routerIp}/cgi-bin/rapi/v1/status`,
       proxy,
-      WOL_ROUTER_TIMEOUT_SECS,
-    )
-    const payload = JSON.parse(text)
+      timeoutSecs: WOL_ROUTER_TIMEOUT_SECS,
+      headers: { Authorization: `Bearer ${rtoken}` },
+    })
+    if (res.status === 401) {
+      wolDebug.value = `${via} ${routerIp}: ${tt('commandAuthFailed')}`
+      return false
+    }
+    if (res.status < 200 || res.status >= 300)
+      throw new Error(`HTTP ${res.status}`)
+    const payload = JSON.parse(res.body)
     if (!payload || typeof payload !== 'object' || (!('online' in payload) && !('error' in payload)))
-      throw new Error('WOLPlus API returned an unexpected response')
+      throw new Error('rapi returned an unexpected response')
     wolDebug.value = `${via} ${routerIp}: OK`
     return true
   }
@@ -959,23 +1249,26 @@ async function checkRouterStatus(routerIp: string): Promise<boolean> {
   }
 }
 
-async function probeWolDevice(w: WolDevice, proxy?: string): Promise<boolean | null> {
-  if (!w.ip)
-    return null
-
+/* 单次状态探测的四种结局——“连不上”和“鉴权失败”必须区分，否则 401 会被当成关机完成 */
+type WolProbeOutcome = 'online' | 'offline' | 'auth' | 'unreachable' | 'stale'
+async function probeWolDevice(w: WolDevice, proxy?: string): Promise<WolProbeOutcome> {
   const deviceId = wolDeviceKey(w)
+  if (!w.ip)
+    return 'unreachable'
+
   const token = beginDeviceProbe(deviceId)
   try {
-    const text = await httpGet(
+    const text = await authedGet(
       `http://${w.ip}:${w.agent_port || 32249}/api/v1/status`,
-      proxy,
+      w.token?.trim() || '',
       WOL_STATUS_TIMEOUT_SECS,
+      proxy,
     )
     const data = JSON.parse(text)
     if (!data || typeof data !== 'object' || !('online' in data))
       throw new Error('Agent returned an invalid status response')
     if (!isLatestDeviceProbe(deviceId, token))
-      return null
+      return 'stale'
 
     const previous = ensureWolStatus(deviceId)
     const next = applyWolSuccess(previous, data as WolStatusResponse, Date.now())
@@ -983,33 +1276,131 @@ async function probeWolDevice(w: WolDevice, proxy?: string): Promise<boolean | n
     wolErrors[deviceId] = ''
     if (previous.online && !next.online)
       resetDeviceStats(deviceId)
-    return next.online
+    return next.online ? 'online' : 'offline'
   }
   catch (e: any) {
     if (!isLatestDeviceProbe(deviceId, token))
-      return null
+      return 'stale'
     const previous = ensureWolStatus(deviceId)
+    if (isAuthError(e)) {
+      // agent 应答了 = 机器活着，只是 token 不一致：不能记为离线
+      wolStatus[deviceId] = applyWolAuthError(previous, Date.now())
+      wolErrors[deviceId] = cleanErr(e)
+      return 'auth'
+    }
     const next = applyWolFailure(previous, Date.now())
     wolStatus[deviceId] = next
     wolErrors[deviceId] = cleanErr(e)
     if (previous.online && !next.online)
       resetDeviceStats(deviceId)
-    return next.online
+    return 'unreachable'
+  }
+}
+
+function setWolIntent(deviceId: string, kind: WolIntentKind) {
+  wolIntents[deviceId] = createWolIntent(kind, Date.now())
+  wolErrors[deviceId] = ''
+  // 有意图时把轮询收紧到 5s，让唤醒 / 关机的确认及时
+  scheduleWolTick(kind === 'wake' ? 2_000 : 1_200)
+}
+
+function clearWolIntent(deviceId: string) {
+  delete wolIntents[deviceId]
+}
+
+function wolHasActiveIntent() {
+  return Object.keys(wolIntents).length > 0
+}
+
+function wakeTimeoutMsg(w: WolDevice) {
+  return locale.value === 'cn'
+    ? `${w.name} 在 150s 内未确认上线：冷启动可能更久，请稍后手动刷新；也请确认网卡已开启 Wake-on-LAN`
+    : `${w.name} is still offline after 150s; cold boots can take longer - refresh later and check Wake-on-LAN on the NIC`
+}
+
+function shutdownTimeoutMsg(w: WolDevice) {
+  return locale.value === 'cn'
+    ? `${w.name} 关机命令已下发，但 60s 后仍可访问`
+    : `${w.name} is still reachable 60s after the shutdown command`
+}
+
+/* 看门狗：即便路由器不可达导致本轮跳过探测，意图也不会永生 */
+function expireWolIntents(now: number) {
+  for (const [deviceId, intent] of Object.entries(wolIntents)) {
+    if (!wolIntentExpired(intent, now))
+      continue
+    const w = wolDevices.value.find(d => wolDeviceKey(d) === deviceId)
+    clearWolIntent(deviceId)
+    if (w)
+      showSnack(intent.kind === 'wake' ? wakeTimeoutMsg(w) : shutdownTimeoutMsg(w), 'error', 5000)
+    manageStatsPoll()
+  }
+}
+
+function settleWolIntent(w: WolDevice, outcome: WolProbeOutcome, now: number) {
+  const deviceId = wolDeviceKey(w)
+  const intent = wolIntents[deviceId]
+  if (!intent || outcome === 'stale')
+    return
+  if (intent.kind === 'wake') {
+    if (outcome === 'online') {
+      clearWolIntent(deviceId)
+      resetDeviceStats(deviceId)
+      manageStatsPoll()
+      showSnack(`${w.name} ${tt('online')}`)
+      return
+    }
+    if (outcome === 'auth') {
+      clearWolIntent(deviceId)
+      showSnack(`${w.name}：${tt('commandAuthFailed')}`, 'error', 5000)
+      return
+    }
+    if (wolIntentExpired(intent, now)) {
+      clearWolIntent(deviceId)
+      showSnack(wakeTimeoutMsg(w), 'error', 5000)
+    }
+    return
+  }
+  // 关机：agent 侧有 5s 延时，必须“连续连不上”才算完成；401 说明机器还活着
+  if (outcome === 'unreachable')
+    intent.misses = (intent.misses ?? 0) + 1
+  else if (outcome === 'online' || outcome === 'offline')
+    intent.misses = 0
+  else if (outcome === 'auth') {
+    clearWolIntent(deviceId)
+    showSnack(`${w.name}：${tt('commandAuthFailed')}`, 'error', 5000)
+    return
+  }
+  if ((intent.misses ?? 0) >= WOL_SHUTDOWN_OFFLINE_HITS) {
+    clearWolIntent(deviceId)
+    wolStatus[deviceId] = forceWolOffline(ensureWolStatus(deviceId), now)
+    resetDeviceStats(deviceId)
+    manageStatsPoll()
+    showSnack(`${w.name} ${tt('offline')}`)
+    return
+  }
+  if (wolIntentExpired(intent, now)) {
+    clearWolIntent(deviceId)
+    showSnack(shutdownTimeoutMsg(w), 'error', 5000)
+    manageStatsPoll()
   }
 }
 
 async function checkAllWolStatus() {
-  if (!wolDevices.value.length)
+  if (!wolDevices.value.length) {
+    for (const id of Object.keys(wolIntents))
+      clearWolIntent(id)
     return
+  }
   if (checkingWol.value) {
-    wolRecheckPending = true
+    wolLoopRerun = true
     return
   }
 
   checkingWol.value = true
   try {
     do {
-      wolRecheckPending = false
+      wolLoopRerun = false
       const routerIps = [...new Set(
         wolDevices.value.map(w => w.router_ip?.trim()).filter(Boolean),
       )]
@@ -1029,18 +1420,75 @@ async function checkAllWolStatus() {
       await Promise.all(wolDevices.value.map(async (w) => {
         if (!w.router_ip || !reachableRouters.has(w.router_ip))
           return
-        await probeWolDevice(w, proxy)
+        const outcome = await probeWolDevice(w, proxy)
+        settleWolIntent(w, outcome, Date.now())
       }))
+      expireWolIntents(Date.now())
       manageStatsPoll()
-    } while (wolRecheckPending)
+    } while (wolLoopRerun)
   }
   finally {
     checkingWol.value = false
-    wolRecheckPending = false
+    wolLoopRerun = false
   }
 }
+
+/* ---- 唯一的轮询循环：一条自串的链，永不重叠 ---- */
+let wolPassActive = false
+let wolPendingDelay = -1
+function scheduleWolTick(delay: number) {
+  if (!wolLoopRunning)
+    return
+  if (wolPassActive) {
+    wolLoopRerun = true
+    return
+  }
+  // 只允许把下一轮提前，不能把已经排好的更快一轮推迟
+  if (wolTickTimer !== null && wolPendingDelay <= delay)
+    return
+  if (wolTickTimer !== null)
+    clearTimeout(wolTickTimer)
+  wolPendingDelay = delay
+  wolTickTimer = setTimeout(() => { void runWolPass() }, delay)
+}
+async function runWolPass() {
+  if (!wolLoopRunning || wolPassActive)
+    return
+  wolTickTimer = null
+  wolPendingDelay = -1
+  wolPassActive = true
+  try {
+    await checkAllWolStatus()
+  }
+  finally {
+    wolPassActive = false
+  }
+  const immediate = wolLoopRerun
+  wolLoopRerun = false
+  if (immediate)
+    scheduleWolTick(0)
+  else
+    scheduleWolTick(wolHasActiveIntent() ? WOL_ACTIVE_POLL_MS : WOL_STATUS_POLL_MS)
+}
+function startWolLoop() {
+  if (wolLoopRunning)
+    return
+  wolLoopRunning = true
+  scheduleWolTick(0)
+}
+function stopWolLoop() {
+  wolLoopRunning = false
+  if (wolTickTimer !== null) {
+    clearTimeout(wolTickTimer)
+    wolTickTimer = null
+  }
+  wolPendingDelay = -1
+}
+function kickWolTick(delay = 1_500) {
+  scheduleWolTick(delay)
+}
 function openWolEditorFn() { wolToml.value = localStorage.getItem('wolDevicesToml') || ''; showWolEditor.value = true }
-function saveWolConfig() { localStorage.setItem('wolDevicesToml', wolToml.value); loadWolConfig(); showWolEditor.value = false; checkAllWolStatus(); showSnack(tt('configSaved')) }
+function saveWolConfig() { localStorage.setItem('wolDevicesToml', wolToml.value); loadWolConfig(); showWolEditor.value = false; kickWolTick(0); showSnack(tt('configSaved')) }
 
 // --- Dialog textarea helpers ---
 const wolTextareaRef = ref<any>(null)
@@ -1066,6 +1514,7 @@ function getWolEffectiveState(w: SortedWolDevice): WolEffectiveState {
     w.status,
     !!w.router_ip,
     !!w.ip,
+    wolIntentPhase(wolIntents[w.deviceId]),
   )
 }
 
@@ -1083,6 +1532,8 @@ function getWolPhaseLabel(w: SortedWolDevice): string {
       return tt('shutting')
     case 'online':
       return tt('online')
+    case 'authError':
+      return locale.value === 'cn' ? '认证失败' : 'Auth failed'
     default:
       return w.ip ? tt('offline') : tt('noIpConfigured')
   }
@@ -1101,6 +1552,22 @@ function canWakeDevice(w: SortedWolDevice) {
 function canShutdownDevice(w: SortedWolDevice) {
   return getWolEffectiveState(w) === 'online'
     && !!w.ip
+}
+
+// 单层卡片：右侧（与名称/IP 同一行）内容取决于“能否控制这台电脑”
+// online -> 性能 · 命令 · 关机 三段按钮（关机红色）；不显示状态标签，改为左侧图标着绿色
+// wake   -> 仅一枚绿色「开机」（能下发唤醒即说明路由器已联机，按同一口径视为在线）
+// busy   -> 状态标签：检测中 / 正在唤醒 / 正在关机（带动效）
+// pill   -> 状态标签：路由器离线 / 未配置路由器 / 离线且未填 MAC
+type PcHeadMode = 'online' | 'wake' | 'busy' | 'pill'
+function pcHeadMode(w: SortedWolDevice): PcHeadMode {
+  if (canShutdownDevice(w))
+    return 'online'
+  if (canWakeDevice(w))
+    return 'wake'
+  if (isWolBusyState(w))
+    return 'busy'
+  return 'pill'
 }
 
 function formatSystemUptime(seconds?: number) {
@@ -1125,16 +1592,36 @@ function formatSystemUptime(seconds?: number) {
 
 async function doWake(w: WolDevice) {
   const deviceId = wolDeviceKey(w)
-  resetDeviceStats(deviceId)
-  wolStatus[deviceId] = { ...ensureWolStatus(deviceId), phase: 'waking' }
+  if (!w.mac) {
+    showSnack(locale.value === 'cn' ? '未填写 MAC，无法唤醒' : 'MAC address is required to wake this device', 'error', 4500)
+    return
+  }
+  const rtoken = findRouterEntry(w.router_ip)?.rtoken?.trim() || ''
+  if (!rtoken) {
+    showSnack(tt('rtokenRequired'), 'error', 4500)
+    return
+  }
+  // 没有 IP 就无法回捞状态，只发信号不登记意图
+  if (!w.ip) {
+    showSnack(locale.value === 'cn' ? '未配置 IP，只发送唤醒信号、不确认结果' : 'No IP configured; sending the wake signal without confirming it', 'info', 4500)
+  }
+  else {
+    // 先登记意图：按钮立刻变成“正在唤醒”，请求失败再回滚
+    setWolIntent(deviceId, 'wake')
+  }
   const proxy = getSocks5Proxy()
   try {
-    const url = `http://${w.router_ip}/cgi-bin/wolplus-api?action=wake&mac=${encodeURIComponent(w.mac)}&iface=${encodeURIComponent(w.interface || 'br-lan')}`
-    const text = await httpGet(url, proxy)
+    const text = await authedPost(
+      `http://${w.router_ip}/cgi-bin/rapi/v1/wake`,
+      rtoken,
+      6,
+      proxy,
+      JSON.stringify({ mac: w.mac, iface: w.interface || 'br-lan' }),
+    )
     const data = JSON.parse(text)
     wolErrors[deviceId] = ''
     if (data.success !== true) {
-      wolStatus[deviceId] = { ...ensureWolStatus(deviceId), phase: 'idle' }
+      clearWolIntent(deviceId)
       showSnack(
         data.message || (locale.value === 'cn' ? '唤醒请求失败' : 'Wake request failed'),
         'error',
@@ -1144,15 +1631,10 @@ async function doWake(w: WolDevice) {
     showSnack(tt('signalSent'))
   }
   catch (e: any) {
+    clearWolIntent(deviceId)
     wolErrors[deviceId] = cleanErr(e)
-    showSnack(e.message)
-    wolStatus[deviceId] = { ...ensureWolStatus(deviceId), phase: 'idle' }
-    return
+    showSnack(e.message, 'error')
   }
-  if (w.ip)
-    startPhasePoll(w, 'waking', 0)
-  else
-    wolStatus[deviceId] = { ...ensureWolStatus(deviceId), phase: 'idle' }
 }
 
 function doShutdown(w: WolDevice) {
@@ -1168,76 +1650,21 @@ function doShutdown(w: WolDevice) {
 
 async function sendShutdown(w: WolDevice) {
   const deviceId = wolDeviceKey(w)
-  wolStatus[deviceId] = { ...ensureWolStatus(deviceId), phase: 'shutting' }
+  // 先登记意图：关机按钮立刻变成“正在关机”，下发失败再回滚
+  setWolIntent(deviceId, 'shutdown')
   const proxy = getSocks5Proxy()
   try {
-    const text = await httpPost(`http://${w.ip}:${w.agent_port || 32249}/api/v1/shutdown`, proxy)
+    const text = await authedPost(`http://${w.ip}:${w.agent_port || 32249}/api/v1/shutdown`, w.token?.trim() || '', 5, proxy)
     const data = JSON.parse(text)
     if (data?.success !== true)
       throw new Error(data?.message || 'Agent rejected the shutdown request')
     wolErrors[deviceId] = ''
   }
   catch (e: any) {
+    clearWolIntent(deviceId)
     wolErrors[deviceId] = cleanErr(e)
-    wolStatus[deviceId] = { ...ensureWolStatus(deviceId), phase: 'idle' }
-    showSnack(cleanErr(e), 'error')
-    return
+    showSnack(isAuthError(e) ? tt('commandAuthFailed') : cleanErr(e), 'error', 5000)
   }
-  startPhasePoll(w, 'shutting', 0)
-}
-
-function startPhasePoll(w: WolDevice, phase: 'waking' | 'shutting', count: number) {
-  const deviceId = wolDeviceKey(w)
-  if (count >= 12) {
-    wolStatus[deviceId] = { ...ensureWolStatus(deviceId), phase: 'idle' }
-    return
-  }
-  const key = `${phase}_${deviceId}`
-  phaseTimers[key] = setTimeout(async () => {
-    if (wolRouters[w.router_ip]?.state !== 'reachable') {
-      wolStatus[deviceId] = { ...ensureWolStatus(deviceId), phase: 'idle' }
-      return
-    }
-    const token = beginDeviceProbe(deviceId)
-    const proxy = getSocks5Proxy()
-    try {
-      const text = await httpGet(
-        `http://${w.ip}:${w.agent_port || 32249}/api/v1/status`,
-        proxy,
-        WOL_STATUS_TIMEOUT_SECS,
-      )
-      const data = JSON.parse(text)
-      const online = data.online === true
-      if (!isLatestDeviceProbe(deviceId, token) || wolStatus[deviceId].phase !== phase)
-        return
-      const previous = ensureWolStatus(deviceId)
-      wolStatus[deviceId] = applyWolSuccess(previous, data as WolStatusResponse, Date.now())
-      wolErrors[deviceId] = ''
-      if ((phase === 'waking' && online) || (phase === 'shutting' && !online)) {
-        wolStatus[deviceId] = { ...wolStatus[deviceId], online, phase: 'idle' }
-        if (!online)
-          resetDeviceStats(deviceId)
-        manageStatsPoll()
-        showSnack(`${w.name} ${phase === 'waking' ? tt('online') : tt('offline')}`)
-        return
-      }
-    }
-    catch (e: any) {
-      if (!isLatestDeviceProbe(deviceId, token) || wolStatus[deviceId].phase !== phase)
-        return
-      if (phase === 'shutting') {
-        wolStatus[deviceId] = forceWolOffline(ensureWolStatus(deviceId), Date.now())
-        wolErrors[deviceId] = ''
-        resetDeviceStats(deviceId)
-        showSnack(`${w.name} ${tt('offline')}`)
-        return
-      }
-      wolErrors[deviceId] = cleanErr(e)
-    }
-    if (wolRouters[w.router_ip]?.state === 'reachable')
-      startPhasePoll(w, phase, count + 1)
-    else wolStatus[deviceId] = { ...ensureWolStatus(deviceId), phase: 'idle' }
-  }, 5000)
 }
 
 function getWolPathType(): 'tunnel' | 'lan' {
@@ -1274,14 +1701,7 @@ const wolOnlineCount = computed(() =>
 )
 
 // ==================== Computer commands ====================
-const commandMenu = reactive({
-  visible: false,
-  deviceId: '',
-  x: 0,
-  y: 0,
-})
-const commandMenuRef = ref<HTMLElement | null>(null)
-let commandMenuReturnFocus: HTMLElement | null = null
+
 let longPressTimer: ReturnType<typeof setTimeout> | null = null
 let longPressStart: { x: number, y: number } | null = null
 let suppressNextDeviceClick = false
@@ -1322,7 +1742,7 @@ let tasksTimer: ReturnType<typeof setInterval> | null = null
 
 const actionConfirm = reactive({
   visible: false,
-  iconKind: 'bolt' as 'bolt' | 'dns' | 'power',
+  iconKind: 'bolt' as 'bolt' | 'dns' | 'power' | 'session',
   title: '',
   subtitle: '',
   code: '',
@@ -1332,7 +1752,7 @@ const actionConfirm = reactive({
 })
 
 function askConfirm(opts: {
-  iconKind: 'bolt' | 'dns' | 'power'
+  iconKind: 'bolt' | 'dns' | 'power' | 'session'
   title: string
   subtitle?: string
   code?: string
@@ -1367,7 +1787,7 @@ function commandAgentRequest(deviceId: string) {
     throw new Error(tt('noIpConfigured'))
   if (getWolEffectiveState(device) !== 'online')
     throw new Error(locale.value === 'cn' ? '设备当前不在线' : 'Device is not online')
-  const token = device.command_token?.trim() || ''
+  const token = device.token?.trim() || ''
   if (!token)
     throw new Error(tt('commandTokenRequired'))
   return {
@@ -1377,10 +1797,6 @@ function commandAgentRequest(deviceId: string) {
     token,
   }
 }
-
-const commandMenuDevice = computed(() =>
-  sortedWol.value.find(item => item.deviceId === commandMenu.deviceId) || null,
-)
 
 function canRunComputerCommands(w: SortedWolDevice) {
   return getWolEffectiveState(w) === 'online'
@@ -1445,7 +1861,6 @@ async function runAgentCommand(w: SortedWolDevice, command: AppCommand) {
     showSnack(cleanErr(e), 'error', 4500)
     return
   }
-  closeCommandMenu(false)
   const execution: CommandExecution = { cancelled: false, requestId: null, timer: null }
   activeExecution = execution
   execLoading.deviceName = w.name
@@ -1539,104 +1954,6 @@ async function runAgentCommand(w: SortedWolDevice, command: AppCommand) {
   void tick()
 }
 
-function openCommandMenu(w: SortedWolDevice, event: MouseEvent | { clientX: number, clientY: number, currentTarget?: EventTarget | null }) {
-  closeCommandMenu(false)
-  commandMenu.deviceId = w.deviceId
-  commandMenu.visible = true
-  commandMenuReturnFocus = (event.currentTarget as HTMLElement | null) || null
-  const target = event as MouseEvent
-  commandMenu.x = target.clientX
-  commandMenu.y = target.clientY
-  void nextTick(() => {
-    const menu = commandMenuRef.value
-    if (!menu)
-      return
-    const rect = { width: menu.offsetWidth, height: menu.offsetHeight }
-    const margin = 8
-    commandMenu.x = Math.min(
-      Math.max(margin, commandMenu.x),
-      Math.max(margin, window.innerWidth - rect.width - margin),
-    )
-    // Expand downward by default; flip upward when close to the bottom edge.
-    if (commandMenu.y + rect.height > window.innerHeight - margin) {
-      const anchorTop = commandMenuReturnFocus?.getBoundingClientRect().top ?? commandMenu.y
-      const above = anchorTop - rect.height - 8
-      commandMenu.y = above >= margin
-        ? above
-        : Math.max(margin, window.innerHeight - rect.height - margin)
-    }
-    else {
-      commandMenu.y = Math.max(margin, commandMenu.y)
-    }
-    const first = menu.querySelector<HTMLElement>('.pc-menu-item:not(:disabled)')
-    first?.focus({ preventScroll: true })
-  })
-}
-
-function openCommandMenuFromAnchor(w: SortedWolDevice, anchor: HTMLElement) {
-  if (commandMenu.visible && commandMenu.deviceId === w.deviceId) {
-    closeCommandMenu(true)
-    return
-  }
-  const rect = anchor.getBoundingClientRect()
-  openCommandMenu(w, {
-    clientX: rect.right,
-    clientY: rect.bottom + 4,
-    currentTarget: anchor,
-  })
-}
-
-function onCommandMenuKeydown(event: KeyboardEvent) {
-  const menu = commandMenuRef.value
-  if (!menu)
-    return
-  const items = Array.from(menu.querySelectorAll<HTMLButtonElement>('.pc-menu-item:not(:disabled)'))
-  const currentIndex = items.indexOf(document.activeElement as HTMLButtonElement)
-  const focusItem = (index: number) => {
-    if (!items.length)
-      return
-    const normalized = ((index % items.length) + items.length) % items.length
-    items[normalized]?.focus({ preventScroll: true })
-  }
-
-  switch (event.key) {
-    case 'ArrowDown':
-      event.preventDefault()
-      focusItem(currentIndex + 1)
-      break
-    case 'ArrowUp':
-      event.preventDefault()
-      focusItem(currentIndex < 0 ? items.length - 1 : currentIndex - 1)
-      break
-    case 'Home':
-      event.preventDefault()
-      focusItem(0)
-      break
-    case 'End':
-      event.preventDefault()
-      focusItem(items.length - 1)
-      break
-    case 'Escape':
-      event.preventDefault()
-      closeCommandMenu()
-      break
-    case 'Tab':
-      closeCommandMenu(false)
-      break
-  }
-}
-
-function closeCommandMenu(restoreFocus = true) {
-  if (!commandMenu.visible)
-    return
-  commandMenu.visible = false
-  commandMenu.deviceId = ''
-  if (restoreFocus && commandMenuReturnFocus?.isConnected) {
-    commandMenuReturnFocus.focus({ preventScroll: true })
-  }
-  commandMenuReturnFocus = null
-}
-
 function startDeviceLongPress(event: PointerEvent, w: SortedWolDevice) {
   if (event.pointerType !== 'touch' || event.button !== 0)
     return
@@ -1646,7 +1963,11 @@ function startDeviceLongPress(event: PointerEvent, w: SortedWolDevice) {
   longPressStart = { x: event.clientX, y: event.clientY }
   longPressTimer = setTimeout(() => {
     suppressNextDeviceClick = true
-    openCommandMenu(w, event)
+    const deviceId = wolDeviceKey(w)
+    animatePcBody(deviceId, () => {
+      devicePanel[deviceId] = 'commands'
+      manageStatsPoll()
+    })
     longPressTimer = null
     longPressStart = null
   }, 500)
@@ -1672,18 +1993,9 @@ function onDeviceHeadClick(w: SortedWolDevice) {
     suppressNextDeviceClick = false
     return
   }
-  toggleDeviceExpand(w)
-}
-
-function onDocumentCommandPointerDown(event: PointerEvent) {
-  if (!commandMenu.visible)
-    return
-  const target = event.target as Node | null
-  if (target && commandMenuRef.value?.contains(target))
-    return
-  if ((event.target as Element | null)?.closest?.('.pc-more'))
-    return
-  closeCommandMenu(false)
+  // 单层卡片：名称/IP 行只负责“已展开时收起”，展开由右侧三段按钮驱动
+  if (devicePanel[wolDeviceKey(w)])
+    collapseDevicePanel(w)
 }
 
 function confirmRunCommand(w: SortedWolDevice, command: AppCommand) {
@@ -1736,14 +2048,139 @@ function resetManagerForm() {
   commandManager.error = ''
 }
 
+const CMD_PAGE_SIZE = 5
+const cmdPage = reactive<Record<string, number>>({})
+
+function cmdPagesOf(w: SortedWolDevice): AppCommand[][] {
+  const list = w.commands || []
+  const out: AppCommand[][] = []
+  for (let i = 0; i < list.length; i += CMD_PAGE_SIZE)
+    out.push(list.slice(i, i + CMD_PAGE_SIZE))
+  return out
+}
+
+function cmdPageIndex(w: SortedWolDevice): number {
+  const pages = cmdPagesOf(w)
+  if (!pages.length)
+    return 0
+  let page = cmdPage[w.deviceId] ?? 0
+  if (page >= pages.length) {
+    page = 0
+    cmdPage[w.deviceId] = 0
+  }
+  return page
+}
+
+function curCommands(w: SortedWolDevice): AppCommand[] {
+  const pages = cmdPagesOf(w)
+  if (!pages.length)
+    return []
+  return pages[cmdPageIndex(w)]
+}
+
+function stepCmdPage(w: SortedWolDevice, dir: number) {
+  const n = cmdPagesOf(w).length
+  if (n < 2)
+    return
+  cmdPage[w.deviceId] = (((cmdPageIndex(w) + dir) % n) + n) % n
+}
+
+// Drag-to-reorder for the manager list (pointer events: mouse + touch).
+const mgrDrag = reactive({
+  active: false,
+  index: -1,
+  overIndex: -1,
+  moved: false,
+  dy: 0,
+})
+let mgrDragStartY = 0
+let suppressMgrClick = false
+
+function startMgrDrag(index: number, event: PointerEvent) {
+  const target = event.currentTarget as HTMLElement | null
+  const listEl = target?.closest('.pc-manager-list')
+  if (!listEl)
+    return
+  const items = Array.from(listEl.querySelectorAll('.pc-manager-item')) as HTMLElement[]
+  if (!items[index])
+    return
+  mgrDrag.active = true
+  mgrDrag.index = index
+  mgrDrag.overIndex = index
+  mgrDrag.moved = false
+  mgrDrag.dy = 0
+  mgrDragStartY = event.clientY
+  items[index]!.style.willChange = 'transform'
+  window.addEventListener('pointermove', onMgrDragMove)
+  window.addEventListener('pointerup', endMgrDrag)
+  window.addEventListener('pointercancel', endMgrDrag)
+}
+
+function onMgrDragMove(event: PointerEvent) {
+  if (!mgrDrag.active)
+    return
+  const dy = event.clientY - mgrDragStartY
+  if (Math.abs(dy) > 3)
+    mgrDrag.moved = true
+  mgrDrag.dy = dy
+  const listEl = document.querySelector('.pc-manager-list')
+  if (!listEl)
+    return
+  const items = Array.from(listEl.querySelectorAll('.pc-manager-item')) as HTMLElement[]
+  let before = 0
+  items.forEach((el, i) => {
+    if (i === mgrDrag.index)
+      return
+    const r = el.getBoundingClientRect()
+    if (event.clientY > r.top + r.height / 2)
+      before++
+  })
+  mgrDrag.overIndex = before
+}
+
+function endMgrDrag() {
+  window.removeEventListener('pointermove', onMgrDragMove)
+  window.removeEventListener('pointerup', endMgrDrag)
+  window.removeEventListener('pointercancel', endMgrDrag)
+  if (!mgrDrag.active)
+    return
+  const moved = mgrDrag.moved && mgrDrag.overIndex !== -1 && mgrDrag.overIndex !== mgrDrag.index
+  const from = mgrDrag.index
+  const to = mgrDrag.overIndex
+  const el = document.querySelectorAll('.pc-manager-item')[from] as HTMLElement | undefined
+  if (el) {
+    el.style.willChange = ''
+    el.style.transform = ''
+  }
+  mgrDrag.active = false
+  mgrDrag.index = -1
+  mgrDrag.overIndex = -1
+  mgrDrag.dy = 0
+  if (moved) {
+    suppressMgrClick = true
+    setTimeout(() => { suppressMgrClick = false }, 350)
+    const device = managerDevice.value
+    if (device?.mac) {
+      const list = toRawCommandList([...(device.commands ?? [])])
+      const [item] = list.splice(from, 1)
+      if (item) {
+        list.splice(to, 0, item)
+        commitManagerCommands(list)
+        showSnack(locale.value === 'cn' ? '已调整命令顺序' : 'Command order updated')
+      }
+    }
+  }
+}
+
 function openCommandManager(w: SortedWolDevice) {
-  closeCommandMenu(false)
   commandManager.deviceId = w.deviceId
   resetManagerForm()
   commandManager.visible = true
 }
 
 function startEditCommand(command: AppCommand, index: number) {
+  if (suppressMgrClick)
+    return
   commandManager.editingIndex = index
   commandManager.name = command.name
   commandManager.command = command.command
@@ -1832,7 +2269,6 @@ function stopTasksTimer() {
 }
 
 function openTasksSheet(w: SortedWolDevice) {
-  closeCommandMenu(false)
   tasksSheet.deviceId = w.deviceId
   tasksSheet.deviceName = w.name
   tasksSheet.tasks = []
@@ -1947,7 +2383,7 @@ async function fetchNetInfo() {
   scheduleProtocolFit()
   if (previousRunning !== netRunning.value || previousProxy !== getSocks5Proxy()) {
     invalidateWolRouterChecks()
-    void checkAllWolStatus()
+    kickWolTick(0)
   }
 }
 async function refreshNet() { netLoading.value = true; await fetchNetInfo(); netLoading.value = false }
@@ -1968,7 +2404,7 @@ async function doConnect() {
     saveLastNetworkInstanceId(currentNet.value.config.instance_id)
     await new Promise(r => setTimeout(r, 2000))
     await fetchNetInfo()
-    if (netRunning.value) { netConnectTime.value = Date.now(); checkAllWolStatus() }
+    if (netRunning.value) { netConnectTime.value = Date.now(); kickWolTick(0) }
   }
   catch (e: any) { showSnack(String(e)) }
   finally { netConnecting.value = false }
@@ -1979,7 +2415,7 @@ async function doDisconnect() {
     netRunning.value = false
     netConnectTime.value = 0
     invalidateWolRouterChecks()
-    void checkAllWolStatus()
+    kickWolTick(0)
     showSnack(tt('disconnectedToast'))
   }
   catch (e: any) {
@@ -2329,7 +2765,7 @@ function formatXLabel(total: number, idx: number): string {
 }
 
 // ==================== Router Tab (LuCI proxy) ====================
-interface LuciRouter { name: string, ip: string, username: string, password: string }
+interface LuciRouter { name: string, ip: string, username: string, password: string, rtoken?: string }
 const luciToml = ref(localStorage.getItem('luciRoutersToml') || '')
 const luciRouters = ref<LuciRouter[]>([])
 const luciIdx = ref(-1)
@@ -2446,7 +2882,7 @@ function deleteLuciRouter(idx: number, e: MouseEvent) {
 name = "${r.name}"
 ip = "${r.ip}"
 username = "${r.username}"
-password = "${r.password}"
+password = "${r.password}"${r.rtoken ? `\nrtoken = "${r.rtoken}"` : ''}
 `)
   luciToml.value = lines.join('\n')
   saveLuciConfigSilent()
@@ -2526,7 +2962,9 @@ ip = "192.168.1.100"
 interface = "br-lan"
 router_ip = "192.168.1.1"
 agent_port = 32249
-command_token = "shared-secret"
+token = "pc-agent-token"
+rdp_user = "your-windows-user"
+rdp_password = "your-windows-password"
 commands = [
   { name = "Ping", command = "ping -n 4 127.0.0.1", mode = "INSTANT" },
 ]`
@@ -2559,7 +2997,8 @@ const HELP_CFG_LUCI = `[[router]]
 name = "Home Router"
 ip = "192.168.1.1"
 username = "root"
-password = ""`
+password = ""
+rtoken = "app-api-token"`
 
 const copiedIdx = ref(-1)
 async function copyHelpCfg(text: string, idx: number) {
@@ -2901,10 +3340,6 @@ function onNativeTransferEvent(event: Event) {
     handleNativeTransfer(detail)
 }
 
-function closeCommandMenuOnViewportChange() {
-  closeCommandMenu(false)
-}
-
 onMounted(async () => {
   applyTheme()
   window.addEventListener('resize', scheduleProtocolFit)
@@ -2924,7 +3359,7 @@ onMounted(async () => {
   window.addEventListener('easytier-native-transfer', onNativeTransferEvent)
 
   // 配置展示只依赖 localStorage，先于 RPC 初始化加载，避免后端异常导致列表空白
-  loadWolConfig(); checkAllWolStatus(); wolPeriod = new Utils.PeriodicTask(checkAllWolStatus, WOL_STATUS_POLL_MS); wolPeriod.start()
+  loadWolConfig(); startWolLoop()
   loadNetworks(); loadLuciConfig()
   try { await initRpcConnection(true) }
   catch (e: any) { console.error('init rpc connection failed', e) }
@@ -2938,36 +3373,30 @@ onMounted(async () => {
   }
   document.addEventListener('click', onDocClick)
   document.addEventListener('click', onLuciDocClick)
-  document.addEventListener('pointerdown', onDocumentCommandPointerDown, true)
-  window.addEventListener('scroll', closeCommandMenuOnViewportChange, true)
-  window.addEventListener('resize', closeCommandMenuOnViewportChange)
 })
 const cleanupFns: Array<() => void> = []
 
 onUnmounted(() => {
   window.removeEventListener('easytier-native-transfer', onNativeTransferEvent)
   cleanupFns.forEach(fn => fn())
-  wolPeriod?.stop()
+  stopWolLoop()
   netPeriod?.stop()
   if (statsTimer)
     clearInterval(statsTimer)
   stopLuciProxyFn()
-  for (const k of Object.keys(phaseTimers)) clearTimeout(phaseTimers[k])
+  for (const id of Object.keys(wolIntents)) clearWolIntent(id)
   stopActiveExecution()
   closeTasksSheet()
   cancelDeviceLongPress()
-  closeCommandMenu(false)
   if (snackTimer)
     clearTimeout(snackTimer)
   if (protocolFitFrame)
     cancelAnimationFrame(protocolFitFrame)
   protocolFitObserver?.disconnect()
   window.removeEventListener('resize', scheduleProtocolFit)
-  window.removeEventListener('resize', closeCommandMenuOnViewportChange)
-  window.removeEventListener('scroll', closeCommandMenuOnViewportChange, true)
+
   document.removeEventListener('click', onDocClick)
   document.removeEventListener('click', onLuciDocClick)
-  document.removeEventListener('pointerdown', onDocumentCommandPointerDown, true)
 })
 </script>
 
@@ -3058,7 +3487,7 @@ onUnmounted(() => {
             class="pc-card"
             :style="{ '--pc-i': i }"
             :class="{
-              'pc-card-open': expandedDeviceIds.has(w.deviceId),
+              'pc-card-open': !!devicePanel[w.deviceId],
               'pc-card-dim': getWolEffectiveState(w) === 'routerOffline',
             }"
           >
@@ -3066,20 +3495,20 @@ onUnmounted(() => {
               <div
                 class="pc-head sl"
                 @click="onDeviceHeadClick(w)"
-                @contextmenu.prevent="openCommandMenu(w, $event)"
+                @contextmenu.prevent="openCommandsPanel(w)"
                 @pointerdown="startDeviceLongPress($event, w)"
                 @pointermove="moveDeviceLongPress($event)"
-                @pointerup="cancelDeviceLongPress"
                 @pointercancel="cancelDeviceLongPress"
+                @pointerup="cancelDeviceLongPress"
               >
                 <div
                   class="pc-avatar"
                   :class="{ 'pc-avatar-online': getWolEffectiveState(w) === 'online' }"
-                  aria-hidden="true"
+                  :aria-label="getWolEffectiveState(w) === 'online' ? (locale === 'cn' ? '在线' : 'Online') : undefined"
+                  :aria-hidden="getWolEffectiveState(w) === 'online' ? undefined : true"
                 >
                   <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M21 2H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h7v2H8v2h8v-2h-2v-2h7c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H3V4h18v12z" /></svg>
                 </div>
-
                 <div class="pc-title">
                   <h3 class="pc-name" :title="w.name">
                     {{ w.name }}
@@ -3089,62 +3518,144 @@ onUnmounted(() => {
                     <span v-if="w.status.os" class="pc-os">{{ w.status.os }}</span>
                   </div>
                 </div>
-
-                <span
-                  class="pc-status"
-                  :class="`pc-status-${getWolEffectiveState(w)}`"
-                  role="status"
-                >
-                  <span class="pc-status-dot" />
-                  <span>{{ getWolPhaseLabel(w) }}</span>
-                </span>
-
-                <button
-                  class="pc-icon-btn pc-power"
-                  :class="{
-                    'pc-power-on': canWakeDevice(w),
-                    'pc-power-off': canShutdownDevice(w),
-                  }"
-                  type="button"
-                  :disabled="!canWakeDevice(w) && !canShutdownDevice(w)"
-                  :aria-pressed="canShutdownDevice(w)"
-                  :aria-label="canShutdownDevice(w) ? `${tt('shutdown')}：${w.name}` : `${tt('wake')}：${w.name}`"
-                  :title="canShutdownDevice(w) ? tt('shutdown') : tt('wake')"
-                  @click.stop="canShutdownDevice(w) ? doShutdown(w) : doWake(w)"
-                >
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 3h-2v10h2V3zm4.83 2.17-1.42 1.42C17.99 7.86 19 9.81 19 12c0 3.87-3.13 7-7 7s-7-3.13-7-7c0-2.19 1.01-4.14 2.58-5.42L6.17 5.17C4.23 6.82 3 9.26 3 12c0 4.97 4.03 9 9 9s9-4.03 9-9c0-2.74-1.23-5.18-3.17-6.83z" /></svg>
-                </button>
-
-                <button
-                  class="pc-icon-btn pc-more"
-                  type="button"
-                  aria-haspopup="menu"
-                  :aria-expanded="commandMenu.visible && commandMenu.deviceId === w.deviceId"
-                  :aria-label="locale === 'cn' ? `${w.name} 的自定义命令` : `Custom commands for ${w.name}`"
-                  :title="locale === 'cn' ? '自定义命令' : 'Custom commands'"
-                  @click.stop="openCommandMenuFromAnchor(w, $event.currentTarget as HTMLElement)"
-                >
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" /></svg>
-                </button>
-
-                <button
-                  class="pc-icon-btn pc-chevron"
-                  type="button"
-                  :aria-expanded="expandedDeviceIds.has(w.deviceId)"
-                  :aria-label="expandedDeviceIds.has(w.deviceId) ? `${locale === 'cn' ? '收起' : 'Collapse'} ${w.name}` : `${locale === 'cn' ? '展开' : 'Expand'} ${w.name}`"
-                  @click.stop="toggleDeviceExpand(w)"
-                >
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-                </button>
+                <div class="pc-side">
+                  <div
+                    v-if="pcHeadMode(w) === 'online'"
+                    class="pc-seg"
+                    role="group"
+                    :aria-label="locale === 'cn' ? `${w.name} 的面板` : `Panels for ${w.name}`"
+                  >
+                    <button
+                      class="pc-seg-btn sl"
+                      type="button"
+                      :class="{ 'pc-seg-on': devicePanel[w.deviceId] === 'stats' }"
+                      :aria-pressed="devicePanel[w.deviceId] === 'stats'"
+                      :title="tt('panelStats')"
+                      @click.stop="toggleDevicePanel(w, 'stats')"
+                    >
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10" /><line x1="12" y1="20" x2="12" y2="4" /><line x1="6" y1="20" x2="6" y2="14" /></svg>
+                      <span class="pc-seg-label">{{ tt('panelStats') }}</span>
+                    </button>
+                    <button
+                      class="pc-seg-btn sl"
+                      type="button"
+                      :class="{ 'pc-seg-on': devicePanel[w.deviceId] === 'commands' }"
+                      :aria-pressed="devicePanel[w.deviceId] === 'commands'"
+                      :title="tt('panelCommands')"
+                      @click.stop="toggleDevicePanel(w, 'commands')"
+                    >
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5" /><line x1="12" y1="19" x2="20" y2="19" /></svg>
+                      <span class="pc-seg-label">{{ tt('panelCommands') }}</span>
+                    </button>
+                    <button
+                      class="pc-seg-btn sl pc-seg-shut"
+                      type="button"
+                      :title="tt('shutdown')"
+                      :aria-label="`${tt('shutdown')}：${w.name}`"
+                      @click.stop="doShutdown(w)"
+                    >
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.36 6.64a9 9 0 1 1-12.73 0" /><line x1="12" y1="2" x2="12" y2="12" /></svg>
+                      <span class="pc-seg-label">{{ tt('powerOff') }}</span>
+                    </button>
+                  </div>
+                  <div v-else-if="pcHeadMode(w) === 'wake'" class="pc-seg">
+                    <button
+                      class="pc-seg-btn sl pc-seg-wake"
+                      type="button"
+                      :title="tt('wake')"
+                      :aria-label="`${tt('wake')}：${w.name}`"
+                      @click.stop="doWake(w)"
+                    >
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3c3.87 0 7 3.13 7 7 0 2.42-1.22 4.55-3.08 5.81l-1.15-1.64A4.79 4.79 0 0 0 16 10a4 4 0 1 0-8 0c0 1.29.59 2.44 1.51 3.2l-1.27 1.55A6.98 6.98 0 0 1 5 10c0-3.87 3.13-7 7-7m0 6h2l-3 8v-5H9z" /></svg>
+                      <span class="pc-seg-label">{{ tt('powerOn') }}</span>
+                    </button>
+                  </div>
+                  <span
+                    v-else
+                    class="pc-status"
+                    :class="`pc-status-${getWolEffectiveState(w)}`"
+                    role="status"
+                  >
+                    <span class="pc-status-dot" />
+                    <span>{{ getWolPhaseLabel(w) }}</span>
+                  </span>
+                </div>
               </div>
 
               <div
+                :ref="(el) => setPcBodyRef(w.deviceId, el)"
                 class="pc-body"
-                :class="{ 'pc-body-open': expandedDeviceIds.has(w.deviceId) }"
-                :inert="!expandedDeviceIds.has(w.deviceId)"
+                :class="{ 'pc-body-open': !!devicePanel[w.deviceId] }"
+                :data-pc-body="w.deviceId"
+                :inert="!devicePanel[w.deviceId]"
+                @transitionend="onPcBodyTransitionEnd"
               >
                 <div class="pc-body-inner">
-                  <div class="pc-panel">
+                  <div v-if="devicePanel[w.deviceId] === 'commands'" class="pc-cmd-panel">
+                    <div class="pc-cmd-head">
+                      {{ locale === 'cn' ? `在 ${w.name} 上执行` : `Run on ${w.name}` }}
+                    </div>
+                    <div v-if="!canRunComputerCommands(w)" class="pc-cmd-note">
+                      {{ locale === 'cn' ? '设备未在线，暂不能执行命令' : 'Device is offline, commands unavailable' }}
+                    </div>
+                    <div v-if="!(w.commands || []).length" class="pc-cmd-note">
+                      {{ locale === 'cn' ? '还没有自定义命令' : 'No custom commands yet' }}
+                    </div>
+                    <button
+                      v-for="(command, cIdx) in curCommands(w)"
+                      :key="command.id || `${w.deviceId}-${cmdPageIndex(w)}-${cIdx}`"
+                      class="pc-cmd-row sl"
+                      type="button"
+                      :disabled="!canRunComputerCommands(w)"
+                      :title="command.command"
+                      @click="confirmRunCommand(w, command)"
+                    >
+                      <span class="pc-cmd-icon" aria-hidden="true">
+                        <svg v-if="command.mode === 'LONG_RUNNING'" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7.5 6q-.625 0-1.062.438T6 7.5t.438 1.063T7.5 9t1.063-.437T9 7.5t-.437-1.062T7.5 6m0 10q-.625 0-1.062.438T6 17.5t.438 1.063T7.5 19t1.063-.437T9 17.5t-.437-1.062T7.5 16M4 3h16q.425 0 .713.288T21 4v7q0 .425-.288.713T20 12H4q-.425 0-.712-.288T3 11V4q0-.425.288-.712T4 3m0 10h16q.425 0 .713.288T21 14v7q0 .425-.288.713T20 22H4q-.425 0-.712-.288T3 21v-7q0-.425.288-.712T4 13" /></svg>
+                        <svg v-else width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M9 15H5.9q-.6 0-.888-.537t.063-1.038l7.475-10.75q.25-.35.65-.487t.825.012t.625.525t.15.8L14 10h3.875q.65 0 .913.575t-.163 1.075L10.4 21.5q-.275.325-.675.425t-.775-.075t-.587-.537t-.163-.788z" /></svg>
+                      </span>
+                      <span class="pc-cmd-text">
+                        <span class="pc-cmd-name">{{ command.name }}</span>
+                        <small class="mono">{{ command.command }}</small>
+                      </span>
+                    </button>
+                    <div v-if="cmdPagesOf(w).length > 1" class="pc-cmd-pager">
+                      <button class="pc-pager-btn sl" type="button" :aria-label="locale === 'cn' ? '上一页' : 'Previous page'" @click.stop="stepCmdPage(w, -1)">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+                      </button>
+                      <span class="pc-pager-text mono">{{ cmdPageIndex(w) + 1 }} / {{ cmdPagesOf(w).length }}</span>
+                      <button class="pc-pager-btn sl" type="button" :aria-label="locale === 'cn' ? '下一页' : 'Next page'" @click.stop="stepCmdPage(w, 1)">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+                      </button>
+                    </div>
+                    <div class="pc-cmd-foot">
+                      <div class="pc-seg pc-foot-seg" role="group" :aria-label="locale === 'cn' ? `${w.name} 的任务` : `Tasks on ${w.name}`">
+                        <button
+                          class="pc-seg-btn sl"
+                          type="button"
+                          :disabled="!canCreateSession(w) || sessionBusy[w.deviceId]"
+                          :title="tt('panelSession')"
+                          @click.stop="doCreateSession(w)"
+                        >
+                          <svg v-if="!sessionBusy[w.deviceId]" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="8.5" cy="7" r="4" /><line x1="20" y1="8" x2="20" y2="14" /><line x1="23" y1="11" x2="17" y2="11" /></svg>
+                          <svg v-else class="pc-seg-spin" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 4V2A10 10 0 0 0 2 12h2a8 8 0 0 1 8-8z" /></svg>
+                          <span class="pc-seg-label">{{ tt('panelSession') }}</span>
+                        </button>
+                        <button class="pc-seg-btn sl" type="button" :title="tt('tasksLedger')" @click.stop="openTasksSheet(w)">
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 21q-.825 0-1.412-.587T3 19V5q0-.825.588-1.412T5 3h4.2q.325-.9 1.088-1.45T12 1t1.713.55T14.8 3H19q.825 0 1.413.588T21 5v14q0 .825-.587 1.413T19 21zm3-4h5q.425 0 .713-.288T14 16t-.288-.712T13 15H8q-.425 0-.712.288T7 16t.288.713T8 17m0-4h8q.425 0 .713-.288T17 12t-.288-.712T16 11H8q-.425 0-.712.288T7 12t.288.713T8 13m0-4h8q.425 0 .713-.288T17 8t-.288-.712T16 7H8q-.425 0-.712.288T7 8t.288.713T8 9m4.538-4.962q.212-.213.212-.538t-.213-.537T12 2.75t-.537.213t-.213.537t.213.538t.537.212t.538-.213" /></svg>
+                          <span class="pc-seg-label">{{ locale === 'cn' ? '后台' : tt('tasksLedger') }}</span>
+                        </button>
+                        <button class="pc-seg-btn sl" type="button" :title="tt('manageCommands')" @click.stop="openCommandManager(w)">
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 21q-.425 0-.712-.288T3 20v-2.425q0-.4.15-.763t.425-.637L16.2 3.575q.3-.275.663-.425t.762-.15t.775.15t.65.45L20.425 5q.3.275.437.65T21 6.4q0 .4-.138.763t-.437.662l-12.6 12.6q-.275.275-.638.425t-.762.15zM17.6 7.8L19 6.4L17.6 5l-1.4 1.4z" /></svg>
+                          <span class="pc-seg-label">{{ locale === 'cn' ? '编辑' : tt('manageCommands') }}</span>
+                        </button>
+                        <button class="pc-seg-btn sl pc-collapse-btn" type="button" :title="locale === 'cn' ? '收起' : 'Collapse'" :aria-label="locale === 'cn' ? '收起' : 'Collapse'" @click.stop="collapseDevicePanel(w)">
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6" /></svg>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                  <div v-else-if="devicePanel[w.deviceId] === 'stats'" class="pc-panel">
                     <div class="pc-info">
                       <span>{{ locale === 'cn' ? '系统' : 'System' }} <b>{{ w.status.os || '--' }}</b></span>
                       <span>{{ locale === 'cn' ? '已运行' : 'Uptime' }} <b>{{ formatSystemUptime(w.status.systemUptimeSecs) }}</b></span>
@@ -3168,7 +3679,7 @@ onUnmounted(() => {
 
                     <div v-else-if="statsError[w.deviceId] && !statsHistory[w.deviceId]?.length" class="pc-error-state">
                       <p>{{ statsError[w.deviceId] }}</p>
-                      <button class="pc-tonal-btn" type="button" @click="fetchStats(w.deviceId, w.ip, w.agent_port || 32249)">
+                      <button class="pc-tonal-btn" type="button" @click="fetchStats(w.deviceId, w.ip, w.agent_port || 32249, w.token?.trim() || '')">
                         {{ tt('retry') }}
                       </button>
                     </div>
@@ -3176,7 +3687,7 @@ onUnmounted(() => {
                     <div v-else class="pc-metrics">
                       <div v-if="statsError[w.deviceId]" class="pc-inline-error">
                         <span>{{ statsError[w.deviceId] }}</span>
-                        <button class="pc-tonal-btn" type="button" @click="fetchStats(w.deviceId, w.ip, w.agent_port || 32249)">
+                        <button class="pc-tonal-btn" type="button" @click="fetchStats(w.deviceId, w.ip, w.agent_port || 32249, w.token?.trim() || '')">
                           {{ tt('retry') }}
                         </button>
                       </div>
@@ -3355,13 +3866,12 @@ onUnmounted(() => {
                     <div v-if="showDebug" class="pc-debug-info">
                       {{ w.mac }} · {{ w.router_ip }} · {{ w.interface || 'br-lan' }} · {{ w.agent_port || 32249 }}
                     </div>
-
-                    <button class="pc-collapse-btn" type="button" @click="toggleDeviceExpand(w)">
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                        <path d="m18 15-6-6-6 6" />
-                      </svg>
-                      <span>{{ locale === 'cn' ? '收起' : 'Collapse' }}</span>
-                    </button>
+                    <div class="pc-collapse-row">
+                      <button class="pc-tonal-btn" type="button" @click="collapseDevicePanel(w)">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6" /></svg>
+                        <span>{{ locale === 'cn' ? '收起' : 'Collapse' }}</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -3369,68 +3879,6 @@ onUnmounted(() => {
           </div>
         </div>
       </div>
-    </div>
-
-    <div
-      v-if="commandMenu.visible && commandMenuDevice"
-      ref="commandMenuRef"
-      class="pc-menu"
-      role="menu"
-      :style="{ left: `${commandMenu.x}px`, top: `${commandMenu.y}px` }"
-      :aria-label="locale === 'cn' ? `${commandMenuDevice.name} 的自定义命令` : `Custom commands for ${commandMenuDevice.name}`"
-      @keydown="onCommandMenuKeydown"
-    >
-      <div class="pc-menu-label">
-        {{ locale === 'cn' ? `在 ${commandMenuDevice.name} 上执行` : `Run on ${commandMenuDevice.name}` }}
-      </div>
-
-      <div v-if="!canRunComputerCommands(commandMenuDevice)" class="pc-menu-note">
-        {{ locale === 'cn' ? '设备未在线，暂不能执行命令' : 'Device is offline, commands unavailable' }}
-      </div>
-
-      <div v-if="!(commandMenuDevice.commands || []).length" class="pc-menu-note">
-        {{ locale === 'cn' ? '还没有自定义命令' : 'No custom commands yet' }}
-      </div>
-
-      <button
-        v-for="(command, cIdx) in commandMenuDevice.commands || []"
-        :key="command.id || cIdx"
-        class="pc-menu-item sl"
-        type="button"
-        role="menuitem"
-        :disabled="!canRunComputerCommands(commandMenuDevice)"
-        :title="command.command"
-        @click="confirmRunCommand(commandMenuDevice, command)"
-      >
-        <span class="pc-menu-icon" aria-hidden="true">
-          <svg v-if="command.mode === 'LONG_RUNNING'" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7.5 6q-.625 0-1.062.438T6 7.5t.438 1.063T7.5 9t1.063-.437T9 7.5t-.437-1.062T7.5 6m0 10q-.625 0-1.062.438T6 17.5t.438 1.063T7.5 19t1.063-.437T9 17.5t-.437-1.062T7.5 16M4 3h16q.425 0 .713.288T21 4v7q0 .425-.288.713T20 12H4q-.425 0-.712-.288T3 11V4q0-.425.288-.712T4 3m0 10h16q.425 0 .713.288T21 14v7q0 .425-.288.713T20 22H4q-.425 0-.712-.288T3 21v-7q0-.425.288-.712T4 13" /></svg>
-          <svg v-else width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M9 15H5.9q-.6 0-.888-.537t.063-1.038l7.475-10.75q.25-.35.65-.487t.825.012t.625.525t.15.8L14 10h3.875q.65 0 .913.575t-.163 1.075L10.4 21.5q-.275.325-.675.425t-.775-.075t-.587-.537t-.163-.788z" /></svg>
-        </span>
-        <span class="pc-menu-text">
-          <span>{{ command.name }}</span>
-          <small class="mono">{{ command.command }}</small>
-        </span>
-      </button>
-
-      <div class="pc-menu-divider" role="separator" />
-      <button
-        class="pc-menu-item sl"
-        type="button"
-        role="menuitem"
-        :disabled="!canRunComputerCommands(commandMenuDevice)"
-        @click="openTasksSheet(commandMenuDevice)"
-      >
-        <span class="pc-menu-icon" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M5 21q-.825 0-1.412-.587T3 19V5q0-.825.588-1.412T5 3h4.2q.325-.9 1.088-1.45T12 1t1.713.55T14.8 3H19q.825 0 1.413.588T21 5v14q0 .825-.587 1.413T19 21zm3-4h5q.425 0 .713-.288T14 16t-.288-.712T13 15H8q-.425 0-.712.288T7 16t.288.713T8 17m0-4h8q.425 0 .713-.288T17 12t-.288-.712T16 11H8q-.425 0-.712.288T7 12t.288.713T8 13m0-4h8q.425 0 .713-.288T17 8t-.288-.712T16 7H8q-.425 0-.712.288T7 8t.288.713T8 9m4.538-4.962q.212-.213.212-.538t-.213-.537T12 2.75t-.537.213t-.213.537t.213.538t.537.212t.538-.213" /></svg>
-        </span>
-        <span>{{ locale === 'cn' ? '后台任务…' : 'Background tasks…' }}</span>
-      </button>
-      <button class="pc-menu-item sl" type="button" role="menuitem" @click="openCommandManager(commandMenuDevice)">
-        <span class="pc-menu-icon" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M4 21q-.425 0-.712-.288T3 20v-2.425q0-.4.15-.763t.425-.637L16.2 3.575q.3-.275.663-.425t.762-.15t.775.15t.65.45L20.425 5q.3.275.437.65T21 6.4q0 .4-.138.763t-.437.662l-12.6 12.6q-.275.275-.638.425t-.762.15zM17.6 7.8L19 6.4L17.6 5l-1.4 1.4z" /></svg>
-        </span>
-        <span>{{ locale === 'cn' ? '管理自定义命令…' : 'Manage custom commands…' }}</span>
-      </button>
     </div>
 
     <!-- ==================== Network Tab ====================    <!-- ==================== Network Tab ==================== -->
@@ -3973,7 +4421,7 @@ onUnmounted(() => {
     <Dialog v-model:visible="showWolEditor" modal :header="tt('editDevicesToml')" :style="{ width: '90vw', maxWidth: '520px' }" class="md-dialog" :pt="{ closeButton: { style: 'display:none' }, header: { class: 'md-dialog-hdr' }, content: { class: 'md-dialog-content' }, footer: { class: 'md-dialog-ft' } }" @show="wolTextareaRef?.$el?.querySelector('textarea')?.focus()">
       <Textarea
         ref="wolTextareaRef" v-model="wolToml" rows="14" class="w-full md-dlg-textarea"
-        placeholder="[[device]]&#10;name = &quot;My PC&quot;&#10;mac = &quot;AA:BB:CC:DD:EE:FF&quot;&#10;ip = &quot;192.168.2.2&quot;&#10;interface = &quot;br-lan&quot;&#10;router_ip = &quot;192.168.2.1&quot;&#10;agent_port = 32249&#10;command_token = &quot;shared-secret&quot;&#10;commands = [&#10;  { name = &quot;Ping&quot;, command = &quot;ping -n 4 127.0.0.1&quot;, mode = &quot;INSTANT&quot; },&#10;]"
+        placeholder="[[device]]&#10;name = &quot;My PC&quot;&#10;mac = &quot;AA:BB:CC:DD:EE:FF&quot;&#10;ip = &quot;192.168.2.2&quot;&#10;interface = &quot;br-lan&quot;&#10;router_ip = &quot;192.168.2.1&quot;&#10;agent_port = 32249&#10;token = &quot;pc-agent-token&quot;&#10;rdp_user = &quot;user&quot;&#10;rdp_password = &quot;pass&quot;&#10;commands = [&#10;  { name = &quot;Ping&quot;, command = &quot;ping -n 4 127.0.0.1&quot;, mode = &quot;INSTANT&quot; },&#10;]"
       />
       <template #footer>
         <div class="md-dlg-ft">
@@ -4013,7 +4461,7 @@ onUnmounted(() => {
     <Dialog v-model:visible="showLuciEditor" modal :header="tt('editRoutersToml')" :style="{ width: '90vw', maxWidth: '520px' }" class="md-dialog" :pt="{ closeButton: { style: 'display:none' }, header: { class: 'md-dialog-hdr' }, content: { class: 'md-dialog-content' }, footer: { class: 'md-dialog-ft' } }">
       <Textarea
         v-model="luciToml" rows="12" class="w-full md-dlg-textarea"
-        placeholder="[[router]]&#10;name = &quot;Home Router&quot;&#10;ip = &quot;192.168.2.1&quot;&#10;username = &quot;root&quot;&#10;password = &quot;admin&quot;"
+        placeholder="[[router]]&#10;name = &quot;Home Router&quot;&#10;ip = &quot;192.168.2.1&quot;&#10;username = &quot;root&quot;&#10;password = &quot;admin&quot;&#10;rtoken = &quot;app-api-token&quot;"
       />
       <template #footer>
         <div class="md-dlg-ft">
@@ -4114,12 +4562,16 @@ onUnmounted(() => {
               v-for="(command, cIdx) in managerCommands"
               :key="command.id || cIdx"
               class="pc-manager-item"
-              :class="{ 'pc-manager-item-edit': commandManager.editingIndex === cIdx }"
+              :class="{ 'pc-manager-item-edit': commandManager.editingIndex === cIdx, 'pc-mgr-lift': mgrDrag.active && mgrDrag.index === cIdx }"
+              :style="mgrDrag.active && mgrDrag.index === cIdx ? { transform: `translateY(${mgrDrag.dy}px)` } : null"
               role="button"
               tabindex="0"
               @click="startEditCommand(command, cIdx)"
               @keydown.enter.prevent="startEditCommand(command, cIdx)"
             >
+              <span class="pc-mgr-grip" aria-hidden="true" @pointerdown.prevent.stop="startMgrDrag(cIdx, $event)" @click.stop>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" /></svg>
+              </span>
               <span class="pc-menu-icon" aria-hidden="true">
                 <svg v-if="command.mode === 'LONG_RUNNING'" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7.5 6q-.625 0-1.062.438T6 7.5t.438 1.063T7.5 9t1.063-.437T9 7.5t-.437-1.062T7.5 6m0 10q-.625 0-1.062.438T6 17.5t.438 1.063T7.5 19t1.063-.437T9 17.5t-.437-1.062T7.5 16M4 3h16q.425 0 .713.288T21 4v7q0 .425-.288.713T20 12H4q-.425 0-.712-.288T3 11V4q0-.425.288-.712T4 3m0 10h16q.425 0 .713.288T21 14v7q0 .425-.288.713T20 22H4q-.425 0-.712-.288T3 21v-7q0-.425.288-.712T4 13" /></svg>
                 <svg v-else width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M9 15H5.9q-.6 0-.888-.537t.063-1.038l7.475-10.75q.25-.35.65-.487t.825.012t.625.525t.15.8L14 10h3.875q.65 0 .913.575t-.163 1.075L10.4 21.5q-.275.325-.675.425t-.775-.075t-.587-.537t-.163-.788z" /></svg>
@@ -4249,6 +4701,7 @@ onUnmounted(() => {
         <span class="cmd-confirm-icon" :class="{ danger: actionConfirm.danger }" aria-hidden="true">
           <svg v-if="actionConfirm.iconKind === 'power'" width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><path d="M13 3h-2v10h2V3zm4.83 2.17-1.42 1.42C17.99 7.86 19 9.81 19 12c0 3.87-3.13 7-7 7s-7-3.13-7-7c0-2.19 1.01-4.14 2.58-5.42L6.17 5.17C4.23 6.82 3 9.26 3 12c0 4.97 4.03 9 9 9s9-4.03 9-9c0-2.74-1.23-5.18-3.17-6.83z" /></svg>
           <svg v-else-if="actionConfirm.iconKind === 'dns'" width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><path d="M7.5 6q-.625 0-1.062.438T6 7.5t.438 1.063T7.5 9t1.063-.437T9 7.5t-.437-1.062T7.5 6m0 10q-.625 0-1.062.438T6 17.5t.438 1.063T7.5 19t1.063-.437T9 17.5t-.437-1.062T7.5 16M4 3h16q.425 0 .713.288T21 4v7q0 .425-.288.713T20 12H4q-.425 0-.712-.288T3 11V4q0-.425.288-.712T4 3m0 10h16q.425 0 .713.288T21 14v7q0 .425-.288.713T20 22H4q-.425 0-.712-.288T3 21v-7q0-.425.288-.712T4 13" /></svg>
+          <svg v-else-if="actionConfirm.iconKind === 'session'" width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><path d="M13 21q-.425 0-.712-.288T12 20t.288-.712T13 19h6V5h-6q-.425 0-.712-.288T12 4t.288-.712T13 3h6q.825 0 1.413.588T21 5v14q0 .825-.587 1.413T19 21zm-1.825-8H4q-.425 0-.712-.288T3 12t.288-.712T4 11h7.175L9.3 9.125q-.275-.275-.275-.675t.275-.7t.7-.313t.725.288L14.3 11.3q.3.3.3.7t-.3.7l-3.575 3.575q-.3.3-.712.288T9.3 16.25q-.275-.3-.262-.712t.287-.688z" /></svg>
           <svg v-else width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><path d="M9 15H5.9q-.6 0-.888-.537t.063-1.038l7.475-10.75q.25-.35.65-.487t.825.012t.625.525t.15.8L14 10h3.875q.65 0 .913.575t-.163 1.075L10.4 21.5q-.275.325-.675.425t-.775-.075t-.587-.537t-.163-.788z" /></svg>
         </span>
         <h3 class="cmd-confirm-title">
@@ -6562,31 +7015,295 @@ html[data-theme='dark'] .pc-card {
   background: var(--pc-card-open-bg);
 }
 
+/* 展开时：head 让出 8px，交给面板的 padding-top（见 .pc-panel / .pc-cmd-panel）。
+   IP 与展开内容之间的视觉间距仍是 6 + 8 = 14px 不变，但 .pc-body 的裁切线上移了 8px，
+   面板挂载动画 translateY(-8px) 的那 8px 落进这段空白里，不再被裁成平切硬边 */
+.pc-card-open .pc-head {
+  padding-bottom: 6px;
+}
+
 .pc-card-dim {
   opacity: 0.55;
 }
-
 .pc-head {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto auto auto;
-  grid-template-areas: 'av ti st pw mo ch';
+  display: flex;
+  gap: 6px 12px;
   align-items: center;
-  gap: 4px 14px;
   min-width: 0;
-  padding: 12px 12px 12px 16px;
-  border-radius: 24px;
+  padding: 14px 16px;
+  transition: padding-bottom 0.36s cubic-bezier(0.2, 0, 0, 1);
+  border-radius: 24px 24px 12px 12px;
   cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
 }
+.pc-seg {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  align-items: center;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--pc-surface-low);
+}
 
+.pc-seg-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 40px;
+  height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--pc-on-surface-var);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    box-shadow 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pc-seg-btn svg {
+  flex: none;
+}
+
+.pc-seg-btn:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.pc-seg-on {
+  background: var(--pc-primary-container);
+  color: var(--pc-on-primary-container);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.pc-seg-spin {
+  animation: pc-rotate 0.9s linear infinite;
+}
+
+@keyframes pc-rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.pc-cmd-panel {
+  padding: 8px 10px 14px;
+  animation: pc-panel-in 0.3s cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.pc-cmd-head {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--pc-on-surface-var);
+  opacity: 0.8;
+  padding: 0 8px 6px;
+}
+
+.pc-cmd-note {
+  font-size: 12px;
+  color: var(--pc-on-surface-var);
+  opacity: 0.7;
+  padding: 8px;
+}
+
+.pc-cmd-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 12px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--pc-child-bg);
+  color: var(--pc-on-surface);
+  text-align: start;
+  cursor: pointer;
+}
+
+.pc-cmd-row + .pc-cmd-row {
+  margin-top: 8px;
+}
+
+.pc-cmd-row:hover:not(:disabled) {
+  background: var(--pc-surface-high);
+}
+
+.pc-cmd-row:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.pc-cmd-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 10px;
+  background: var(--pc-child-icon-bg);
+  color: var(--pc-primary);
+}
+
+.pc-cmd-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.pc-cmd-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.pc-cmd-name {
+  font-size: 14px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pc-cmd-text small {
+  font-size: 11px;
+  color: var(--pc-on-surface-var);
+  opacity: 0.62;
+  line-height: 14px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.pc-cmd-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 12px;
+  justify-content: flex-start;
+}
+
+/* 命令面板底部：会话 · 后台 · 编辑（图标+文字）+ 收起（仅图标），整组不拉通 */
+.pc-foot-seg {
+  flex: 0 0 auto;
+}
+
+.pc-foot-seg .pc-seg-btn {
+  flex: 0 0 auto;
+}
+
+/* 该组需要 hover（顶部三段按钮按需求保持无 hover） */
+.pc-foot-seg .pc-seg-btn:hover:not(:disabled) {
+  background: var(--pc-surface-highest);
+}
+
+/* 窄屏也不隐藏文字 */
+@media (max-width: 380px) {
+  .pc-foot-seg .pc-seg-label {
+    display: inline;
+  }
+}
+
+
+.pc-cmd-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 10px 0 2px;
+}
+
+.pc-pager-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 32px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--pc-surface-low);
+  color: var(--pc-on-surface-var);
+  cursor: pointer;
+}
+
+.pc-pager-btn:hover {
+  background: var(--pc-surface-highest);
+}
+
+.pc-pager-text {
+  font-size: 12px;
+  color: var(--pc-on-surface-var);
+}
+
+.pc-collapse-row {
+  display: flex;
+  justify-content: center;
+  padding: 12px 0 0;
+}
+
+.pc-collapse-btn {
+  padding: 0 8px;
+}
+
+.pc-side {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  align-items: center;
+}
+
+/* 开机：与三段按钮同形态，绿色（浅底 + 绿字，Material You 容器色） */
+.pc-seg-wake {
+  background: var(--pw-on-bg);
+  color: var(--pw-on-fg);
+}
+
+/* 关机：红色（浅底 + 红字） */
+.pc-seg-shut {
+  background: color-mix(in srgb, var(--pc-error) 12%, transparent);
+  color: var(--pc-error);
+}
+
+.pc-mgr-grip {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 36px;
+  flex: none;
+  margin-left: -4px;
+  color: var(--pc-on-surface-var);
+  opacity: 0.5;
+  cursor: grab;
+  touch-action: none;
+}
+
+.pc-mgr-lift {
+  position: relative;
+  z-index: 3;
+  opacity: 0.94;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
+  background: var(--pc-card-bg);
+}
+
+/* 名称与 IP 上下两行（在线状态改为左侧图标着色，无边框） */
 .pc-avatar {
-  grid-area: av;
   display: grid;
   place-items: center;
   width: 40px;
   height: 40px;
-  margin-inline: 8px;
   flex: none;
   border-radius: 12px;
   background: var(--n3-secondary-container);
@@ -6596,20 +7313,31 @@ html[data-theme='dark'] .pc-card {
     color 0.3s;
 }
 
-.pc-card-open .pc-avatar {
-  background: var(--n3-secondary-container);
-  color: var(--n3-on-secondary-container);
-}
-
-.pc-avatar-online,
-.pc-card-open .pc-avatar-online {
-  background: var(--n3-secondary-container);
-  color: var(--n3-on-secondary-container);
+.pc-avatar-online {
+  background: var(--n3-good-container);
+  color: var(--n3-good);
 }
 
 .pc-title {
-  grid-area: ti;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
   min-width: 0;
+}
+
+/* 在线（可控）：名称前绿色圆点，替代右侧状态标签；圆点始终占位，避免不同状态卡片的名称起始位置错位 */
+.pc-dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: transparent;
+  transition: background-color 0.3s;
+}
+
+.pc-dot-on {
+  background: var(--pc-good);
 }
 
 .pc-name {
@@ -6623,6 +7351,7 @@ html[data-theme='dark'] .pc-card {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
 
 .pc-meta {
   display: flex;
@@ -6652,27 +7381,25 @@ html[data-theme='dark'] .pc-card {
 }
 
 .pc-status {
-  grid-area: st;
   display: inline-flex;
+  flex: none;
+  gap: 6px;
   align-items: center;
-  justify-self: end;
-  gap: 4px;
   min-width: 0;
   max-width: 100%;
-  height: 24px;
-  min-height: 24px;
-  max-height: 24px;
+  height: 32px;
+  min-height: 32px;
+  max-height: 32px;
   box-sizing: border-box;
   overflow: hidden;
-  margin-right: 8px;
-  padding: 0 8px;
+  padding: 0 12px;
   border: 0;
   border-radius: 8px;
   background: var(--n3-secondary-container);
   color: var(--pc-on-surface-var);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 500;
-  line-height: 16px;
+  line-height: 20px;
   white-space: nowrap;
 }
 
@@ -6683,21 +7410,11 @@ html[data-theme='dark'] .pc-card {
 }
 
 .pc-status-dot {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
   flex: none;
   border-radius: 50%;
   background: var(--pc-off);
-}
-
-.pc-status-online {
-  background: var(--n3-good-container);
-  color: var(--n3-on-good-container);
-}
-
-.pc-status-online .pc-status-dot {
-  background: var(--pc-good);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pc-good) 22%, transparent);
 }
 
 .pc-status-checking .pc-status-dot,
@@ -6714,6 +7431,16 @@ html[data-theme='dark'] .pc-card {
   border-right-color: transparent;
   background: transparent;
   animation: pc-spin 0.9s linear infinite;
+}
+
+/* 鉴权失败：agent 应答了但 token 不一致，机器其实是活的 */
+.pc-status-authError {
+  background: var(--pw-off-bg);
+  color: var(--pw-off-fg);
+}
+
+.pc-status-authError .pc-status-dot {
+  background: var(--pc-error);
 }
 
 @keyframes pc-spin {
@@ -6760,33 +7487,6 @@ html[data-theme='dark'] .pc-card {
   cursor: default;
 }
 
-.pc-power {
-  grid-area: pw;
-  border: 0;
-  transition:
-    background-color 0.25s,
-    color 0.25s;
-}
-
-.pc-power-on {
-  background: var(--pw-on-bg);
-  color: var(--pw-on-fg);
-}
-
-.pc-power-off {
-  background: var(--pw-off-bg);
-  color: var(--pw-off-fg);
-}
-
-html[data-theme='dark'] .pc-power-on {
-  background: var(--pw-on-bg);
-  color: var(--pw-on-fg);
-}
-
-html[data-theme='dark'] .pc-power-off {
-  background: var(--pw-off-bg);
-  color: var(--pw-off-fg);
-}
 
 .pc-power:disabled {
   background: transparent;
@@ -6794,56 +7494,49 @@ html[data-theme='dark'] .pc-power-off {
   box-shadow: inset 0 0 0 1px var(--n3-outline-variant);
 }
 
-.pc-more {
-  grid-area: mo;
-}
-.pc-chevron {
-  grid-area: ch;
-}
-
-.pc-chevron svg {
-  transition: transform 0.35s cubic-bezier(0.2, 0, 0, 1);
-}
-
-.pc-card-open .pc-chevron svg {
-  transform: rotate(180deg);
-}
-
+/* 高度过渡由 animatePcBody 写入内联样式，样式表只给两个静止端点 */
 .pc-body {
-  display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows 0.4s cubic-bezier(0.2, 0, 0, 1);
+  overflow: hidden;
+  height: 0;
 }
 
 .pc-body-open {
-  grid-template-rows: 1fr;
+  height: auto;
 }
 
 .pc-body-inner {
   min-height: 0;
-  overflow: hidden;
+}
+
+
+
+@keyframes pc-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .pc-panel {
   position: relative;
-  padding: 4px 20px 16px;
-  opacity: 0;
-  transform: translateY(-8px);
-  transition:
-    opacity 0.25s,
-    transform 0.4s cubic-bezier(0.2, 0, 0, 1);
+  padding: 8px 20px 14px;
+  animation: pc-panel-in 0.3s cubic-bezier(0.2, 0, 0, 1) both;
 }
 
-.pc-body-open .pc-panel {
-  opacity: 1;
-  transform: none;
+/* 收起时面板内容跟随包裹层一起淡出 */
+.pc-body.pc-body-closing .pc-panel {
+  opacity: 0;
 }
 
 .pc-info {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin: 8px 0 12px;
+  margin: 0 0 12px;
 }
 
 .pc-info span {
@@ -7121,28 +7814,6 @@ html[data-theme='dark'] .pc-metric {
   white-space: nowrap;
 }
 
-.pc-collapse-btn {
-  display: flex;
-  width: max-content;
-  max-width: 100%;
-  min-height: 40px;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  margin: 12px auto 0;
-  padding: 0 16px;
-  border: 0;
-  border-radius: 20px;
-  background: var(--n3-secondary-container);
-  color: var(--n3-on-secondary-container);
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.pc-collapse-btn:hover {
-  background: var(--n3-surface-container-high);
-}
 
 .pc-menu-item {
   display: flex;
@@ -7193,8 +7864,9 @@ html[data-theme='dark'] .pc-metric {
   color: var(--pc-on-surface-var);
   font-size: 11px;
   line-height: 16px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-all;
 }
 
 .pc-output {
@@ -7240,7 +7912,9 @@ html[data-theme='dark'] .pc-run-error {
   border-radius: 16px;
   background: var(--pc-surface-high);
   color: var(--pc-on-surface);
-  box-shadow: 0 2px 6px 2px rgba(0, 0, 0, .12), 0 1px 2px rgba(0, 0, 0, .2);
+  box-shadow:
+    0 2px 6px 2px rgba(0, 0, 0, 0.12),
+    0 1px 2px rgba(0, 0, 0, 0.2);
   transform-origin: top right;
   animation: pc-menu-in 0.18s cubic-bezier(0.2, 0, 0, 1);
 }
@@ -7432,14 +8106,9 @@ html[data-theme='dark'] .pc-field select {
   .pc-list-hint {
     display: none;
   }
-
   .pc-head {
-    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
-    grid-template-areas:
-      'av ti pw mo ch'
-      'av st pw mo ch';
-    gap: 2px 10px;
-    padding: 12px 8px 12px 12px;
+    gap: 4px 12px;
+    padding: 14px 12px;
   }
 
   .pc-avatar {
@@ -7447,17 +8116,9 @@ html[data-theme='dark'] .pc-field select {
     height: 40px;
     border-radius: 12px;
   }
-
   .pc-status {
-    justify-self: start;
-    margin: 0;
     padding: 0 8px;
-    background: var(--n3-secondary-container);
     font-size: 11px;
-  }
-
-  .pc-status-online {
-    background: var(--n3-good-container);
   }
 
   .pc-os {
@@ -7465,7 +8126,7 @@ html[data-theme='dark'] .pc-field select {
   }
 
   .pc-panel {
-    padding: 4px 12px 12px;
+    padding: 8px 12px 14px;
   }
 
   .pc-info b {
@@ -7490,10 +8151,6 @@ html[data-theme='dark'] .pc-field select {
     gap: 8px;
   }
 
-  .pc-avatar {
-    margin-inline: 4px;
-  }
-
   .pc-menu {
     max-width: calc(100vw - 16px);
   }
@@ -7515,8 +8172,15 @@ html[data-theme='dark'] .pc-field select {
 
 @media (max-width: 380px) {
   .pc-head {
-    gap: 2px 7px;
-    padding-left: 10px;
+    gap: 4px 12px;
+  }
+
+  .pc-seg-label {
+    display: none;
+  }
+
+  .pc-seg-btn {
+    padding: 9px 11px;
   }
 
   .pc-icon-btn {
@@ -7555,9 +8219,10 @@ html[data-theme='dark'] .pc-field select {
   .md-page.page-active .net-peer-card,
   .net-peer-expand,
   .net-peer-info,
+  .pc-head,
   .pc-body,
   .pc-panel,
-  .pc-chevron svg,
+  .pc-cmd-panel,
   .pc-status-dot,
   .pc-menu {
     transition: none !important;
@@ -7594,7 +8259,9 @@ html[data-theme='dark'] .pc-field select {
   border-radius: 28px;
   background: var(--pc-surface-high);
   color: var(--pc-on-surface);
-  box-shadow: 0 2px 6px 2px rgba(0, 0, 0, .12), 0 1px 2px rgba(0, 0, 0, .2);
+  box-shadow:
+    0 2px 6px 2px rgba(0, 0, 0, 0.12),
+    0 1px 2px rgba(0, 0, 0, 0.2);
   text-align: center;
 }
 
@@ -7985,4 +8652,5 @@ html[data-theme='dark'] .pc-btn-filled.danger {
   cursor: default;
 }
 
+/* 展开 / 收起 / 面板互切的动画实现在 script 的 animatePcBody（内联 height 过渡），此处无需额外规则 */
 </style>

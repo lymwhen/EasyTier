@@ -1,12 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import {
+  applyWolAuthError,
   applyWolFailure,
   applyWolRouterFailure,
   applyWolRouterSuccess,
   applyWolSuccess,
   createWolDeviceStatus,
+  createWolIntent,
   createWolRouterStatus,
   effectiveWolState,
+  wolIntentExpired,
+  wolIntentPhase,
+  WOL_SHUTDOWN_OFFLINE_HITS,
+  WOL_WAKE_DEADLINE_MS,
 } from './wol_status'
 
 describe('wol status', () => {
@@ -56,5 +62,47 @@ describe('wol status', () => {
     device.phase = 'waking'
 
     expect(effectiveWolState(router, device, true, true)).toBe('waking')
+  })
+  it('surfaces an auth failure instead of reporting the device offline', () => {
+    const router = createWolRouterStatus()
+    router.state = 'reachable'
+    let device = applyWolSuccess(createWolDeviceStatus(), { online: true }, 1_000)
+
+    device = applyWolAuthError(device, 31_000)
+    expect(effectiveWolState(router, device, true, true)).toBe('authError')
+    // 401 说明 agent 应答了，机器不是离线
+    expect(device.probeState).toBe('reachable')
+
+    device = applyWolFailure(device, 61_000)
+    expect(effectiveWolState(router, device, true, true)).toBe('offline')
+  })
+
+  it('derives the wake / shutdown phase from the intent instead of the status object', () => {
+    const router = createWolRouterStatus()
+    router.state = 'reachable'
+    const device = applyWolSuccess(createWolDeviceStatus(), { online: true }, 1_000)
+
+    expect(wolIntentPhase(createWolIntent('wake', 0))).toBe('waking')
+    expect(wolIntentPhase(createWolIntent('shutdown', 0))).toBe('shutting')
+    expect(wolIntentPhase(undefined)).toBe('idle')
+    // 意图优先于缓存的 online=true，避免关机过程中仍显示可操作
+    expect(effectiveWolState(router, device, true, true, 'shutting')).toBe('shutting')
+    expect(effectiveWolState(router, device, true, true, 'idle')).toBe('online')
+  })
+
+  it('expires intents on a wall-clock deadline so a throttled timer cannot keep them alive', () => {
+    const wake = createWolIntent('wake', 1_000)
+    const shutdown = createWolIntent('shutdown', 1_000)
+
+    expect(wolIntentExpired(wake, 1_000 + WOL_WAKE_DEADLINE_MS - 1)).toBe(false)
+    expect(wolIntentExpired(wake, 1_000 + WOL_WAKE_DEADLINE_MS)).toBe(true)
+    // 关机窗口比唤醒窗口短得多，但同样必须会到期
+    expect(wolIntentExpired(shutdown, 1_000 + WOL_WAKE_DEADLINE_MS)).toBe(true)
+    expect(wolIntentExpired(shutdown, 2_000)).toBe(false)
+    expect(wolIntentExpired(undefined, 2_000)).toBe(true)
+  })
+
+  it('needs consecutive unreachable probes before confirming a shutdown', () => {
+    expect(WOL_SHUTDOWN_OFFLINE_HITS).toBeGreaterThan(1)
   })
 })

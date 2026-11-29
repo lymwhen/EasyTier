@@ -45,7 +45,7 @@ function agentHeaders(token: string) {
   }
 }
 
-async function agentJson<T>(
+export async function agentJson<T>(
   request: AgentRequest,
   method: string,
   path: string,

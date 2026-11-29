@@ -10,10 +10,16 @@ declare global {
   const MenuItemExit: typeof import('./composables/tray')['MenuItemExit']
   const MenuItemShow: typeof import('./composables/tray')['MenuItemShow']
   const WOL_FAILURE_GRACE: typeof import('./composables/wol_status')['WOL_FAILURE_GRACE']
+  const WOL_LIVE_SESSION_STATES: typeof import('./composables/wol_sessions')['WOL_LIVE_SESSION_STATES']
+  const WOL_SHUTDOWN_DEADLINE_MS: typeof import('./composables/wol_status')['WOL_SHUTDOWN_DEADLINE_MS']
+  const WOL_SHUTDOWN_OFFLINE_HITS: typeof import('./composables/wol_status')['WOL_SHUTDOWN_OFFLINE_HITS']
+  const WOL_WAKE_DEADLINE_MS: typeof import('./composables/wol_status')['WOL_WAKE_DEADLINE_MS']
   const acceptHMRUpdate: typeof import('pinia')['acceptHMRUpdate']
   const addVpnPortalClient: typeof import('./composables/backend')['addVpnPortalClient']
+  const agentJson: typeof import('./composables/computer_commands')['agentJson']
   const androidPreferences: typeof import('./composables/android_management')['androidPreferences']
   const applyTheme: typeof import('./composables/theme')['applyTheme']
+  const applyWolAuthError: typeof import('./composables/wol_status')['applyWolAuthError']
   const applyWolFailure: typeof import('./composables/wol_status')['applyWolFailure']
   const applyWolRouterFailure: typeof import('./composables/wol_status')['applyWolRouterFailure']
   const applyWolRouterSuccess: typeof import('./composables/wol_status')['applyWolRouterSuccess']
@@ -30,6 +36,7 @@ declare global {
   const createPinia: typeof import('pinia')['createPinia']
   const createUuid: typeof import('./composables/computer_commands')['createUuid']
   const createWolDeviceStatus: typeof import('./composables/wol_status')['createWolDeviceStatus']
+  const createWolIntent: typeof import('./composables/wol_status')['createWolIntent']
   const createWolRouterStatus: typeof import('./composables/wol_status')['createWolRouterStatus']
   const customRef: typeof import('vue')['customRef']
   const defineAsyncComponent: typeof import('vue')['defineAsyncComponent']
@@ -74,6 +81,7 @@ declare global {
   const listAgentTasks: typeof import('./composables/computer_commands')['listAgentTasks']
   const listNetworkInstanceIds: typeof import('./composables/backend')['listNetworkInstanceIds']
   const listenGlobalEvents: typeof import('./composables/event')['listenGlobalEvents']
+  const liveSessions: typeof import('./composables/wol_sessions')['liveSessions']
   const loadLastNetworkInstanceId: typeof import('./composables/config')['loadLastNetworkInstanceId']
   const loadMode: typeof import('./composables/mode')['loadMode']
   const loadVpnTileStoppedInstanceIds: typeof import('./composables/config')['loadVpnTileStoppedInstanceIds']
@@ -109,6 +117,7 @@ declare global {
   const onUnmounted: typeof import('vue')['onUnmounted']
   const onUpdated: typeof import('vue')['onUpdated']
   const onWatcherCleanup: typeof import('vue')['onWatcherCleanup']
+  const otherUserNames: typeof import('./composables/wol_sessions')['otherUserNames']
   const parseCommandsInline: typeof import('./composables/computer_commands')['parseCommandsInline']
   const parseNetworkConfig: typeof import('./composables/backend')['parseNetworkConfig']
   const parseStoredConfigs: typeof import('./composables/backend')['parseStoredConfigs']
@@ -127,6 +136,7 @@ declare global {
   const saveNetworkConfig: typeof import('./composables/backend')['saveNetworkConfig']
   const saveVpnTileStoppedInstanceIds: typeof import('./composables/config')['saveVpnTileStoppedInstanceIds']
   const sendConfigs: typeof import('./composables/backend')['sendConfigs']
+  const sessionUserMatches: typeof import('./composables/wol_sessions')['sessionUserMatches']
   const setActivePinia: typeof import('pinia')['setActivePinia']
   const setDeviceCommandsInToml: typeof import('./composables/computer_commands')['setDeviceCommandsInToml']
   const setLoggingLevel: typeof import('./composables/backend')['setLoggingLevel']
@@ -165,11 +175,14 @@ declare global {
   const useSlots: typeof import('vue')['useSlots']
   const useTemplateRef: typeof import('vue')['useTemplateRef']
   const useTray: typeof import('./composables/tray')['useTray']
+  const userSessions: typeof import('./composables/wol_sessions')['userSessions']
   const validateConfig: typeof import('./composables/backend')['validateConfig']
   const watch: typeof import('vue')['watch']
   const watchEffect: typeof import('vue')['watchEffect']
   const watchPostEffect: typeof import('vue')['watchPostEffect']
   const watchSyncEffect: typeof import('vue')['watchSyncEffect']
+  const wolIntentExpired: typeof import('./composables/wol_status')['wolIntentExpired']
+  const wolIntentPhase: typeof import('./composables/wol_status')['wolIntentPhase']
 }
 // for type re-export
 declare global {
@@ -187,10 +200,16 @@ declare module 'vue' {
     readonly MenuItemExit: UnwrapRef<typeof import('./composables/tray')['MenuItemExit']>
     readonly MenuItemShow: UnwrapRef<typeof import('./composables/tray')['MenuItemShow']>
     readonly WOL_FAILURE_GRACE: UnwrapRef<typeof import('./composables/wol_status')['WOL_FAILURE_GRACE']>
+    readonly WOL_LIVE_SESSION_STATES: UnwrapRef<typeof import('./composables/wol_sessions')['WOL_LIVE_SESSION_STATES']>
+    readonly WOL_SHUTDOWN_DEADLINE_MS: UnwrapRef<typeof import('./composables/wol_status')['WOL_SHUTDOWN_DEADLINE_MS']>
+    readonly WOL_SHUTDOWN_OFFLINE_HITS: UnwrapRef<typeof import('./composables/wol_status')['WOL_SHUTDOWN_OFFLINE_HITS']>
+    readonly WOL_WAKE_DEADLINE_MS: UnwrapRef<typeof import('./composables/wol_status')['WOL_WAKE_DEADLINE_MS']>
     readonly acceptHMRUpdate: UnwrapRef<typeof import('pinia')['acceptHMRUpdate']>
     readonly addVpnPortalClient: UnwrapRef<typeof import('./composables/backend')['addVpnPortalClient']>
+    readonly agentJson: UnwrapRef<typeof import('./composables/computer_commands')['agentJson']>
     readonly androidPreferences: UnwrapRef<typeof import('./composables/android_management')['androidPreferences']>
     readonly applyTheme: UnwrapRef<typeof import('./composables/theme')['applyTheme']>
+    readonly applyWolAuthError: UnwrapRef<typeof import('./composables/wol_status')['applyWolAuthError']>
     readonly applyWolFailure: UnwrapRef<typeof import('./composables/wol_status')['applyWolFailure']>
     readonly applyWolRouterFailure: UnwrapRef<typeof import('./composables/wol_status')['applyWolRouterFailure']>
     readonly applyWolRouterSuccess: UnwrapRef<typeof import('./composables/wol_status')['applyWolRouterSuccess']>
@@ -207,6 +226,7 @@ declare module 'vue' {
     readonly createPinia: UnwrapRef<typeof import('pinia')['createPinia']>
     readonly createUuid: UnwrapRef<typeof import('./composables/computer_commands')['createUuid']>
     readonly createWolDeviceStatus: UnwrapRef<typeof import('./composables/wol_status')['createWolDeviceStatus']>
+    readonly createWolIntent: UnwrapRef<typeof import('./composables/wol_status')['createWolIntent']>
     readonly createWolRouterStatus: UnwrapRef<typeof import('./composables/wol_status')['createWolRouterStatus']>
     readonly customRef: UnwrapRef<typeof import('vue')['customRef']>
     readonly defineAsyncComponent: UnwrapRef<typeof import('vue')['defineAsyncComponent']>
@@ -251,6 +271,7 @@ declare module 'vue' {
     readonly listAgentTasks: UnwrapRef<typeof import('./composables/computer_commands')['listAgentTasks']>
     readonly listNetworkInstanceIds: UnwrapRef<typeof import('./composables/backend')['listNetworkInstanceIds']>
     readonly listenGlobalEvents: UnwrapRef<typeof import('./composables/event')['listenGlobalEvents']>
+    readonly liveSessions: UnwrapRef<typeof import('./composables/wol_sessions')['liveSessions']>
     readonly loadLastNetworkInstanceId: UnwrapRef<typeof import('./composables/config')['loadLastNetworkInstanceId']>
     readonly loadMode: UnwrapRef<typeof import('./composables/mode')['loadMode']>
     readonly loadVpnTileStoppedInstanceIds: UnwrapRef<typeof import('./composables/config')['loadVpnTileStoppedInstanceIds']>
@@ -286,6 +307,7 @@ declare module 'vue' {
     readonly onUnmounted: UnwrapRef<typeof import('vue')['onUnmounted']>
     readonly onUpdated: UnwrapRef<typeof import('vue')['onUpdated']>
     readonly onWatcherCleanup: UnwrapRef<typeof import('vue')['onWatcherCleanup']>
+    readonly otherUserNames: UnwrapRef<typeof import('./composables/wol_sessions')['otherUserNames']>
     readonly parseCommandsInline: UnwrapRef<typeof import('./composables/computer_commands')['parseCommandsInline']>
     readonly parseNetworkConfig: UnwrapRef<typeof import('./composables/backend')['parseNetworkConfig']>
     readonly parseStoredConfigs: UnwrapRef<typeof import('./composables/backend')['parseStoredConfigs']>
@@ -304,6 +326,7 @@ declare module 'vue' {
     readonly saveNetworkConfig: UnwrapRef<typeof import('./composables/backend')['saveNetworkConfig']>
     readonly saveVpnTileStoppedInstanceIds: UnwrapRef<typeof import('./composables/config')['saveVpnTileStoppedInstanceIds']>
     readonly sendConfigs: UnwrapRef<typeof import('./composables/backend')['sendConfigs']>
+    readonly sessionUserMatches: UnwrapRef<typeof import('./composables/wol_sessions')['sessionUserMatches']>
     readonly setActivePinia: UnwrapRef<typeof import('pinia')['setActivePinia']>
     readonly setDeviceCommandsInToml: UnwrapRef<typeof import('./composables/computer_commands')['setDeviceCommandsInToml']>
     readonly setLoggingLevel: UnwrapRef<typeof import('./composables/backend')['setLoggingLevel']>
@@ -342,10 +365,13 @@ declare module 'vue' {
     readonly useSlots: UnwrapRef<typeof import('vue')['useSlots']>
     readonly useTemplateRef: UnwrapRef<typeof import('vue')['useTemplateRef']>
     readonly useTray: UnwrapRef<typeof import('./composables/tray')['useTray']>
+    readonly userSessions: UnwrapRef<typeof import('./composables/wol_sessions')['userSessions']>
     readonly validateConfig: UnwrapRef<typeof import('./composables/backend')['validateConfig']>
     readonly watch: UnwrapRef<typeof import('vue')['watch']>
     readonly watchEffect: UnwrapRef<typeof import('vue')['watchEffect']>
     readonly watchPostEffect: UnwrapRef<typeof import('vue')['watchPostEffect']>
     readonly watchSyncEffect: UnwrapRef<typeof import('vue')['watchSyncEffect']>
+    readonly wolIntentExpired: UnwrapRef<typeof import('./composables/wol_status')['wolIntentExpired']>
+    readonly wolIntentPhase: UnwrapRef<typeof import('./composables/wol_status')['wolIntentPhase']>
   }
 }
