@@ -10,7 +10,14 @@
 
 > ✨ 基于 Rust + Tauri v2 的跨平台异地组网与远程设备管理一体化应用
 >
-> EasyTier 去中心化组网引擎 + WOLPlus 电脑唤醒/关机管理 + LuCI 路由器反向代理
+> EasyTier 去中心化组网引擎 + WOLPlus 电脑开机/关机/命令/会话管理 + LuCI 路由器反向代理
+
+本仓库是 [EasyTier](https://github.com/EasyTier/EasyTier) 的定制分支：**组网内核 + 远程电脑管理**。
+内核通用文档见上游 [README_CN.md](/README_CN.md)；本分支新增能力、组件依赖与安装方式见下文。
+
+📲 **下载**：[本仓库 Releases](https://github.com/lymwhen/EasyTier/releases/latest) 提供 Android APK（arm64 / arm / x86_64 / x86）
+与 Windows / macOS / Linux 桌面安装包；配套组件在
+[luci-app-wolplus Releases](https://github.com/lymwhen/luci-app-wolplus/releases/latest)（路由器 ipk + 电脑 `wol-agent.exe`）。
 
 <p align="center">
   <img src="assets/image-wol.png" width="280" alt="电脑 - WOL 设备管理">
@@ -21,7 +28,16 @@
 
 ## 项目简介
 
-本项目是 [EasyTier](https://github.com/lymwhen/EasyTier) 的功能增强分支，在保留 EasyTier 全部组网能力的基础上，深度整合了 **WOL 电脑唤醒/关机管理**、**LuCI 路由器反向代理管理**、**PC 硬件性能实时监控**、**一键配置导入/导出** 等实用功能，并采用 Glassmorphism + Material You 混合风格进行了全面界面美化。
+本项目是 [EasyTier](https://github.com/EasyTier/EasyTier) 的定制分支，在保留 EasyTier 全部组网能力的基础上，
+深度整合了**远程电脑管理**（开机 / 关机 / 性能监控 / 自定义命令执行 / 远程创建桌面会话）、
+**LuCI 路由器反向代理管理** 与 **一键配置导入/导出**，并采用 Glassmorphism + Material You 混合风格完成了界面重构。
+电脑侧能力由配套的 [luci-app-wolplus](https://github.com/lymwhen/luci-app-wolplus)（路由器插件 + 电脑代理）提供。
+
+> **English** — A fork of EasyTier that keeps the whole meshing engine and adds remote PC management:
+> wake-on-LAN and shutdown through an OpenWrt plugin, live hardware metrics, custom command execution
+> (foreground or detached) with a background-task ledger, and silent RDP session creation driven from
+> the router (NLA preserved, no changes on the Windows side). Ships for Android plus desktop platforms;
+> download from [Releases](https://github.com/lymwhen/EasyTier/releases/latest).
 
 应用基于 **Tauri v2** 框架构建，支持 **Windows / macOS / Linux 桌面端** 和 **Android 移动端**，App 内嵌 easytier-core 实现去中心化组网，无需中心服务器。
 
@@ -31,7 +47,7 @@
 
 | Tab | 功能 | 说明 |
 |-----|------|------|
-| 💻 **电脑** | WOL 设备管理 | 远程唤醒/关机 PC，在线状态实时监控，展开查看 CPU/内存/GPU/磁盘IO/网络流量性能图表 |
+| 💻 **电脑** | 远程电脑管理 | 开机 / 关机 / 在线状态 / 性能图表 / 自定义命令 / 创建桌面会话，单层卡片 + 展开面板 |
 | 🖥️ **路由器** | LuCI 管理面板 | HTTP 反向代理 iframe 嵌入路由器管理页面，多路由器切换，会话自动保持，路径持久化 |
 | 🌐 **组网** | EasyTier 网络 | 一键连接组网，Peer 列表 + 实时速率图表，网络质量颜色分级，多网络切换管理 |
 | ⚙️ **设置** | 配置与主题 | 浅色/深色双主题（深色纯黑），中英双语，一键配置导入导出，默认首页，调试模式，帮助 |
@@ -53,7 +69,11 @@
 
 | 功能 | 说明 |
 |------|------|
-| 💻 WOL 设备管理 | 远程唤醒/关机 PC，30 秒自动轮询在线状态，状态机驱动（唤醒脉冲 → 在线 → 关机脉冲 → 离线） |
+| 💻 远程电脑管理 | 开机 / 关机 / 状态轮询 / 性能 / 命令 / 会话集中在一层卡片；展开区"性能 ↔ 命令"互斥，动画同步 |
+| ⚡ 远程命令执行 | 命令随设备存于 `devices.toml`（各电脑独立清单）；即时模式回传日志，长期模式以脱离父进程方式后台运行，App 可取消轮询 |
+| 🗂 后台任务台账 | 电脑代理只记录仍在运行的进程（不设上限），App 内可查看与停止；代理或电脑重启后清零 |
+| 🖥️ 创建桌面会话 | 路由器内置静态 RDP 客户端经 3389 静默登录，**可在无人登录时凭空创建会话**，NLA 保留、PC 侧零改动 |
+| 🔐 双令牌鉴权 | 电脑代理 `api/v1/*` 用 `token`（电脑配置），路由器代理 `rapi/v1/*` 用 `rtoken`（路由器配置），两份配置各自独立 |
 | 🖥️ LuCI 代理管理 | 通过 EasyTier 隧道反向代理路由器 LuCI 面板，多路由器切换、自动登录、Cookie 会话保持、刷新后恢复浏览路径 |
 | 📊 PC 性能监控 | 展开设备卡片实时查看 CPU/内存/GPU 使用率、磁盘 IO 读写速度、网络上下行流量，SVG 面积渐变折线图，10 秒刷新 |
 | 🌓 双主题系统 | 浅色 / 深色双主题（深色统一使用纯黑背景），`applyTheme()` 统一状态机管理，动态适配 Android 状态栏颜色 |
@@ -66,52 +86,89 @@
 
 ---
 
-## WOL 设备管理
+## 电脑：开机 / 命令 / 会话
 
-> ⚠️ WOL 功能为**可选增强特性**，需要额外安装以下组件方可使用：
-> - 路由器端：[luci-app-wolplus](https://github.com/lymwhen/luci-app-wolplus)（OpenWrt 路由器插件，需使用定制版以支持 WOL Proxy）
-> - PC 端：`wol-agent`（运行在每台被管理的 Windows PC 上）
+> ⚠️ 本模块需额外安装两个组件（App 只负责发起与展示）：
+>
+> | 组件 | 安装位置 | 下载 | 作用 |
+> |------|----------|------|------|
+> | `luci-app-wolplus` ipk | OpenWrt 路由器 | [Releases · latest/download/luci-app-wolplus_aarch64_cortex-a53.ipk](https://github.com/lymwhen/luci-app-wolplus/releases/latest/download/luci-app-wolplus_aarch64_cortex-a53.ipk) | 发魔术包、`rapi/v1` 鉴权代理、内置 RDP 客户端用于创建会话 |
+> | `wol-agent.exe` | 每台 Windows 电脑（nssm 服务） | [Releases · latest/download/wol-agent.exe](https://github.com/lymwhen/luci-app-wolplus/releases/latest/download/wol-agent.exe) | 状态 / 性能 / 关机 / 命令执行 / 会话枚举 |
+>
+> 安装步骤、参数与 FAQ 见 [luci-app-wolplus README](https://github.com/lymwhen/luci-app-wolplus#四安装)。
 
-WOL 功能依赖路由器端 `luci-app-wolplus` CGI 中间层 + PC 端 `wol-agent`（Go 编写）协同工作，组成完整的 **唤醒 → 状态检测 → 关机** 操作闭环。
-
-### 整体架构
+### 链路
 
 ```
-手机 / 桌面 App (easytier-gui)
-  ├── 唤醒 PC：HTTP GET → 路由器 CGI → etherwake 发送魔术包
-  ├── 状态检测：HTTP GET → PC Agent (32249端口) → 返回在线状态
-  └── 远程关机：HTTP POST → PC Agent (32249端口) → shutdown /s /t 5
+App (easytier-gui)
+  ├─ 开机  : POST  http://<router_ip>/cgi-bin/rapi/v1/wake            Bearer rtoken  → etherwake
+  ├─ 会话  : POST  http://<router_ip>/cgi-bin/rapi/v1/session/create   Bearer rtoken  → wol-rdp-login → 3389
+  ├─ 状态  : GET   http://<pc_ip>:32249/api/v1/status                  Bearer token
+  ├─ 性能  : GET   http://<pc_ip>:32249/api/v1/stats                   Bearer token
+  ├─ 关机  : POST  http://<pc_ip>:32249/api/v1/shutdown                Bearer token
+  ├─ 命令  : POST  http://<pc_ip>:32249/api/v1/command/execute         Bearer token
+  │          GET  http://<pc_ip>:32249/api/v1/command/status?taskId=   （App 每秒轮询）
+  │          GET  http://<pc_ip>:32249/api/v1/command/tasks            台账
+  │          POST http://<pc_ip>:32249/api/v1/command/stop             停止后台任务
+  └─ 会话态: GET   http://<pc_ip>:32249/api/v1/session/state           Bearer token
 
-路由器 (OpenWrt / ImmortalWRT)
-  ├── easytier-core（组网节点，官方二进制）
-  ├── luci-app-wolplus（CGI API: /cgi-bin/wolplus-api）
-  └── etherwake + curl
+路由器 (OpenWrt / ImmortalWrt)
+  ├─ easytier-core（组网节点，官方二进制）
+  ├─ /www/cgi-bin/rapi（随 ipk 安装，Lua CGI，只认 rtoken，不需要登录后台）
+  ├─ /usr/share/wolplus/wol-rdp-login（ipk 内置静态二进制，无需 Python / Docker）
+  └─ etherwake + curl + lua-cjson（opkg 依赖自动解析）
 
 PC (Windows)
-  └── wol-agent.exe (Go Agent，监听 32249 端口)
-        ├── GET  /api/v1/status   → {"online":true,"hostname":"MyPC",...}
-        └── POST /api/v1/shutdown → shutdown /s /t 5
+  └─ wol-agent.exe（nssm 服务 WolAgent，监听 :32249，config.toml 提供 token）
 ```
 
-### 数据流路径
+### 令牌配对（最常见的失败原因）
 
-| 模式 | 条件 | 路径 |
-|------|------|------|
-| 局域网直连 | App 与路由器/PC 同网段 | App 直连路由器 LAN IP / PC IP |
-| EasyTier 隧道 | 连接了 EasyTier 网络 | App → SOCKS5 代理 → P2P 隧道 → 远端路由器 → 本地转发 |
+| 令牌 | App 位置 | 对端位置 | 失败表现 |
+|------|----------|----------|----------|
+| `token` | 「电脑」页配置里该设备的 `token`（`devices.toml`） | 电脑 `config.toml` 的 `token` | 「认证失败，请检查两端配置」/ 状态显示离线（LuCI 页为空心橙环） |
+| `rtoken` | 「路由器」页配置里的 `rtoken`（`routers.toml`） | 路由器 `uci get wolplus.main.rtoken`（页面「App API 令牌」） | 开机 / 创建会话返回 401 |
 
-### 操作状态机
+任一侧未配置令牌时，接口一律 401，不会退化为匿名访问。
+
+> 若某项功能不存在、或接口行为与本文档对不上，请先把**路由器 ipk、电脑 wol-agent、App 三者都升级到最新
+> Release** 再复现：它们是一起演进的，旧版本可能还没有该接口，或仍在用改名前的配置项。
+
+### 命令的三种类型
+
+电脑代理以服务身份运行在 Session 0，因此「命令怎么写」取决于你要的是日志、常驻进程还是一个看得见的窗口：
+
+| 类型 | 图标 | `mode` | 示例 | 为什么这样配 |
+|------|------|--------|------|--------------|
+| 即时类 | ⚡ | `INSTANT` | `ping -n 4 127.0.0.1`、`ipconfig /all`、`sc query Emby`、`net start Emby` | 自行结束并要回显日志；代理 15 秒强杀整棵进程树，App 每秒轮询、最多 30 秒，结果在 Bottom Sheet 中展示可复制 |
+| 服务类 | 🖥 | `LONG_RUNNING` | `D:\tools\nginx\nginx.exe`、`C:\emby\EmbyServer.exe -nointeractive` | 需要常驻但不需要桌面；以 `DETACHED_PROCESS` / `setsid` 启动，代理与登录会话退出后仍在运行，3 秒宽限期内未退出即视为成功，进程进入后台任务台账可停止 |
+| 应用类（GUI） | 🖥 | **`INSTANT`** | `schtasks /Run /TN WolAgent-Orca` | 图形界面必须落在用户交互会话，代理直接起的窗口不可见。先在电脑上注册一个「只在用户登录时运行」的计划任务，命令只提交任务、秒级返回，窗口归属计划任务引擎因而不会被 15 秒强杀，也不需要 `LONG_RUNNING` |
+
+应用类的计划任务在电脑上创建，两种方式都不需要管理员权限、也不保存密码：
+
+- **任务计划程序（`taskschd.msc`）手动创建**：创建任务 → 名称 `WolAgent-Orca` → 安全选项选「只在用户登录时运行」、不勾「使用最高权限运行」→ 触发器留空（按需运行）→ 操作填 exe 完整路径 → 条件里取消电源相关限制 → 设置里改为不计时长运行、允许并行实例。
+- **脚本一键注册**：`script/register-gui-launcher-task.ps1 -Name Orca -Exe "$env:LOCALAPPDATA\Programs\orca\Orca.exe"`（任务名固定为 `WolAgent-<短名>`，可重复执行）。App「帮助 → 电脑 — 远程命令」给出完整图文步骤与可直接复制的脚本。
+
+判读与边界：
+
+- App 显示成功只代表 `schtasks` 接受了指令。真实结果在电脑上看 `(Get-ScheduledTaskInfo -TaskName WolAgent-Orca).LastTaskResult`：`0` 为程序正常退出，`3` 常见于单实例程序（如 Orca）把请求转交给已运行实例、窗口已被唤起，属正常。
+- 没有交互会话时任务仍会提交成功但没有窗口，所以冷启动必须按 **开机 → 在线 → 会话 → 起应用** 的顺序。
+- GUI 进程不是代理的子进程，因此**不出现在后台任务台账**，也无法在 App 中停止（`taskkill /IM Orca.exe /F`）。### 状态机
 
 ```
-唤醒: idle → waking（橙色脉冲 5s）→ online（绿）/ offline（灰）
-关机: online → shutting（红色脉冲）→ offline（灰）/ 回退 online（12次/60s 检测）
+在线判定: 能连到电脑代理并返回 200 才算在线（可开机也要求在线）
+开机: idle → waking（橙色脉冲）→ online（绿）/ offline（灰）
+关机: online → shutting（红色脉冲）→ offline（灰）
+命令: 展开卡片「命令」→ 点击条目 → 轮询 → Bottom Sheet / Snackbar
+会话: 仅"可开机"状态提供「会话」入口 → 二次确认 → rapi/v1/session/create → 轮询 session/state
 ```
 
 ### 前提条件
 
-- 路由器安装 `luci-app-wolplus` + `etherwake`
-- PC 端运行 `wol-agent`（监听 32249 端口）
-- EasyTier 隧道模式下，网络 TOML 需启用 SOCKS5 代理：`socks5_proxy = "socks5://0.0.0.0:32259"`
+- 路由器已安装 `luci-app-wolplus` ipk 并设置 `rtoken`；`[[router]]` 中填写同一令牌
+- 每台电脑已安装 `wol-agent.exe` 服务并在 `config.toml` 写入 `token`；`[[device]]` 中填写同一令牌
+- 使用「创建会话」还需该电脑开启远程桌面（Windows Home 无 RDP 服务端，不支持此功能）
+- 经 EasyTier 隧道访问时，网络 TOML 必须启用 SOCKS5：`socks5_proxy = "socks5://0.0.0.0:32259"`
 
 ---
 
@@ -120,7 +177,7 @@ PC (Windows)
 ```
 App (Tauri v2 / easytier-gui) — Win / macOS / Linux / Android
   ├── 嵌入 easytier-core（组网引擎，Core 模式，去中心化）
-  ├── Tab 1: 电脑 — WOL 唤醒/关机 + 在线检测 + PC 性能监控
+  ├── Tab 1: 电脑 — 开机/关机/在线检测/性能/命令执行/创建会话
   ├── Tab 2: 路由器 — LuCI 管理面板 (HTTP 反向代理 iframe)
   ├── Tab 3: 组网 — EasyTier 网络管理 + Peer 列表 + 速率图表
   ├── Tab 4: 设置 — 主题/语言/默认首页/调试/配置导入导出/帮助/关于
@@ -128,11 +185,11 @@ App (Tauri v2 / easytier-gui) — Win / macOS / Linux / Android
 
 路由器 (OpenWrt / ImmortalWRT)
   ├── easytier-core（官方二进制，组网节点）
-  ├── luci-app-wolplus（CGI API: /cgi-bin/wolplus-api）
-  └── etherwake + curl + uhttpd
+  ├── luci-app-wolplus（LuCI 页面 + /cgi-bin/rapi 代理 + 内置 RDP 客户端）
+  └── etherwake + curl + lua-cjson + uhttpd
 
 PC (Windows)
-  └── wol-agent（Go Agent，32249 端口）
+  └── wol-agent.exe（Go，nssm 服务，:32249，Bearer token）
 ```
 
 > **Core 模式 vs Web 模式**：本项目使用 Core 模式 — App 直接内嵌 easytier-core，通过 Tauri IPC 通信，无需登录、无需运行 easytier-web 服务。配置通过 TOML 文件管理，适合单设备组网场景。
@@ -141,9 +198,9 @@ PC (Windows)
 
 ## 配置说明
 
-### WOL 设备配置
+### 电脑配置（`devices.toml`，「电脑」页右上角入口）
 
-存储在 `localStorage['wolDevicesToml']`，通过「电脑」Tab 编辑按钮修改。
+由「电脑」页右上角的配置入口编辑，存储于本机 `wolDevicesToml`；「管理命令」面板的增删改同样写回这里。
 
 ```toml
 [[device]]
@@ -153,28 +210,49 @@ ip = "192.168.2.2"
 interface = "br-lan"
 router_ip = "192.168.2.1"
 agent_port = 32249
+token = "<wol-agent 令牌>"
+rdp_user = "myuser"
+rdp_password = "<Windows 登录密码>"
+commands = [
+  { name = "Ping", command = "ping -n 4 127.0.0.1", mode = "INSTANT" },                # 即时类
+  { name = "Nginx", command = "D:\\tools\\nginx\\nginx.exe", mode = "LONG_RUNNING" },   # 服务类
+  { name = "Orca", command = "schtasks /Run /TN WolAgent-Orca", mode = "INSTANT" },     # 应用类（GUI）
+]
 ```
 
-| 字段 | 说明 |
-|------|------|
-| `name` | 设备显示名称 |
-| `mac` | MAC 地址（用于 etherwake 发送 WOL 魔术包） |
-| `ip` | PC IP 地址（状态检测和关机请求目标） |
-| `interface` | 路由器上发送 WOL 包的网口 |
-| `router_ip` | 路由器 IP（WOL 唤醒请求目标、路径模式判断依据） |
-| `agent_port` | wol-agent 监听端口（默认 32249） |
+| 字段 | 必填 | 说明 |
+|------|------|------|
+| `name` | 否 | 设备显示名称 |
+| `mac` | **是** | 魔术包目标 MAC；缺失时整条设备被忽略 |
+| `ip` | 状态/命令必填 | 电脑局域网 IP，`api/v1` 的请求目标 |
+| `interface` | 否 | 路由器发唤醒包的网口，默认 `br-lan` |
+| `router_ip` | 开机必填 | 该电脑所属路由器 IP，需与路由器配置里的某个 `ip` 对应 |
+| `agent_port` | 否 | 电脑代理端口，默认 32249 |
+| `token` | **是** | 电脑代理全部接口的 Bearer 令牌，需与电脑 `config.toml` 的 `token` 一致 |
+| `rdp_user` / `rdp_password` | 会话必填 | 「会话」经路由器代理登录桌面使用的凭据 |
+| `commands` | 否 | 该设备的命令列表（内联表数组）；**每台电脑各自一份** |
 
-### LuCI 路由器配置
+`commands[].mode` 取 `INSTANT` 或 `LONG_RUNNING`；图形界面程序不直接写自身路径，而是提交计划任务（详见「命令的三种类型」）。
 
-存储在 `localStorage['luciRoutersToml']`，支持多路由器。
+### 路由器配置（`routers.toml`，「路由器」页右上角入口）
+
+由「路由器」页右上角的配置入口编辑，存储于本机 `luciRoutersToml`，支持多台路由器；它独立于电脑配置，`rtoken` 只写在这里。
 
 ```toml
 [[router]]
 name = "主路由"
 ip = "192.168.2.1"
 username = "root"
-password = ""
+password = "<OpenWrt 登录密码>"
+rtoken = "<rapi 令牌>"
 ```
+
+| 字段 | 必填 | 说明 |
+|------|------|------|
+| `name` | 否 | 路由器显示名称 |
+| `ip` | **是** | 路由器局域网 IP |
+| `username` / `password` | 路由器页必填 | OpenWrt 后台登录凭据（App 内嵌 LuCI 自动登录） |
+| `rtoken` | 开机/会话必填 | `rapi/v1` 接口的 Bearer 令牌，需与路由器 `wolplus.main.rtoken` 一致 |
 
 ### EasyTier 网络配置
 
@@ -186,13 +264,13 @@ socks5_proxy = "socks5://0.0.0.0:32259"
 
 ### 一键导入/导出格式
 
-导出时 JSON 序列化后经 deflate 压缩 + Base64URL 编码，以 `ETGC:2:` 前缀标识：
+导出时 JSON 序列化后经 deflate 压缩 + Base64URL 编码，以 `ETGC:2:` 前缀标识：`wol` 段是完整的电脑配置（含每台设备各自的命令清单），`luci` 段是完整的路由器配置（含 `rtoken` 与后台密码），`net` 段是所有组网配置：
 
 ```json
 {
   "v": 1,
   "wol": "<devices.toml 内容>",
-  "luci": "<luci.toml 内容>",
+  "luci": "<routers.toml 内容>",
   "net": ["<网络1 TOML>", "<网络2 TOML>"]
 }
 ```
@@ -230,12 +308,15 @@ irm "https://github.com/lymwhen/EasyTier/blob/main/script/install.ps1?raw=true" 
 
 ### 基本使用流程
 
-1. **安装路由器端**：在 OpenWrt 路由器上安装 `luci-app-wolplus` + `etherwake`
-2. **安装 PC Agent**：在需要管理的 Windows PC 上运行 `wol-agent.exe`
-3. **配置网络**：在 App「组网」Tab 中编辑网络 TOML（确保包含 `socks5_proxy`），点击 Connect 连接
-4. **配置设备**：在「电脑」Tab 点击编辑按钮，添加 WOL 设备配置
-5. **管理设备**：点击 🔔 唤醒设备，点击 ⏻ 远程关机，展开卡片查看性能监控
-6. **管理路由器**：在「路由器」Tab 配置路由器信息，通过 iframe 直接操作 LuCI 管理面板
+1. **装路由器**：`opkg install` 安装 [luci-app-wolplus ipk](https://github.com/lymwhen/luci-app-wolplus/releases/latest)，
+   在页面「App API 令牌」里设置 `rtoken`（依赖 `etherwake`/`curl`/`lua-cjson` 自动解析）
+2. **装电脑代理**：`wol-agent.exe` + `config.toml`（写 `token`）+ nssm 注册为服务 `WolAgent`
+3. **配组网**：在「组网」页编辑网络 TOML（异地访问必须含 `socks5_proxy = "socks5://0.0.0.0:32259"`）并连接
+4. **配设备**：「电脑」页右上角填写设备（含代理 `token` 与 RDP 凭据）；「路由器」页右上角填写路由器（含 `rtoken`）——两处独立
+5. **开关机**：卡片右侧按钮开机 / 关机（均二次确认）；在线时右侧变为「性能 / 命令 / 关机」三按钮
+6. **跑命令**：展开「命令」→ 点击条目 → 即时命令回传日志，长期命令进台账可停止
+7. **建会话**：展开「命令」面板底部「会话」→ 由路由器静默 RDP 登录创建桌面会话（电脑可刚从关机状态唤醒）
+8. **管路由器**：配置完成后，「路由器」页可直接在 App 内操作 LuCI 面板（自动登录、路径记忆）
 
 ### EasyTier 快速组网
 
@@ -248,6 +329,26 @@ sudo easytier-core -d --network-name mynetwork --network-secret mysecret -p tcp:
 
 ---
 
+## 权限、平台与安全
+
+### 首次运行需要的权限
+
+| 平台 | 权限 | 用途 | 不给会怎样 |
+|------|------|------|-----------|
+| Android | 本地网络 / 附近设备（Android 12+ 及部分厂商 ROM） | 直接访问局域网 HTTP | 组网显示已连接，但状态、性能、命令、LuCI 页面全部失败 |
+| Android | 通知 | 保持组网前台服务、快捷设置磁贴 | 后台易被回收，磁贴不可用 |
+| Android | VPN 授权 | EasyTier 创建虚拟网卡 | 每次连接时弹窗，拒绝则无法组网 |
+| 桌面端 | 无额外权限 | 只做对外 HTTP 请求 | — |
+
+App 有意允许明文 HTTP 访问局域网地址（`usesCleartextTraffic`），这是内网工具的正常形态，不是配置遗漏。
+
+### 安全与隐私
+
+- **凭据只在本地**：`devices.toml`、组网配置与路由器账号密码全部存于本机存储，App 不上传任何配置，也不含统计上报。
+- **令牌即权限**：拿到 `token` 就能让电脑关机并以服务账户（默认 `SYSTEM`）执行命令；拿到 `rtoken` 就能唤醒电脑、并用配置的凭据发起 RDP 登录。轮换令牌要同时改两端。
+- **命令不设黑名单**：写什么就执行什么，破坏性命令不要放进清单；先用即时模式做只读试探，再执行变更类命令。
+- **明文传输**：两端接口都是 HTTP，请只在内网或 EasyTier 隧道内使用，切勿把 32249 端口或 `/cgi-bin/rapi` 暴露到公网。
+- **导出串即敏感信息**：`ETGC:2:...` 内含密码与令牌，别粘进群聊或云笔记，导入完成后清掉剪贴板。
 ## 构建
 
 | 文档 | 说明 |
@@ -268,6 +369,21 @@ sudo easytier-core -d --network-name mynetwork --network-secret mysecret -p tcp:
 
 ---
 
+### 深入阅读
+
+| 文档 | 内容 |
+|------|------|
+| [docs/project.md](docs/project.md) | 详细架构、设计决策、相对上游的完整变更清单 |
+| [docs/本地Android构建.md](docs/本地Android构建.md) | Windows/WSL 本地构建 APK 的流程与踩坑 |
+| [docs/CI全平台构建.md](docs/CI全平台构建.md) | Tag 推送触发的全平台构建与 Release 发布 |
+| [docs/电脑性能监测功能.md](docs/电脑性能监测功能.md) | 代理端性能接口与前端图表实现 |
+| [docs/远程GUI启动.md](docs/远程GUI启动.md) | 应用类命令的计划任务方案与实测 |
+| [docs/远程会话创建研究.md](../luci-app-wolplus/docs/远程会话创建研究.md) | 会话创建的方案判决矩阵与根因发现过程 |
+| [docs/从零安装测试.md](../luci-app-wolplus/docs/从零安装测试.md) | 全新安装验收记录（路由器侧组件） |
+
+**更新记录**：每个 Tag 的 Message 汇总「上一个 Tag → 本次 Tag」的变更，Release 页面展示同一份内容，
+见 [Releases](https://github.com/lymwhen/EasyTier/releases)。
+
 ## 许可证
 
 本项目基于 EasyTier，在 [LGPL-3.0](https://github.com/lymwhen/EasyTier/blob/main/LICENSE) 许可下发布。新增的 WOLPlus 整合代码同样遵循 LGPL-3.0 许可。
@@ -275,7 +391,10 @@ sudo easytier-core -d --network-name mynetwork --network-secret mysecret -p tcp:
 ## 致谢
 
 - 🙏 **[EasyTier](https://github.com/EasyTier/EasyTier)** — 去中心化组网引擎，高性能 Rust 实现，稳定的 NAT 穿透能力，基于 Tauri v2 的 App 框架
-- 🙏 **[luci-app-wolplus](https://github.com/animegasan/luci-app-wolplus)** — OpenWrt 路由器 WOL 插件，提供 CGI API 通过 etherwake 发送魔术包
+- 🙏 **[luci-app-wolplus（本套定制组件）](https://github.com/lymwhen/luci-app-wolplus)** — 路由器 LuCI 插件 + `rapi/v1` 代理 + 内置 RDP 客户端 + 电脑端 `wol-agent`
+- 🙏 **[animegasan/luci-app-wolplus](https://github.com/animegasan/luci-app-wolplus)** 与 sundaqiang 的原始 wolplus 插件 — WOL 中间层思路来源
+- 🙏 **[ironrdp](https://github.com/Devolutions/ironrdp)** — 纯 Rust RDP 协议栈，使"路由器凭空创建 Windows 会话"成为可能
+- 🙏 **[nssm](https://nssm.cc)** — 把电脑代理托管为 Windows 服务
 
 ---
 

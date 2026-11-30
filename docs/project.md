@@ -6,7 +6,7 @@ Tauri v2 Android App，集成 EasyTier 组网与 WOL 电脑设备管理。
 
 1. **不改 easytier-core**：路由器使用官方二进制，跟随上游更新。
 2. **easytier-gui 最小改动**：仅新增页面，原 `index.vue` 通过路由 redirect 跳转至 `/home`，方便合并上游。
-3. **luci-app-wolplus 可改**：作为 WOL 中间层，CGI API 部署在路由器 `/cgi-bin/wolplus-api`。
+3. **luci-app-wolplus 可改**：作为路由器侧中间层，令牌鉴权 CGI 部署在 `/cgi-bin/rapi`（对外前缀 `rapi/v1`），电脑侧代理 `wol-agent` 前缀 `api/v1`；两端令牌各自独立：`token` 在电脑配置（`devices.toml`），`rtoken` 在路由器配置（`routers.toml`）。
 4. **配置驱动**：WOL 设备通过 TOML 配置文件管理（独立于网络 TOML），不提供图形化添加。
 5. **现有玻璃标题栏/Tab 栏 + n3 Material You 内容风格**：底部导航保留玻璃材质和现有图标，布局与状态胶囊参考 `D:\Downloads\n3.html`；总览卡、按钮、标签、组网设备列表按 n3 实现；卡片统一使用电脑列表的入场与展开动画。
 
@@ -20,7 +20,7 @@ Tauri v2 Android App，集成 EasyTier 组网与 WOL 电脑设备管理。
 
 | 文件 | 变更 | 必要性 |
 |------|------|--------|
-| `easytier-gui/src/pages/home.vue` | **[新增]** WOL/网络/路由器/设置四个 Tab 主界面；电脑卡片稳定 ID、居中的展开工作区、路由器传输状态提示；v2.7.1 适配：启动时先加载配置再做 RPC 初始化（try/catch 容错），Android 分支调用 `bootstrapAndroidStorageKeepLocal`，`safeLastNetworkId` 兜底；三页统一 Material You 空状态（md-empty）、路由器页底色沿用电脑页 | 必要 — 项目核心 |
+| `easytier-gui/src/pages/home.vue` | **[新增]** WOL/网络/路由器/设置四个 Tab 主界面；电脑卡片稳定 ID、居中的展开工作区、路由器传输状态提示；v2.7.1 适配：启动时先加载配置再做 RPC 初始化（try/catch 容错），Android 分支调用 `bootstrapAndroidStorageKeepLocal`，`safeLastNetworkId` 兜底；三页统一 Material You 空状态（md-empty）、路由器页底色沿用电脑页；「关于」定为产品层导览（定位、主要功能、下一步指引），文案不再出现内部配置文件名；「帮助」改为 chip（电脑/路由器/组网/设置）+ accordion 卡片，正文由 `HELP_DOC` 数据驱动，覆盖命令三种类型（即时、服务、应用类含计划任务图形界面步骤与内嵌脚本）、命令示例集、字段说明、首次运行权限、安全与排错；配置弹窗标题改为「电脑配置」/「路由器配置」，`rtoken` 归位到路由器配置；新增 `?raw` 导入 `script/register-gui-launcher-task.ps1` 作为脚本单一真源；新增 `.md-help-code--scroll` / `.md-help-subtitle` 样式；修复 helpWolParams 中误写双反斜杠转义导致参数行合并 | 必要 — 项目核心 |
 | `easytier-gui/src/composables/android_compat.ts` | **[新增]** Fork 适配层：复用上游 `bootstrapAndroidManagement` 完成 native 加密存储迁移与状态注册后，恢复 localStorage 明文键，维持 fork 以 localStorage 为配置真源的模型 | 必要 — v2.7.1 起 Android 的 `init_rpc_connection`/`loadLastNetworkInstanceId` 依赖该存储初始化，否则启动链抛错致配置不显示 |
 | `easytier-gui/src/App.vue` | 主题初始化 + 窗口标题 + Toast + RouterView（Splash 已移除） | 必要 — 初始化流程 |
 | `easytier-gui/src/composables/theme.ts` | `Theme` 收敛为浅色/深色，保留自动/浅色/深色切换解析；深色统一使用纯黑主题 | 必要 — 主题切换逻辑 |
@@ -49,6 +49,7 @@ Tauri v2 Android App，集成 EasyTier 组网与 WOL 电脑设备管理。
 
 | 文件 | 变更 | 必要性 |
 |------|------|--------|
+| `script/build-android-windows.ps1` | **[新增]** Windows 本地 Android 构建脚本：工具链校验、可选前端依赖构建、Vite/Cargo/Gradle 编排、dist→assets/frontend 同步、APK 内前端资源逐文件哈希校验与产物落盘 F:\tmp\apk；同步时清理历史遗留的 `assets/frontend.old.*`（每份约 2.6 MB 死重） | 必要 — 本地可复现构建 |
 | `easytier-gui/package.json` | `dev`/`build` 保持定制精简命令，移除 frontend-lib 预构建与 `vue-tsc --noEmit`；新增 `@tauri-apps/plugin-opener` | 必要 — 保持定制构建流程/浏览器打开能力 |
 | `pnpm-workspace.yaml` | 保留 native build 白名单和依赖版本约束 | Fork 适配 — 保证本地/CI 安装一致 |
 | `pnpm-lock.yaml` | 依赖锁文件更新（因新增依赖变更） | 必要 — 附带产物 |
@@ -74,7 +75,8 @@ Tauri v2 Android App，集成 EasyTier 组网与 WOL 电脑设备管理。
 | `docs/电脑性能检测功能.md` | **[新增]** PC 硬件性能检测功能全文档 | 必要 — 文档 |
 | `docs/CI全平台构建.md` | **[新增]** CI 构建文档 | 必要 — 文档 |
 | `docs/本地Android构建.md` | **[新增]** 本地 Android 构建文档 | 必要 — 文档 |
-| `README.md` | 重写为中文 README + 功能清单表 + 截图 | 必要 — 文档 |
+| `docs/远程GUI启动.md` | **[新增]** 经 Windows 计划任务远程启动带 UI 程序的方案与实测 | 必要 — 文档 |
+| `README.md` | 重写为本 Fork 的中文主文档：功能模块表、电脑侧链路（rapi/v1 + api/v1）、组件依赖与 Release 下载引导、devices.toml 参数表、令牌配对、命令模式说明、英文摘要、快速开始步骤 | 必要 — 文档 |
 | `assets/image-*.png` | **[新增]** 4 张界面截图 | 必要 — 文档配图 |
 
 ### 已同步至上游（无差异）
@@ -192,11 +194,12 @@ Tauri v2 Android App，集成 EasyTier 组网与 WOL 电脑设备管理。
 
 路由器（OpenWrt/ImmortalWRT）
   ├── easytier-core（官方二进制）
-  ├── luci-app-wolplus（CGI API /cgi-bin/wolplus-api）
-  │     ├── action=wake&mac=...&iface=...     → etherwake
-  │     ├── action=status&ip=...&port=...      → curl Agent
-  │     └── action=shutdown&ip=...&port=...    → curl Agent POST
-  └── etherwake + curl
+  ├── luci-app-wolplus（路由器代理 /cgi-bin/rapi，Bearer rtoken）
+  │     ├── POST v1/wake {mac,iface}          → etherwake
+  │     ├── POST v1/session/create {ip,user,pass,wait} → wol-rdp-login → 3389
+  │     ├── GET  v1/session/log?ip=           → /tmp/wol-rdp-<ip>.log
+  │     └── GET  v1/status                    → 版本/设备数
+  └── etherwake + curl + lua-cjson
 
 PC
   └── wol-agent.exe (Go Agent)
@@ -206,17 +209,23 @@ PC
 
 ### 数据流
 
-**WOL 状态检测**：App (Rust reqwest) → HTTP GET `http://<PC_IP>:32249/api/v1/status`
+**状态检测**：App (Rust reqwest) → HTTP GET `http://<PC_IP>:32249/api/v1/status`（`Authorization: Bearer <token>`）
 - 局域网：直连 PC Agent
 - EasyTier 隧道：TcpProxy 拦截 192.168.2.x → P2P 隧道 → 路由器 → 本地转发 → PC Agent
 
-**WOL 唤醒**：App → HTTP GET `http://<router_ip>/cgi-bin/wolplus-api?action=wake&mac=...&iface=...`
+**开机**：App → HTTP POST `http://<router_ip>/cgi-bin/rapi/v1/wake`（`Authorization: Bearer <rtoken>`，body `{mac, iface}`）
 - 局域网：直连路由器 LAN IP
 - 隧道：TcpProxy 拦截 → P2P → 路由器 → uhttpd → CGI → etherwake
 
-**WOL 关机**：App → HTTP POST `http://<PC_IP>:32249/api/v1/shutdown`
+**关机**：App → HTTP POST `http://<PC_IP>:32249/api/v1/shutdown`（Bearer token）
 - 局域网：直连 PC Agent
 - 隧道：TcpProxy 拦截 → P2P → 路由器 → 本地转发 → PC Agent
+
+**远程命令**：App → `POST /api/v1/command/execute`（`{command, mode}`）→ 每秒 `GET /api/v1/command/status?taskId=`；
+后台任务 `GET /api/v1/command/tasks` + `POST /api/v1/command/stop`
+
+**创建会话**：App → `POST http://<router_ip>/cgi-bin/rapi/v1/session/create`（Bearer rtoken，异步）
+→ 轮询电脑 `GET /api/v1/session/state` 直到出现交互会话
 
 **EasyTier 组网**：App → Tauri invoke → easytier-core (嵌入式)
 - `collectNetworkInfo` → Peer 列表、路由、延迟、丢包率
@@ -724,7 +733,7 @@ routerOnline: undefined → true/false
   后续刷新: 保持上次状态，避免闪烁
 
 检测方式:
-  ET 模式: httpGet(router_ip/cgi-bin/wolplus-api, proxy) → 通过 SOCKS5
+  ET 模式: httpGet(router_ip/cgi-bin/rapi/v1/status, proxy, Bearer rtoken) → 通过 SOCKS5
   LAN 模式: tcpPing(router_ip, 80) → 直连
 
 路径标签:
@@ -1129,9 +1138,9 @@ socks5_proxy = "socks5://0.0.0.0:32259"
 
 `instance_id` 用于关联当前运行的网络实例与配置。
 
-### LuCI 路由器配置 (luci.toml)
+### LuCI 路由器配置 (routers.toml)
 
-存储在 `localStorage['luciRoutersToml']`。
+存储在 `localStorage['luciRoutersToml']`，由「路由器」页右上角入口编辑；`rtoken` 只存在这里，与电脑配置互不影响。
 
 ```toml
 [[router]]
@@ -1162,7 +1171,7 @@ ETGC:2:<deflate压缩后的Base64URL编码>
 {
   "v": 1,
   "wol": "<devices.toml 完整内容>",
-  "luci": "<luci.toml 完整内容>",
+  "luci": "<routers.toml 完整内容>",
   "net": ["<网络1 TOML>", "<网络2 TOML>"]
 }
 ```
@@ -1188,7 +1197,7 @@ ETGC:2:<deflate压缩后的Base64URL编码>
 - IP: `192.168.2.1`
 - SSH: `plink -ssh -P 22 -l root -pw ... 192.168.2.1`
 - 系统: ImmortalWRT SNAPSHOT
-- luci-app-wolplus 已部署，CGI API: `/cgi-bin/wolplus-api`
+- luci-app-wolplus 已部署，路由器代理 `/cgi-bin/rapi/v1/*`（rtoken），电脑代理 `wol-agent` 已注册为 WolAgent 服务
 - EasyTier 配置: `dhcp = true`, `proxy_network cidr = "192.168.2.0/24"`
 
 ## 构建流程

@@ -4,6 +4,48 @@
 Tauri v2 Android app (`easytier-gui`) — WOL device management + EasyTier VPN control.  
 Detail: see `docs/project.md`（项目详细架构）。构建细节: `docs/本地Android构建.md`（本地） / `docs/CI全平台构建.md`（CI）。
 
+## User-Facing Docs (职责分工)
+
+| 载体 | 层次 | 必须覆盖 | 不得出现 |
+|------|------|----------|----------|
+| App「关于」 | 认知层 | 四大模块与各自配置文件、三件套在链路中的位置与作用、配置形态示例、命令三种类型、令牌配对、安全与隐私原则、"先升级再排查" | 详细安装教程、逐按钮操作步骤 |
+| App「帮助」 | 操作层 | 每个模块怎么配怎么点怎么验证、命令示例集、计划任务图形界面手动步骤 + 内嵌脚本、首次运行权限、排错清单 | 组件构建细节、接口协议全表 |
+| 本仓 `README.md` | 客户端视角 | Fork 相对上游的差异、下载、链路与令牌、四模块速览、权限/平台、深入阅读与 Releases 变更说明 | 组件接口字段细节（指向 wolplus README） |
+| `luci-app-wolplus/README(_en).md` | 部署者视角 | **安装步骤的权威位置**、`rapi/v1`/`api/v1` 接口参考、参数与限制、构建、FAQ | App 内 UI 操作说明 |
+
+- **计划任务脚本单一真源**：`script/register-gui-launcher-task.ps1` 通过 Vite `?raw` 内嵌到 `home.vue` 帮助页，
+  禁止把脚本正文复制成第二份；改脚本即改 App 内展示内容。
+- **命令三种类型必须一致表述**：即时=`INSTANT` 拿日志；服务=`LONG_RUNNING` 脱离代理常驻并进台账；
+  应用类=计划任务 + **`INSTANT`**（GUI 进程属计划任务，不进台账、不能在 App 停止）。
+- **i18n 字典约定**：`home.vue` 中每个键的值必须是 `[英文, 中文]` 两个元素；列表项用 `\n` 分隔写在同一个字符串里，
+  写成多个元素会触发 TS2322，误写成 `\\n` 会让 `split('\n')` 失效把多条并成一行。
+
+### 帮助弹窗 UI 约定（必须遵守）
+
+- 结构：**标题栏 + chip 行合成一条不透明 header band**（放进 Dialog 的 `#header` 槽，配合 `:show-close-button="false"` 自绘关闭钮），
+  其下才是滚动区（说明条 → accordion 卡片 → 固定底部）；正文由 `HELP_DOC` 驱动。
+- **禁止用 sticky + 负边距去做吸顶 chip**：那样标题栏与 chip 之间总有一条透明缝，滚动内容会从缝里透出（已踩两次）。
+  band 背景取 `var(--pc-surface-high)`（与内容区明显不同色）+ 底部 `--line` 分隔线，chip 自身透明。
+- 内容与 band 的起始间距靠 `.md-help-dlg .md-dialog-content { padding-top: 12px !important }` 实现（更高特异度才能盖过全局 `!important`）。
+- PrimeVue 4.5.5 的 Dialog **没有 `showCloseButton`**，控制内置关闭钮的 prop 是 **`closable`**；写错不会报错只会被忽略，
+  内置钮（`.p-dialog-header-actions` 内的 `.p-dialog-close-button`）照样渲染，配合 `display:block` 的 header 会被挤成
+  chip 下方一行「左侧一个关闭钮 + 右侧空白」。自绘标题栏时同时用 `:closable="false"` 与 CSS 兜底隐藏 `.p-dialog-header-actions`。
+- **关键坑**：针对 PrimeVue 内部元素（`.p-dialog-header`、`.p-dialog-content`，以及 `:pt` 挂上去的类如 `md-dialog-content`）的样式
+  **必须写在 home.vue 的全局 `<style>` 块**。写进 `<style scoped>` 会编译成带 `[data-v-...]` 的后代选择器，
+  而子组件内部元素没有该 scope 属性 → 规则**静默失效**（表现：改了没反应，误判为"没解决"）。
+  只有本组件模板里的元素（chip、卡片、代码块）才用 scoped 规则。
+- 两级卡片要一眼可分：普通卡 `--pc-surface` 实色 + 实线描边；**进阶卡透明 + 虚线描边，标题、副标题、箭头一并减淡**
+  （只改背景不动标题，会被判"区分不够明显"）。
+- **代码一律进代码块**，块右上角带复制按钮；`.md-hcard-code` 右侧留 64px 内边距防止文字压到按钮；
+  文本必须换行（`pre-wrap` + `overflow-wrap: anywhere` + `word-break`），**不允许出现横向滚动条**。
+- 代码块**不靠注释凑行**（注释粘进配置会报错）；单行命令就用 `.md-hcard-code { min-height: 44px }` 保证块高度与复制钮不压字。
+- **警示块（`.md-hcard-warn`）里的代码同样是代码框**：必须包 `.md-hcard-cw` 并带右上复制钮，不能只放一个 `<pre>` 文本。
+- 代码框统一 `background: var(--pc-surface-high)` + `border: 1px solid var(--pc-outline-var)`（不要再用半透明灰，
+  放进橙色警示块会被吃掉看不出是代码）；复制钮同样用 surface-low + outline 描边，保证在任何容器里都成块。
+  示例集/脚本/字段块另配 `.md-hcard-blk` 小标题说明用途。
+- UI 文案禁止出现 `devices.toml` / `routers.toml` / localStorage 键名等内部实现名，只说页面与入口
+  （「电脑配置」「路由器配置」）；文件名只写在 README 与 docs 中。
+
 ## Documentation Index
 All project documentation is in `docs/` directory:
 
@@ -13,6 +55,7 @@ All project documentation is in `docs/` directory:
 | `docs/本地Android构建.md` | 本地 Windows Android 构建：三步流程、.cargo/config.toml、指纹稳定性 |
 | `docs/CI全平台构建.md` | CI 全平台构建：Tag 推送触发、构建矩阵、Release Draft 发布 |
 | `docs/电脑性能监测功能.md` | PC 硬件性能监控：wol-agent API、前端图表渲染、Agent 部署指南 |
+| `docs/远程GUI启动.md` | 经 Windows 计划任务远程启动带 UI 程序的方案、脚本与实测 |
 
 > ⚠️ **文档同步规则**：每次在 `docs/` 目录下新增、删除或重命名 `.md` 文档，必须同步更新本索引表格。
 
@@ -27,7 +70,7 @@ All project documentation is in `docs/` directory:
 |------|------|
 | `easytier-gui/src/pages/home.vue` | **Main dev target** — WOL / Network / Settings tabs |
 | `easytier-gui/src/composables/backend.ts` | Tauri IPC wrappers (`httpGet`, `httpPost`, `httpRequest`, `httpCancel`, `tcpPing`, etc.) |
-| `easytier-gui/src/composables/computer_commands.ts` | PC remote command API client (`execute`/`status`/`tasks`/`stop`, Bearer auth; per-device commands persisted inline in devices.toml `[[device]] commands = [...]`, token from `command_token`) |
+| `easytier-gui/src/composables/computer_commands.ts` | PC remote command API client (`execute`/`status`/`tasks`/`stop`, Bearer auth; per-device commands live inline in `devices.toml` `[[device]] commands = [...]`, Bearer token from the `token` key, requests carry an abortable requestId) |
 | `easytier-gui/src-tauri/src/lib.rs` | Rust Tauri commands (`http_get`, `http_post`, `http_request` + `http_cancel`, `tcp_ping`) — `http_request` accepts `requestId`, in-flight requests can be aborted via `http_cancel` |
 | `easytier-gui/src-tauri/Cargo.toml` | Rust deps (reqwest with `socks` feature) |
 | `easytier-gui/src-tauri/gen/android/.../MainActivity.kt` | Android activity (theme bridge for status bar) |
@@ -60,6 +103,17 @@ LAN mode: `tcpPing(router_ip, 80)` directly.
 - **LAN** (blue): otherwise → direct LAN connection
 
 > Same logic applies to WOL: `getWolPathType()` returns `'tunnel' | 'lan'` based on `netRunning`
+
+### Two independent config stores
+
+| Store | Edited from | Holds | Fields |
+|-------|-------------|-------|--------|
+| `devices.toml` (`localStorage['wolDevicesToml']`) | PC page → top-right | `[[device]]` | `mac`(required) · `ip` · `interface` · `router_ip` · `agent_port` · `token` · `rdp_user` · `rdp_password` · `commands[]` |
+| `routers.toml` (`localStorage['luciRoutersToml']`) | Router page → top-right | `[[router]]` | `ip` · `username` · `password` · `rtoken` |
+
+Never surface these file names in UI copy — users see 「电脑配置」/「路由器配置」 entry points only.
+Help dialog content is data-driven (`HELP_DOC`), About copy lives in the `T` dictionary; both must stay free of internal implementation names.
+
 
 ### WOL Config (TOML, localStorage `wolDevicesToml`)
 ```toml
@@ -130,6 +184,11 @@ Router first (hostname matches `/route|wrt|路由|home|家/i`), then by IP. Serv
 - **上游升级时**：定制化版本号重置为 `c1`（如上游升至 `2.7.1`，则下个 tag 为 `v2.7.1-c1`）
 
 ### Tag Message 规范
+
+**内容范围**：描述**上一个 Tag 到本次 Tag 之间的全部 commit**（`git log <上一个tag>..<新tag> --oneline`），
+采用"总—分"结构——首行版本 + 简短标题，随后按分类列出变更。GitHub Release 页面直接展示它，
+读者只需知道"这次比上次多了什么"，因此不要写与本区间无关的历史内容。
+
 必须包含分类变更列表，格式如下：
 
 ```
@@ -173,6 +232,24 @@ git push origin v2.6.4-c6
 # 如需覆盖已有 tag（⚠️ 慎用）
 git push origin v2.6.4-c6 --force
 ```
+
+推送后校验 tag 指向已推送的 HEAD：`git ls-remote --tags origin` 中 `refs/tags/<tag>` 与 `refs/tags/<tag>^{}`
+两行都应存在，后者的 sha 即 tag 指向的 commit，应等于远端分支 HEAD。
+
+### GitHub Release
+
+- **由 CI 自动发布**：`release-tag.yml` 在 tag push 时触发全平台构建并创建 Release
+  （Android APK ×4 架构、桌面 deb/rpm/AppImage/dmg/setup.exe、CLI 压缩包、Magisk、Web Dashboard）。
+  典型耗时 1–2 小时；用户未明确要求时不持续跟踪 Actions 结果。
+- **Release 正文与 Tag Message 同源**：同一份"总—分"文案，覆盖上一个 Tag 至今的变更，
+  便于在 Release 页面直接阅读；如需手工补发：
+  `gh release create <tag> -F <notes-file> --latest <assets...>`
+- **资产命名保持稳定**（如 `app-arm64-release.apk`），文档与 App 内下载入口只引用固定名字，
+  不要把带时间戳的临时产物名写进长期文档
+- **不覆盖已发布资产**：已分享出去的 Release 默认不替换资产或改名；确需修正时新建 Tag 发布，
+  避免历史链接指向的内容漂移
+- 用户向文档（`README.md`）中的下载链接一律使用
+  `https://github.com/lymwhen/EasyTier/releases/latest`，不指向具体 tag
 
 ## Upstream Tracking
 

@@ -45,6 +45,10 @@ cd D:\projects\projectsAlpha\EasyTier
 
 任务名固定为 `WolAgent-<Name>`，属性：`LogonType=Interactive`、`RunLevel=Limited`、`MultipleInstances=Parallel`、无执行时限。
 
+> 该脚本已内置到 App 的「帮助 → 电脑 — 远程命令」，通过 Vite 的 `?raw` 直接引用本文件（单一真源），
+> 用户在 App 里即可复制全文；同时那里还给出了等价的「任务计划程序」图形界面手动创建步骤。
+> 改这个脚本会同步改变 App 帮助页展示的正文，无需另行维护副本。
+
 查询与自检：
 
 ```powershell
