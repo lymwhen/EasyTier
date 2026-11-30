@@ -224,6 +224,13 @@ $resolvedAndroid = [System.IO.Path]::GetFullPath($androidDir)
 if (-not $resolvedAssets.StartsWith($resolvedAndroid + '\', [System.StringComparison]::OrdinalIgnoreCase)) {
   throw "Unexpected frontend assets path: $resolvedAssets"
 }
+# Stale assets/frontend.old.<ts> copies left by older Tauri CLI runs stay in
+# src/main/assets and get packaged into every APK (~2.6 MB of dead weight each).
+$staleAssets = @(Get-ChildItem -LiteralPath (Split-Path -Parent $assetsPath) -Directory -Filter 'frontend.old.*' -ErrorAction SilentlyContinue)
+foreach ($stale in $staleAssets) {
+  Write-Host "Removing stale frontend asset copy: $($stale.Name)"
+  Remove-Item -LiteralPath $stale.FullName -Recurse -Force
+}
 if (Test-Path -LiteralPath $assetsPath) {
   Remove-Item -LiteralPath $assetsPath -Recurse -Force
 }

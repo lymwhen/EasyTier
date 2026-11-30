@@ -491,6 +491,7 @@ Cargo 增量编译依赖"指纹"(fingerprint) 稳定。以下措施保证指纹�
 | Gradle `Could not move temporary workspace` | bash + NTFS 文件锁冲突 | 用 PowerShell，设 `$env:GRADLE_USER_HOME` |
 | `libclang.dll` / `protoc` 找不到 | kcp-sys / prost-wkt-types 构建需要 | 安装 LLVM / protoc 到 `$HOME` |
 | APK 不更新前端 | 前端嵌入 `.so`，且 Gradle 跳过 `rustBuild` 时不会同步 `assets/frontend/` | 前端变更必须跑 Cargo + Vite，同步资源并检查 APK 资源哈希 |
+| APK 体积异常偏大 | 早期 Tauri CLI 在 `app/src/main/assets/` 留下 `frontend.old.<时间戳>` 备份，Gradle 会把 assets 下所有目录一并打包（每份约 0.9 MB 压缩后 / 3 MB 原始） | 构建脚本已自动清理；排查方式：比对 APK 内 `assets/*` 与 `app/src/main/assets/*` 的目录清单 |
 | `usesCleartextTraffic` 不生效 | Release 默认 false | Manifest 硬编码 + manifestPlaceholders |
 | Windows 符号链接失败 | 非管理员无权限 | BuildTask.kt 改用文件复制 |
 | Gradle 缓存损坏 | JDK 切换或磁盘问题 | 删 `~/.gradle/caches` |
