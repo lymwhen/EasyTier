@@ -27,6 +27,9 @@ import {
 } from '~/composables/computer_commands'
 import { loadLastNetworkInstanceId, saveLastNetworkInstanceId } from '~/composables/config'
 import { listenGlobalEvents } from '~/composables/event'
+// The scheduled-task helper lives at the repository root; importing it raw keeps
+// the script shown in the app identical to the one in the repo (single source).
+import guiLauncherTaskScript from '../../../script/register-gui-launcher-task.ps1?raw'
 import { initMobileVpnService } from '~/composables/mobile_vpn'
 import { resolveTheme, applyTheme as setTheme } from '~/composables/theme'
 import { type AgentSessionSnapshot, otherUserNames, userSessions } from '~/composables/wol_sessions'
@@ -126,7 +129,7 @@ const T: Record<string, [string, string]> = {
   cancel: ['Cancel', '取消'],
   save: ['Save', '保存'],
   saveAndRun: ['Save & Run', '保存并运行'],
-  editDevicesToml: ['Edit devices.toml', '编辑 devices.toml'],
+  editDevicesToml: ['PC settings', '电脑配置'],
   editConfigDialog: ['Edit Config', '编辑配置'],
   disconnectedToast: ['Disconnected', '已断开'],
   english: ['English', '英文'],
@@ -148,7 +151,7 @@ const T: Record<string, [string, string]> = {
   routers: ['Routers', '路由器'],
   emptyRouter: ['Configure a router to get started', '配置路由器以开始'],
   editRouter: ['Edit Router', '编辑路由器'],
-  editRoutersToml: ['Edit routers.toml', '编辑 routers.toml'],
+  editRoutersToml: ['Router settings', '路由器配置'],
   connectingRouter: ['Connecting...', '连接中...'],
   oneClickConfig: ['Configuration', '配置信息'],
   oneClickConfigDesc: ['Export/import all configs', '一键导出/导入电脑、路由器和网络配置'],
@@ -161,40 +164,38 @@ const T: Record<string, [string, string]> = {
   importFailed: ['Invalid config format', '配置格式无效'],
   help: ['Help', '帮助'],
   helpDesc: ['View usage guide for all modules, features, and config examples', '查看各模块功能说明与配置示例'],
-  helpWolTitle: ['WOL — PC Wake-on-LAN', '电脑 — 网络唤醒'],
-  helpWolDesc: ['Remotely wake, monitor, and shut down PCs. Works via router CGI (luci-app-wolplus) for wake-up and PC agent (Go, port 32249) for status/shutdown. Supports both direct LAN and EasyTier tunnel paths.', '远程唤醒、监控和关闭电脑。通过路由器 CGI（luci-app-wolplus）发送魔术包唤醒，通过 PC 端 agent（Go，32249 端口）检测在线状态和执行关机。支持局域网直连和 EasyTier 隧道两种路径。'],
-  helpWolDep: ['Dependencies: luci-app-wolplus (install on OpenWrt router) + wol-agent (run on each PC)', '依赖：luci-app-wolplus（安装到 OpenWrt 路由器）+ wol-agent（每台电脑上运行）'],
-  helpWolLink: ['Download Dependencies', '下载依赖组件'],
-  helpPcTitle: ['PC — Performance Monitoring', '电脑 — 性能监控'],
-  helpPcDesc: ['Real-time monitoring of connected PCs — CPU, memory, GPU usage, disk IO, and network traffic. Data is collected by the wol-agent running on each PC and displayed as live charts with historical trend.', '实时监控已连接电脑的 CPU、内存、GPU 使用率、磁盘 IO 和网络流量。数据由每台电脑上运行的 wol-agent 采集，以实时图表和历史趋势展示。'],
-  helpPcFeat: ['CPU / Memory / GPU usage with live percentage charts\nDisk IO read/write speed trend\nNetwork upload/download traffic with bandwidth stats\nHardware info — CPU model, memory DDR type and frequency\nAuto-refresh every 10 seconds\nColor-coded quality indicators for quick health check', 'CPU / 内存 / GPU 使用率实时百分比图表\n磁盘读写速度趋势\n网络上下行流量与带宽统计\n硬件信息 — CPU 型号、内存 DDR 类型与频率\n每 10 秒自动刷新\n颜色标识健康状态，一目了然'],
-  helpNetTitle: ['EasyTier — Virtual Networking', '组网 — EasyTier 虚拟组网'],
-  helpNetDesc: ['Connect your phone, PC, and router into a virtual LAN — access them as if they\'re on the same local network, no public IP required.', '将手机、电脑、路由器组成虚拟局域网，无论身在何处都能像在同一网络下互相访问。无需公网 IP，无需复杂配置。'],
-  helpNetFeat: ['Auto P2P direct connection — low latency, high speed\nAuto relay fallback when P2P is unavailable — always connected\nReal-time latency, packet loss, and bandwidth charts\nMulti-network profile management with one-tap switching\nColor-coded connection quality at a glance', '自动 P2P 直连，延迟低速度快\n无法直连时自动中转，确保稳定连接\n实时显示延迟、丢包率和网速图表\n支持多网络配置，一键切换\n颜色标识连接质量，一目了然'],
-  helpLuciTitle: ['Router — LuCI Router Management', '路由器 — LuCI 路由器管理'],
-  helpLuciDesc: ['Manage your OpenWrt router directly in the app — no browser needed. Automatic login with full LuCI admin panel access.', '在 App 内直接管理 OpenWrt 路由器，无需打开浏览器。自动完成登录，提供完整 LuCI 后台面板。'],
-  helpLuciFeat: ['Auto login — configure once, no repeated password entry\nMulti-router support — add and switch between routers anytime\nOver EasyTier tunnel — manage home router remotely\nBrowsing position memory — restores last page after refresh', '自动登录，首次配置后无需每次输密码\n支持多台路由器，随时切换管理\n通过 EasyTier 隧道也能远程管理家里路由器\n刷新后自动恢复上次浏览位置'],
-  helpBackupTitle: ['Import & Export', '配置导入导出'],
-  helpBackupDesc: ['In Settings > Configuration Info, you can export all WOL devices, network profiles, and router configs to the clipboard with one tap (compressed ETGC:2:...), or import from clipboard to restore. Perfect for switching phones or sharing configs.', '在设置页的「配置信息」中，可将 WOL 设备、网络配置、路由器配置一键导出到剪贴板（压缩编码 ETGC:2:...），也可从剪贴板导入恢复。更换手机或分享给他人时无需重新配置。'],
-  helpCfgTitle: ['Config Example', '配置示例'],
-  helpWolParams: ['name — Device display name, customize freely\nmac — MAC address for sending WOL magic packets\nip — PC LAN IP for status detection and shutdown\ninterface — Router network interface for sending WOL (e.g. br-lan)\nrouter_ip — Router LAN IP for wake requests and path detection\nagent_port — wol-agent listening port (default 32249)\\ntoken — Bearer token for every PC-agent API (status/stats/shutdown/commands), must match token in the agent config.toml\\nrdp_user / rdp_password — Windows credentials used by the "Create session" button through the router agent\\ncommands — optional inline-table array of custom commands for this device, e.g. commands = [ { name = "Ping", command = "ping -n 4 127.0.0.1", mode = "INSTANT" } ] (mode INSTANT or LONG_RUNNING)', 'name — 设备显示名称，可自由设置\nmac — MAC 地址，用于发送 WOL 魔术包\nip — 电脑局域网 IP，用于状态检测和关机\ninterface — 路由器上发送 WOL 包的网口（如 br-lan）\nrouter_ip — 路由器 IP，唤醒请求目标和路径模式判断\nagent_port — wol-agent 监听端口（默认 32249）\\ntoken — 电脑代理全部接口的 Bearer 令牌，需与电脑端 Agent config.toml 的 token 一致\\nrdp_user / rdp_password — “创建会话”功能经路由器代理登录桌面所用的 Windows 凭据\\ncommands — 可选，本设备的自定义命令内联表数组，如 commands = [ { name = "Ping", command = "ping -n 4 127.0.0.1", mode = "INSTANT" } ]（mode 为 INSTANT 或 LONG_RUNNING）'],
-  helpWolSocks5: ['All WOL operations (wake, status check, shutdown) go through the SOCKS5 proxy when connected via EasyTier. Make sure your network config includes: socks5_proxy = "socks5://0.0.0.0:32259". The port can be customized but must match on both sides.', '通过 EasyTier 组网时，所有 WOL 操作（唤醒、状态检测、关机）均经过 SOCKS5 代理。请确保组网配置中包含：socks5_proxy = "socks5://0.0.0.0:32259"。端口可自行指定，但两端需保持一致。'],
-  helpLuciParams: ['name — Router display name, customize freely\nip — Router LAN IP\nusername — OpenWrt login username (usually root)\npassword — OpenWrt login password\nrtoken — App API token for rapi/v1 (wake/status/session), must match the router wolplus "App API Token"', 'name — 路由器显示名称，可自由设置\nip — 路由器局域网 IP\nusername — OpenWrt 登录用户名（通常为 root）\npassword — OpenWrt 登录密码\nrtoken — 路由器代理 rapi/v1 接口（唤醒/状态/会话）令牌，需与路由器 wolplus 页面中的 App API 令牌一致'],
-  helpLuciSocks5: ['To access the router LuCI panel via EasyTier tunnel, make sure your network config includes: socks5_proxy = "socks5://0.0.0.0:32259". The port can be customized but must match on both sides.', '要通过 EasyTier 隧道访问路由器 LuCI 面板，请在组网配置中添加：socks5_proxy = "socks5://0.0.0.0:32259"。端口可自行指定，但两端需保持一致。'],
-  helpNetParams: ['instance_name — Unique name for this network instance\nlisteners — Listening addresses and ports for peer connections\nnetwork_name — Shared identifier for all nodes in the same virtual network\nnetwork_secret — Shared secret key for encrypting communication\npeer.uri — Remote node address to connect to\nproxy_network.cidr — LAN subnet to proxy into the virtual network\nflags.enable_exit_node — Allow this node to act as an exit gateway\nsocks5_proxy — SOCKS5 proxy for WOL / LuCI tunnel access; port must match the router configuration', 'instance_name — 网络实例名称，用于区分多个网络\nlisteners — 监听地址和端口，接收其他节点连接\nnetwork_name — 同一虚拟网络所有节点共享的网络标识\nnetwork_secret — 加密通信的共享密钥\npeer.uri — 要连接的远程节点地址\nproxy_network.cidr — 代理到虚拟网络的局域网子网\nflags.enable_exit_node — 允许本节点作为出口网关\nsocks5_proxy — SOCKS5 代理端口，用于 WOL / LuCI 隧道访问；端口需与路由器配置一致'],
   theme: ['Theme', '主题'],
   themeAuto: ['Auto', '自动'],
   themeLight: ['Light', '浅色'],
   themeDark: ['Dark', '深色'],
   themeDesc: ['Switch between light, dark, or follow system', '切换浅色、深色外观或跟随系统'],
   aboutSub: ['Project introduction, acknowledgments, and open source license', '项目简介、致谢与开源许可信息'],
-  aboutDesc: ['EasyTier + WOLPlus is a cross-platform virtual networking and remote device management app built on Tauri v2. It retains all EasyTier networking capabilities while deeply integrating WOL wake-on-LAN (via luci-app-wolplus), remote PC performance monitoring and shutdown (via wol-agent), LuCI router reverse proxy management, one-click config import/export, with comprehensive Material Design theming. Supports Windows, macOS, Linux desktop and Android mobile.', 'EasyTier + WOLPlus 是基于 Tauri v2 的跨平台异地组网与远程设备管理一体化应用。在保留 EasyTier 全部组网能力的基础上，深度整合了 WOL 网络唤醒（通过 luci-app-wolplus）、远程电脑性能监控与关机（通过 wol-agent）、LuCI 路由器反向代理管理、一键配置导入/导出等功能，并进行了全面的 Material Design 界面美化。支持 Windows、macOS、Linux 桌面端及 Android 移动端。'],
+  aboutDesc: ['EasyTier + WOLPlus is a cross-platform virtual networking and remote device management app built on Tauri v2. It retains all EasyTier networking capabilities and adds remote PC management on top of luci-app-wolplus and wol-agent: wake-on-LAN, shutdown, custom command execution, silent RDP session creation, live hardware performance charts, LuCI reverse-proxy management and one-click config import/export, all in a Material You interface. Supports Windows, macOS, Linux desktop and Android mobile.', 'EasyTier + WOLPlus 是基于 Tauri v2 的跨平台异地组网与远程设备管理一体化应用。在保留 EasyTier 全部组网能力的基础上，深度整合了 WOL 网络唤醒、远程关机、远程命令执行与桌面会话创建（通过 luci-app-wolplus 与 wol-agent）、PC 硬件性能监控、LuCI 路由器反向代理管理、一键配置导入/导出等功能，并采用 Material You 风格完成界面设计。支持 Windows、macOS、Linux 桌面端及 Android 移动端。'],
+  aboutFeatTitle: ['What it does', '主要功能'],
+  aboutFeatures: [
+    'PC — wake a machine, shut it down, watch its hardware, run the commands you prepared and open a desktop session, all from one card\nRouter — the router admin panel inside the app, which is also the channel that makes wake and session creation possible\nNetwork — EasyTier meshing, the layer that keeps the two reachable from anywhere\nSettings — theme, language, start page and the one-tap export / import of every setting',
+    '电脑 — 一张卡片完成开机、关机、硬件性能查看、执行预设命令与创建桌面会话\n路由器 — 在 App 内直接打开路由器后台，同时也是开机与创建会话所依赖的通道\n组网 — EasyTier 异地组网，让前两者在任何位置都能连通\n设置 — 主题、语言、默认首页，以及全部配置的一键导出与导入',
+  ],
+  aboutGuideTitle: ['Where to go next', '接下来看哪里'],
+  aboutGuide: [
+    'Steps and fields — the Help dialog covers every module with entry points, command examples, field notes and troubleshooting\nMoving to another device — Settings → Configuration Info exports all of it as one string and reads it back\nCompanion components — the router plugin and the PC agent come from the dependency releases; their install guide lives in that repository README\nMeshing details — field meanings and config generation belong to the official EasyTier site and its online assistant',
+    '操作步骤与字段说明 — 「帮助」按模块给出入口、命令示例、字段说明与排错清单\n换设备 — 设置页「配置信息」把全部配置导出成一条字符串，也可一键导入\n配套组件 — 路由器插件与电脑代理在依赖发布页下载，安装步骤见该仓库 README\n组网细节 — 字段含义与配置生成请看 EasyTier 官网及其在线助手',
+  ],
+  aboutHelpBtn: ['Open help', '打开帮助'],
+  helpSamplesLabel: ['Command catalogue — paste into the commands list', '命令示例集 — 可整体粘到命令清单'],
+  helpScriptLabel: ['Registration script — copy to the PC', '注册脚本 — 复制到电脑运行'],
+  helpFieldsLabel: ['Format example', '字段格式示例'],
+  aboutDepsBtn: ['Dependency releases', '依赖组件下载'],
+  aboutAppBtn: ['App releases', 'App 更新与更新日志'],
+  aboutAssistantBtn: ['Config assistant', '在线配置助手'],
+  aboutLinks: ['Project links', '项目地址'],
+  aboutThisProject: ['EasyTier + WOLPlus (this project)', 'EasyTier + WOLPlus（本项目）'],
+  aboutWolplusDep: ['luci-app-wolplus (companion)', 'luci-app-wolplus（配套组件）'],
   aboutThanks: ['Acknowledgments', '致谢'],
-  aboutEasyTierDesc: ['Decentralized virtual networking engine — high-performance Rust implementation, stable NAT traversal, multi-protocol support (TCP/UDP/WSS/WG)', '去中心化异地组网引擎 — 高性能 Rust 实现、稳定的 NAT 穿透能力、丰富的协议支持（TCP/UDP/WSS/WG）'],
-  aboutWolplusDesc: ['OpenWrt WOL LuCI plugin — CGI API for sending etherwake magic packets to wake up PCs on LAN', 'OpenWrt WOL LuCI 插件，提供 CGI API 通过 etherwake 发送魔术包唤醒局域网电脑'],
-  aboutLinks: ['Project Links', '项目地址'],
-  aboutThisProject: ['EasyTier + WOLPlus (This Project)', 'EasyTier + WOLPlus（本项目）'],
-  aboutWolplusDep: ['luci-app-wolplus (Dependency)', 'luci-app-wolplus（依赖）'],
+  aboutEasyTierDesc: ['The decentralized meshing engine this app builds on — Rust, stable NAT traversal, TCP/UDP/WSS/WG', '本项目所基于的去中心化组网引擎 —— Rust 实现、稳定的 NAT 穿透、TCP/UDP/WSS/WG 多协议'],
+  aboutWolplusDesc: ['The OpenWrt companion: LuCI page, token-authenticated router proxy, built-in RDP client, plus the Windows agent behind status, performance, shutdown and commands', 'OpenWrt 配套组件：LuCI 页面、令牌鉴权的路由器代理、内置 RDP 客户端，以及负责状态、性能、关机与命令的电脑端代理'],
+  aboutLicense: ['License', '许可'],
+  aboutLicenseDesc: ['This app derives from EasyTier and is distributed under LGPL-3.0; the companion luci-app-wolplus components are Apache-2.0.', '本应用衍生自 EasyTier，以 LGPL-3.0 发布；配套的 luci-app-wolplus 组件为 Apache-2.0。'],
   close: ['Close', '关闭'],
   copyCode: ['Copy', '复制'],
   copiedCode: ['Copied', '已复制'],
@@ -214,7 +215,7 @@ const T: Record<string, [string, string]> = {
   loadingStats: ['Loading stats...', '加载中...'],
   retry: ['Retry', '重试'],
   copied: ['Copied', '已复制'],
-  commandTokenRequired: ['Agent token not configured (devices.toml token)', '未配置电脑代理令牌（devices.toml 的 token）'],
+  commandTokenRequired: ['Agent token is missing — fill it in under PC settings', '未配置电脑代理令牌，请在「电脑配置」中填写'],
   panelStats: ['Performance', '性能'],
   panelCommands: ['Commands', '命令'],
   panelSession: ['Session', '会话'],
@@ -222,7 +223,7 @@ const T: Record<string, [string, string]> = {
   powerOff: ['Shut down', '关机'],
   tasksLedger: ['Background tasks', '后台任务'],
   manageCommands: ['Manage commands', '管理命令'],
-  rtokenRequired: ['Router token missing (devices.toml [[router]] rtoken)', '缺少路由器令牌（devices.toml [[router]] 的 rtoken）'],
+  rtokenRequired: ['Router token is missing — fill it in under Router settings', '缺少路由器令牌，请在「路由器配置」中填写'],
   rdpCredsRequired: ['rdp_user / rdp_password not configured for this device', '该设备缺少 rdp_user / rdp_password 配置'],
   sessionExists: ['An interactive session already exists', '该电脑已有交互会话'],
   sessionCreating: ['Creating session via router agent...', '正在通过路由器代理创建会话...'],
@@ -842,7 +843,7 @@ function curGpuPct(deviceId: string): number {
 function memLabel(deviceId: string): string {
   const m = statsInfo[deviceId]?.memory
   if (!m)
-    return tt('memory')
+    return tt('memoryUsage')
   let label = ''
   if (m.ddr_type)
     label += `${m.ddr_type} `
@@ -1220,7 +1221,7 @@ async function checkRouterStatus(routerIp: string): Promise<boolean> {
   const via = proxy ? `ET ${proxy}` : 'LAN'
   const rtoken = findRouterEntry(routerIp)?.rtoken?.trim() || ''
   if (!rtoken) {
-    wolDebug.value = `${via} ${routerIp}: rtoken missing in devices.toml [[router]]`
+    wolDebug.value = `${via} ${routerIp}: rtoken missing in router settings`
     return false
   }
   try {
@@ -2940,11 +2941,15 @@ function onLuciDocClick(e: MouseEvent) {
 // ==================== Help Dialog ====================
 const showHelpDlg = ref(false)
 const showAboutDlg = ref(false)
-const HELP_WOL_URL = 'https://github.com/lymwhen/luci-app-wolplus/releases'
 const ABOUT_EASYTIER_URL = 'https://github.com/EasyTier/EasyTier'
 const ABOUT_WOLPLUS_URL = 'https://github.com/animegasan/luci-app-wolplus'
 const ABOUT_THIS_URL = 'https://github.com/lymwhen/EasyTier'
 const ABOUT_WOLPLUS_DEP_URL = 'https://github.com/lymwhen/luci-app-wolplus'
+const ABOUT_DEPS_RELEASE_URL = 'https://github.com/lymwhen/luci-app-wolplus/releases/latest'
+const ABOUT_APP_RELEASE_URL = 'https://github.com/lymwhen/EasyTier/releases/latest'
+const ABOUT_README_URL = 'https://github.com/lymwhen/luci-app-wolplus#%E5%9B%9B%E5%AE%89%E8%A3%85'
+const ABOUT_EASYTIER_SITE_URL = 'https://easytier.cn'
+const ABOUT_ASSISTANT_URL = 'https://easytier.cn/assistant/'
 
 async function openHelpUrl(url: string) {
   try {
@@ -2967,31 +2972,9 @@ rdp_user = "your-windows-user"
 rdp_password = "your-windows-password"
 commands = [
   { name = "Ping", command = "ping -n 4 127.0.0.1", mode = "INSTANT" },
+  { name = "Nginx", command = "D:\\tools\\nginx\\nginx.exe", mode = "LONG_RUNNING" },
+  { name = "Orca", command = "schtasks /Run /TN WolAgent-Orca", mode = "INSTANT" },
 ]`
-
-const HELP_CFG_NET = `instance_name = "easytier"
-dhcp = true
-listeners = [
-    "tcp://0.0.0.0:11010",
-    "udp://0.0.0.0:11010",
-    "wg://0.0.0.0:11011",
-]
-rpc_portal = "0.0.0.0:0"
-
-[network_identity]
-network_name = "easytier"
-network_secret = ""
-
-[[peer]]
-uri = "tcp://public.easytier.top:11010"
-
-[[proxy_network]]
-cidr = "192.168.1.0/24"
-
-[flags]
-enable_exit_node = true
-
-socks5_proxy = "socks5://0.0.0.0:32259"`
 
 const HELP_CFG_LUCI = `[[router]]
 name = "Home Router"
@@ -3000,8 +2983,340 @@ username = "root"
 password = ""
 rtoken = "app-api-token"`
 
-const copiedIdx = ref(-1)
-async function copyHelpCfg(text: string, idx: number) {
+const GUI_TASK_SCRIPT = guiLauncherTaskScript.trim()
+
+// Copy-paste catalogue for the command panel, one group per command kind.
+const HELP_CMD_SAMPLES = `commands = [
+  # --- instant: returns a readable log ---
+  { name = "Ping", command = "ping -n 4 127.0.0.1", mode = "INSTANT" },
+  { name = "IP config", command = "ipconfig /all", mode = "INSTANT" },
+  { name = "Emby status", command = "sc query Emby", mode = "INSTANT" },
+  { name = "Start Emby", command = "net start Emby", mode = "INSTANT" },
+  { name = "Processes", command = "tasklist", mode = "INSTANT" },
+
+  # --- service: detached, survives the agent, listed in the task ledger ---
+  { name = "Nginx", command = "D:\\\\tools\\\\nginx\\\\nginx.exe", mode = "LONG_RUNNING" },
+  { name = "Emby server", command = "C:\\\\emby\\\\EmbyServer.exe -nointeractive", mode = "LONG_RUNNING" },
+
+  # --- desktop app: handed to a scheduled task so the window lands on the user session ---
+  { name = "Orca", command = "schtasks /Run /TN WolAgent-Orca", mode = "INSTANT" },
+  { name = "VS Code", command = "schtasks /Run /TN WolAgent-VSCode", mode = "INSTANT" },
+  { name = "Orca (self check)", command = "schtasks /Run /TN WolAgent-Orca && timeout /t 3 /nobreak >nul && (tasklist /FI \"IMAGENAME eq Orca.exe\" | find /i \"Orca.exe\" >nul && echo Orca RUNNING || echo Orca NOT RUNNING)", mode = "INSTANT" },
+]`
+
+// Help content lives here as data so the dialog stays a chip + accordion layout.
+// Text is user-facing only: entry points and behaviour, never internal file names.
+type HL = [string, string]
+interface HelpDocCard {
+  id: string
+  title: HL
+  sub?: HL
+  badge?: string
+  adv?: boolean
+  items?: { l: HL, t: HL }[]
+  codes?: string[]
+  warn?: { l: HL, t: HL, codes?: string[] }
+  script?: boolean
+  catalogue?: boolean
+  cfg?: 'wol' | 'luci'
+  links?: { label: HL, url: string }[]
+}
+interface HelpDocTab { id: string, tab: HL, tip: HL, cards: HelpDocCard[] }
+
+const HELP_DOC: HelpDocTab[] = [
+  {
+    id: 'pc',
+    tab: ['PC', '电脑'],
+    tip: ['Everything on this page hinges on "online": the app must reach the agent on the PC and get a 200. Wake goes through the router, everything else straight to the agent.', '本页一切以「在线」为前提：能连上电脑代理并拿到 200 才算在线。开机走路由器，其余直连电脑代理。'],
+    cards: [
+      {
+        id: 'pc_power',
+        title: ['Wake / shut down', '开机与关机'],
+        sub: ['Magic packet via the router, shutdown via the agent, both confirmed', '经路由器发魔术包开机，经代理关机，均需二次确认'],
+        items: [
+          { l: ['Entry', '入口'], t: ['The power buttons on the right of each card; shutdown is the red one.', '卡片右侧的电源按钮，关机为红色按钮。'] },
+          { l: ['How', '机制'], t: ['Wake sends an etherwake magic packet from the router; shutdown asks the agent, which powers off 5 seconds later and cannot be cancelled.', '开机由路由器代发魔术包；关机由代理执行，5 秒后生效且不可取消。'] },
+          { l: ['Status', '状态'], t: ['Amber pulse = waking (up to 60 s), red pulse = shutting down, green dot = online and controllable.', '橙闪=开机中（最多 60 秒），红闪=关机中，绿点=在线且可控。'] },
+          { l: ['If nothing happens', '没反应时'], t: ['Check Wake-on-LAN in BIOS/UEFI, and whether the PC sits on another VLAN that never receives the broadcast.', '检查 BIOS/UEFI 是否开启网卡唤醒，以及电脑是否在其他 VLAN 收不到广播。'] },
+        ],
+      },
+      {
+        id: 'pc_perf',
+        title: ['Performance', '性能监控'],
+        sub: ['Live CPU / memory / GPU / disk / NIC charts', 'CPU / 内存 / GPU / 磁盘 / 网卡实时曲线'],
+        items: [
+          { l: ['Entry', '入口'], t: ['Expand the card and pick Performance; it shares the area with the command list.', '展开卡片后选「性能」，与「命令」共用展开区。'] },
+          { l: ['Refresh', '刷新'], t: ['Every 10 seconds, keeping history for the trend lines; the polling pauses whenever the panel is collapsed.', '每 10 秒一次并保留历史形成趋势；收起面板即停止轮询。'] },
+          { l: ['Needs', '前提'], t: ['The agent must be online with a matching token — otherwise the chart area stays empty.', '代理需在线且令牌正确，否则图表区无数据。'] },
+        ],
+      },
+      {
+        id: 'pc_cmd_instant',
+        title: ['Instant commands', '即时类命令'],
+        badge: 'INSTANT',
+        sub: ['Check a state or read an output; it ends by itself', '查状态、看输出，执行完立刻结束'],
+        items: [
+          { l: ['Flow', '机制'], t: ['Polls every second, then a sheet with stdout / stderr and a copy button.', '每秒轮询一次，结束后在弹层展示 stdout / stderr 并可复制。'] },
+          { l: ['Limits', '超时'], t: ['The agent kills the whole process tree after 15 s; the app stops polling after 30 s.', '代理侧 15 秒强杀整棵进程树；App 侧最多轮询 30 秒。'] },
+          { l: ['Examples', '示例'], t: ['', ''] },
+        ],
+        codes: ['ping -n 4 127.0.0.1', 'sc query Emby', 'net start Emby'],
+      },
+      {
+        id: 'pc_cmd_service',
+        title: ['Service commands', '服务类命令'],
+        badge: 'LONG_RUNNING',
+        sub: ['A daemon that outlives the agent', '常驻后台，脱离父进程独立运行'],
+        items: [
+          { l: ['Flow', '机制'], t: ['Started detached: it keeps running after the agent and the logon session are gone.', '以脱离父进程方式启动，代理与登录会话退出后依然存活。'] },
+          { l: ['Confirm', '确认'], t: ['A 5 second silent check decides success; the process then appears in the task ledger where you can stop it.', '由 5 秒静默校验判定成功；进程随后出现在后台任务台账中，可随时停止。'] },
+          { l: ['Examples', '示例'], t: ['', ''] },
+        ],
+        codes: ['nginx', 'embyserver'],
+      },
+      {
+        id: 'pc_cmd_gui',
+        title: ['Desktop app commands', '应用类命令'],
+        badge: 'GUI',
+        sub: ['Has a window and needs a logged-on user', '带图形界面，需要用户已登录'],
+        items: [
+          { l: ['Why', '前提'], t: ['The agent lives in service session 0, where a window has no desktop. Hand the launch to Task Scheduler so it lands on your session.', '代理运行在 Session 0 的服务里，图形界面没有可绘制的桌面，因此交给计划任务投递到你的会话。'] },
+          { l: ['Step 1 · PC', '第一步 · 电脑'], t: ['Register the task once — no administrator rights, no stored password. Either through the Task Scheduler UI or with the script below; the task is always named WolAgent-<short name>.', '在电脑上注册一次任务，无需管理员、不保存密码；可用「任务计划程序」图形界面，也可用下方脚本。任务名固定为 WolAgent-<短名>。'] },
+          { l: ['Task Scheduler route', '图形界面路径'], t: ['taskschd.msc → Create Task → name WolAgent-Orca → Run only when the user is logged on, highest privileges off → no trigger → action Start a program with the full exe path → Conditions: untick both power options → Settings: no time limit, allow parallel instances.', 'taskschd.msc →「创建任务」→ 名称 WolAgent-Orca → 安全选项选「只在用户登录时运行」且不勾「使用最高权限运行」→ 触发器留空 → 操作填「启动程序」和 exe 完整路径 →「条件」取消两项电源限制 →「设置」改为不计时长并允许并行实例。'] },
+          { l: ['Step 2 · app', '第二步 · App'], t: ['Add the command and keep mode Instant — the submission returns in a second and the window is not the agent’s child, so it is never killed.', '在 App 里添加命令，模式仍选即时：提交秒级返回，窗口不是代理的子进程，因此不会被强杀。'] },
+        ],
+        codes: ['schtasks /Run /TN WolAgent-Orca'],
+        warn: {
+          l: ['Did the window really appear?', '怎么确认真的起来了？'],
+          t: ['A green result only means the task accepted the submission. Check the real outcome on the PC with LastTaskResult: 0 = the program exited normally; 3 = a single-instance app handed the request to the running instance and raised its window, which is normal; with no user session nothing appears even though the submission succeeded.', 'App 显示成功只代表任务接受了指令。请在电脑上查 LastTaskResult：0 表示程序正常退出；3 通常是单实例程序把请求转交已运行实例并唤起窗口，属正常；若该用户没有登录，提交同样成功但不会出现窗口。'],
+          codes: ['(Get-ScheduledTaskInfo WolAgent-Orca).LastTaskResult', 'taskkill /IM Orca.exe /F'],
+        },
+        script: true,
+      },
+      {
+        id: 'pc_session',
+        title: ['Desktop session', '创建会话'],
+        sub: ['Bring up a user session when nobody is logged in', '在无人登录时把用户会话拉起来'],
+        items: [
+          { l: ['Entry', '入口'], t: ['The session button at the bottom of the expanded command panel.', '展开「命令」面板底部的「会话」。'] },
+          { l: ['How', '机制'], t: ['The router performs a silent RDP login on your behalf: NLA stays enabled and the PC needs no change at all.', '由路由器发起一次静默 RDP 登录：NLA 全程保留，电脑侧零改动。'] },
+          { l: ['The dialog', '确认框'], t: ['On a single-session machine the other user gets disconnected while their processes keep running; multi-session setups are unaffected.', '单会话主机会断开对方会话（其进程继续运行）；多会话环境互不影响。'] },
+          { l: ['Order', '顺序'], t: ['Cold machine: wake → wait until online → session → desktop app. Remote Desktop must be enabled; Windows Home has no RDP server.', '冷启动：开机 → 等在线 → 会话 → 再起应用。前提是本机已开启远程桌面，Windows Home 无服务端不可用。'] },
+        ],
+      },
+      {
+        id: 'pc_ledger',
+        title: ['Background tasks', '后台任务台账'],
+        sub: ['Only the service daemons you started, and you can stop them', '只列服务类命令拉起的常驻进程，可随时停止'],
+        items: [
+          { l: ['Scope', '范围'], t: ['Every still-running process, without any limit on the count; instant commands appear while they run too.', '只记录仍在运行的进程，数量不设上限；即时命令在执行期间同样可见。'] },
+          { l: ['Lifetime', '生命周期'], t: ['Kept in memory: an agent or PC restart clears the list, and a process that exited on its own disappears at once.', '台账在内存中：代理或电脑重启即清零，进程自然退出也会立即消失。'] },
+          { l: ['Not listed', '不在其中'], t: ['Windows started by a scheduled task belong to Task Scheduler, so close them on the desktop or with taskkill.', '经计划任务启动的图形程序归属任务引擎，不在台账里，请在桌面或用 taskkill 关闭。'] },
+        ],
+      },
+      {
+        id: 'pc_manage',
+        title: ['Command list', '命令清单管理'],
+        sub: ['Add, edit, reorder, page through', '增删改 · 拖动排序 · 分页'],
+        items: [
+          { l: ['Entry', '入口'], t: ['Expand the card, then the manage-commands button at the bottom.', '展开卡片后，点底部的「管理命令」。'] },
+          { l: ['Per device', '按设备'], t: ['Each machine keeps its own list, so services and paths never mix between PCs.', '每台电脑各自维护一份清单，服务名与路径不会在设备之间串用。'] },
+          { l: ['Rules', '规则'], t: ['Drag to reorder, five entries per page with looping arrows; saving is blocked while the name or the command is empty; tapping an entry loads it back into the form for editing.', '可拖动排序，每页 5 条且首尾循环；点击条目回填表单进行修改；名称或命令为空时不允许保存。'] },
+        ],
+        catalogue: true,
+      },
+      {
+        id: 'pc_fields',
+        adv: true,
+        title: ['Device fields', '设备字段说明'],
+        sub: ['Edited from the settings button at the top-right of the PC page', '在「电脑」页右上角的配置入口里填写'],
+        items: [
+          { l: ['mac', 'mac'], t: ['Required — the network card the magic packet targets; an entry without it is skipped.', '必填 —— 魔术包目标网卡，缺失时该条设备被忽略。'] },
+          { l: ['ip · agent_port', 'ip · agent_port'], t: ['Where the agent is reached for status, performance, shutdown and commands; the port defaults to 32249.', '访问电脑代理的地址与端口，默认 32249，状态、性能、关机、命令都走它。'] },
+          { l: ['interface · router_ip', 'interface · router_ip'], t: ['Which router interface sends the packet and which router owns this machine.', '发唤醒包的网口，以及这台电脑归属哪台路由器。'] },
+          { l: ['token', 'token'], t: ['Must equal the token in the agent configuration on the PC.', '需与电脑代理配置文件里的 token 完全一致。'] },
+          { l: ['rdp_user · rdp_password', 'rdp_user · rdp_password'], t: ['The Windows credentials used when creating a session.', '创建会话时登录桌面所用的 Windows 凭据。'] },
+        ],
+        cfg: 'wol',
+      },
+      {
+        id: 'pc_faq',
+        adv: true,
+        title: ['PC page issues', '电脑页常见问题'],
+        items: [
+          { l: ['Authentication failed', '提示认证失败'], t: ['The two tokens differ — compare the device token with the agent configuration on the PC.', '两端 token 不一致，请比对设备配置里的令牌与电脑代理配置文件。'] },
+          { l: ['Offline although powered on', '明明开着却显示离线'], t: ['Wrong ip, port blocked by the Windows firewall, or the agent service is not running.', 'ip 填错、防火墙拦了 32249，或代理服务未运行。'] },
+          { l: ['Commands greyed out', '命令置灰'], t: ['The machine is offline by design; wake it first.', '设计上离线就不可点，先开机。'] },
+          { l: ['Cancel during a command', '执行中点了取消'], t: ['Only polling stops; the command keeps running on the PC.', '只中断轮询，电脑上的执行继续。'] },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'router',
+    tab: ['Router', '路由器'],
+    tip: ['This page opens the router admin inside the app, and its settings are what make waking and session creation possible on the PC page.', '本页在 App 内直接打开路由器后台；电脑页的开机与创建会话能力，来自本页的配置。'],
+    cards: [
+      {
+        id: 'rt_panel',
+        title: ['Router admin', '在 App 内管理路由器'],
+        sub: ['Auto login · multi-router · position memory', '自动登录 · 多路由器 · 位置记忆'],
+        items: [
+          { l: ['Login', '自动登录'], t: ['Saved credentials log you in automatically; browsing position is restored after a refresh.', '使用保存的账号自动完成登录，刷新后回到上次浏览位置。'] },
+          { l: ['Several routers', '多台路由器'], t: ['Switch at the top of the page; each PC points at one of them.', '页面顶部切换；每台电脑各自指明归属的路由器。'] },
+          { l: ['Over the tunnel', '隧道访问'], t: ['Remote management needs the meshing connection plus the SOCKS5 proxy setting on the network side.', '异地管理需要先连上组网，并且组网配置里启用了 SOCKS5 代理。'] },
+        ],
+      },
+      {
+        id: 'rt_token',
+        title: ['Router token', '路由器令牌'],
+        sub: ['One string on each side', '两端各填同一个字符串'],
+        items: [
+          { l: ['On the router', '路由器侧'], t: ['Services → Wake on LAN → the App API token card.', '服务 → 网络唤醒 → App API 令牌 卡片。'] },
+          { l: ['In the app', 'App 侧'], t: ['The rtoken field of that router in the settings at the top-right of this page.', '本页右上角配置入口中该路由器的 rtoken 字段。'] },
+          { l: ['If they differ', '不一致时'], t: ['Wake and session creation fail with an authentication error; nothing degrades to anonymous access.', '开机与创建会话都会报认证失败，且不会退化为匿名访问。'] },
+        ],
+      },
+      {
+        id: 'rt_fields',
+        adv: true,
+        title: ['Router fields', '路由器字段说明'],
+        cfg: 'luci',
+        items: [
+          { l: ['ip', 'ip'], t: ['LAN address of the router.', '路由器的局域网地址。'] },
+          { l: ['username · password', 'username · password'], t: ['Admin credentials, used for the embedded panel.', '后台账号密码，用于内嵌管理页面。'] },
+          { l: ['rtoken', 'rtoken'], t: ['The token guarding wake and session requests.', '保护开机与创建会话请求的令牌。'] },
+        ],
+      },
+      {
+        id: 'rt_faq',
+        adv: true,
+        title: ['Router page issues', '路由器页常见问题'],
+        items: [
+          { l: ['Blank panel', '页面空白'], t: ['Check the address and credentials, and whether the tunnel actually reaches the router.', '确认地址与账号，以及隧道是否真的通到路由器。'] },
+          { l: ['Asked to log in again', '反复要求登录'], t: ['The admin session timed out; reopen the page.', '后台会话超时，重新进入本页即可。'] },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'net',
+    tab: ['Network', '组网'],
+    tip: ['The meshing engine is the official EasyTier, kept in sync on purpose — read its fields on the official site or generate a config with the online assistant.', '组网内核就是官方 EasyTier，本应用刻意保持同步；字段说明请看官网，或直接用在线配置助手生成配置。'],
+    cards: [
+      {
+        id: 'net_use',
+        title: ['Connect and switch', '连接与切换'],
+        sub: ['P2P first, relay as fallback', '优先直连，自动中继回退'],
+        items: [
+          { l: ['Entry', '入口'], t: ['Each profile is edited and started from this page; several profiles can coexist.', '本页管理多份网络配置，可随时切换。'] },
+          { l: ['Quality', '质量'], t: ['Latency, packet loss and bandwidth are charted and colour-coded; peer entries show P2P or relay.', '延迟、丢包与带宽实时成图并按颜色分级，节点条目标出直连或中继。'] },
+          { l: ['Where to learn more', '延伸阅读'], t: ['Field meanings, listeners, subnet proxy and exit node are documented by the official site and the assistant below.', '字段含义、监听、子网代理、出口节点等请见下方的官网与在线助手。'] },
+        ],
+        links: [
+          { label: ['Official docs', '官方文档'], url: ABOUT_EASYTIER_SITE_URL },
+          { label: ['Config assistant', '在线配置助手'], url: ABOUT_ASSISTANT_URL },
+        ],
+      },
+      {
+        id: 'net_socks',
+        title: ['The one local requirement', '本项目唯一要求'],
+        sub: ['A SOCKS5 proxy so the other pages work over the tunnel', '必须启用 SOCKS5 代理，否则另两页在隧道下失效'],
+        items: [
+          { l: ['Why', '原因'], t: ['App traffic bypasses the VPN on purpose, so the router and PC addresses are reached through this proxy.', 'App 流量有意绕开自身 VPN，路由器与电脑地址靠该代理送达。'] },
+          { l: ['What to add', '需要添加'], t: ['One line in the network config; the port is yours to choose as long as both sides match.', '在组网配置里加一行即可，端口自定但两端要一致。'] },
+          { l: ['Symptom', '典型症状'], t: ['The tunnel looks connected while every PC and router request fails.', '组网显示已连接，但电脑页与路由器页全都连不上。'] },
+        ],
+        codes: ['socks5_proxy = "socks5://0.0.0.0:32259'],
+      },
+      {
+        id: 'net_faq',
+        adv: true,
+        title: ['Network issues', '组网常见问题'],
+        items: [
+          { l: ['Relay only', '一直走中继'], t: ['Usually NAT or firewall traversal; try another protocol or a nearer peer.', '多为 NAT 或穿透问题，可换协议或更近的节点。'] },
+          { l: ['No address', '拿不到地址'], t: ['Check the network name and secret against the other side.', '确认网络名与密钥与对端一致。'] },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'app',
+    tab: ['Settings', '设置'],
+    tip: ['Everything the app stores is local, and this page is where you move it between devices.', '本应用的所有配置都存在本机，本页负责在设备之间搬运。'],
+    cards: [
+      {
+        id: 'set_backup',
+        title: ['Export and import', '导出与导入'],
+        sub: ['One string carries everything', '一条字符串带走全部配置'],
+        items: [
+          { l: ['Contains', '内容'], t: ['PCs with their command lists, routers with tokens and credentials, and every network profile.', '电脑设备（含各自的命令清单）、路由器（含令牌与凭据）、以及全部组网配置。'] },
+          { l: ['Behaviour', '行为'], t: ['Export writes one string to the clipboard; import reads it back and replaces everything after a confirmation.', '导出写入剪贴板；导入读回后整体覆盖，操作前有二次确认。'] },
+          { l: ['Careful', '注意'], t: ['The string holds passwords and tokens in clear text — never paste it into a chat, and clear the clipboard afterwards.', '字符串明文含密码与令牌，不要粘到群聊或云笔记，用完清掉剪贴板。'] },
+        ],
+      },
+      {
+        id: 'set_look',
+        title: ['Look and behaviour', '外观与行为'],
+        sub: ['Theme · language · start page · debug', '主题 · 语言 · 默认首页 · 调试'],
+        items: [
+          { l: ['Theme', '主题'], t: ['Light, dark or follow the system; dark uses a true black surface and the status bar follows.', '浅色 / 深色 / 跟随系统，深色为纯黑并联动状态栏颜色。'] },
+          { l: ['Language', '语言'], t: ['Switches the whole interface instantly.', '切换后全部界面即时生效。'] },
+          { l: ['Start page', '默认首页'], t: ['Choose which of the four pages opens first; debug mode adds the request log used when reporting an issue.', '指定启动页；调试模式会输出请求日志，便于反馈问题。'] },
+        ],
+      },
+      {
+        id: 'set_perm',
+        title: ['Permissions', '首次运行的权限'],
+        sub: ['Android needs three grants', 'Android 需要三项授权'],
+        items: [
+          { l: ['Local network', '本地网络'], t: ['Reach LAN addresses directly; without it status, commands and the router panel all fail while the tunnel still looks fine.', '访问局域网地址。不给就会出现组网看着正常、但状态/命令/后台全失败。'] },
+          { l: ['Notifications', '通知'], t: ['Keep the meshing service alive and provide the quick-settings tile.', '保持组网服务常驻，并提供快捷设置磁贴。'] },
+          { l: ['VPN', 'VPN'], t: ['Owned by EasyTier, asked once per connect.', '由 EasyTier 发起，每次连接时授权一次。'] },
+          { l: ['Desktop', '桌面端'], t: ['No extra permission; the app only makes outbound requests.', '无需额外权限，只发起对外请求。'] },
+        ],
+      },
+      {
+        id: 'set_sec',
+        title: ['Security', '安全与隐私'],
+        sub: ['Nothing leaves the device on its own', '不会主动上传任何东西'],
+        items: [
+          { l: ['Local only', '只在本地'], t: ['Credentials and configs stay on this device; there is no telemetry and no cloud sync.', '凭据与配置全部留在本机，无统计上报、无云同步。'] },
+          { l: ['Token equals access', '令牌即权限'], t: ['Holding the agent token means the holder can shut the PC down and run your commands; holding the router token means waking machines and creating sessions.', '持有代理令牌即可关机并执行你的命令；持有路由器令牌即可唤醒电脑、创建会话。'] },
+          { l: ['No filter', '不做过滤'], t: ['Commands run exactly as written, so keep destructive ones out of the list and probe read-only first.', '命令按原样执行，破坏性命令不要入清单，先用只读命令试探。'] },
+          { l: ['Plain HTTP', '明文传输'], t: ['Both agents speak HTTP without TLS on purpose — stay inside the LAN or the tunnel and never forward the ports.', '两端接口是刻意不加密的 HTTP，请只在内网或隧道内使用，勿映射到公网。'] },
+        ],
+      },
+      {
+        id: 'set_update',
+        title: ['Update first', '遇到问题先升级'],
+        sub: ['Router, agent and app evolve together', '路由器插件、电脑代理与 App 同步演进'],
+        items: [
+          { l: ['Why', '原因'], t: ['An older piece may simply lack the endpoint or still use a renamed option, which looks like a failure of the feature.', '较旧的组件可能还没有对应接口，或仍在用改名前的配置项，表现就是功能不可用。'] },
+          { l: ['Do', '做法'], t: ['Update the router plugin, replace the PC agent and restart its service, then install the newest app — and retry.', '升级路由器 ipk、替换电脑代理并重启服务、再安装最新 App，然后重新验证。'] },
+        ],
+        links: [
+          { label: ['Dependency releases', '依赖组件下载'], url: ABOUT_DEPS_RELEASE_URL },
+          { label: ['Install guide', '安装步骤'], url: ABOUT_README_URL },
+          { label: ['App releases', 'App 更新与更新日志'], url: ABOUT_APP_RELEASE_URL },
+        ],
+      },
+    ],
+  },
+]
+
+const helpTab = ref('pc')
+const helpOpen = reactive<Record<string, boolean>>({ pc_power: true })
+const hl = (p?: HL) => (!p ? '' : (locale.value === 'cn' ? p[1] : p[0]))
+const helpCardsOf = (id: string) => HELP_DOC.find(x => x.id === id)?.cards ?? []
+const helpTipOf = (id: string) => hl(HELP_DOC.find(x => x.id === id)?.tip)
+const helpCfgOf = (c: HelpDocCard) => (c.cfg === 'luci' ? HELP_CFG_LUCI : HELP_CFG_WOL)
+function toggleHelpCard(id: string) {
+  helpOpen[id] = !helpOpen[id]
+}
+
+const copiedIdx = ref<string | number>('')
+async function copyHelpCfg(text: string, idx: string | number) {
   try {
     await writeText(text)
     copiedIdx.value = idx
@@ -4776,108 +5091,99 @@ onUnmounted(() => {
     </Dialog>
 
     <!-- Help Dialog -->
-    <Dialog v-model:visible="showHelpDlg" modal :header="tt('help')" :style="{ width: '90vw', maxWidth: '540px' }" class="md-dialog" :pt="{ header: { class: 'md-dialog-hdr' }, content: { class: 'md-dialog-content' }, footer: { class: 'md-dialog-ft' } }">
-      <!-- WOL -->
-      <div class="md-help-section">
-        <div class="md-help-title">
-          {{ tt('helpWolTitle') }}
-        </div>
-        <div class="md-help-desc">
-          {{ tt('helpWolDesc') }}
-        </div>
-        <div class="md-help-dep">
-          {{ tt('helpWolDep') }}
-        </div>
-        <a class="md-settings-btn md-settings-btn-primary md-help-link" @click.prevent="openHelpUrl(HELP_WOL_URL)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
-          {{ tt('helpWolLink') }}
-        </a>
-        <div class="md-help-cfg-label">
-          {{ tt('helpCfgTitle') }}
-        </div>
-        <div class="md-help-cfg-wrap">
-          <pre class="md-help-code">{{ HELP_CFG_WOL }}</pre>
-          <button class="md-help-copy" @click="copyHelpCfg(HELP_CFG_WOL, 0)">
-            {{ copiedIdx === 0 ? tt('copiedCode') : tt('copyCode') }}
+    <Dialog v-model:visible="showHelpDlg" modal :closable="false" :style="{ width: '92vw', maxWidth: '560px' }" class="md-dialog md-help-dlg" :pt="{ header: { class: 'md-help-hdr' }, content: { class: 'md-dialog-content' }, footer: { class: 'md-dialog-ft' } }">
+      <template #header>
+        <div class="md-help-hd-top">
+          <span class="md-help-hd-title">{{ tt('help') }}</span>
+          <button type="button" class="md-help-hd-x" :aria-label="tt('close')" @click="showHelpDlg = false">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
           </button>
         </div>
-        <div v-for="(p, i) in tt('helpWolParams').split('\n')" :key="i" class="md-help-param">
-          <code>{{ p.split(' — ')[0] }}</code> — {{ p.split(' — ').slice(1).join(' — ') }}
-        </div>
-        <div class="md-help-note">
-          {{ tt('helpWolSocks5') }}
-        </div>
-      </div>
-      <!-- PC Monitoring -->
-      <div class="md-help-section">
-        <div class="md-help-title">
-          {{ tt('helpPcTitle') }}
-        </div>
-        <div class="md-help-desc">
-          {{ tt('helpPcDesc') }}
-        </div>
-        <div class="md-help-desc" style="white-space:pre-line;margin-bottom:8px">
-          {{ tt('helpPcFeat') }}
-        </div>
-      </div>
-      <!-- LuCI -->
-      <div class="md-help-section">
-        <div class="md-help-title">
-          {{ tt('helpLuciTitle') }}
-        </div>
-        <div class="md-help-desc">
-          {{ tt('helpLuciDesc') }}
-        </div>
-        <div class="md-help-desc" style="white-space:pre-line;margin-bottom:8px">
-          {{ tt('helpLuciFeat') }}
-        </div>
-        <div class="md-help-cfg-label">
-          {{ tt('helpCfgTitle') }}
-        </div>
-        <div class="md-help-cfg-wrap">
-          <pre class="md-help-code">{{ HELP_CFG_LUCI }}</pre>
-          <button class="md-help-copy" @click="copyHelpCfg(HELP_CFG_LUCI, 1)">
-            {{ copiedIdx === 1 ? tt('copiedCode') : tt('copyCode') }}
+        <div class="md-help-tabs" role="tablist">
+          <button v-for="t in HELP_DOC" :key="t.id" type="button" role="tab" class="md-help-chip" :class="{ 'md-help-chip-on': helpTab === t.id }" :aria-selected="helpTab === t.id" @click="helpTab = t.id">
+            {{ hl(t.tab) }}
           </button>
         </div>
-        <div v-for="(p, i) in tt('helpLuciParams').split('\n')" :key="i" class="md-help-param">
-          <code>{{ p.split(' — ')[0] }}</code> — {{ p.split(' — ').slice(1).join(' — ') }}
-        </div>
-        <div class="md-help-note">
-          {{ tt('helpLuciSocks5') }}
-        </div>
+      </template>
+
+      <!-- Tab tip -->
+      <div class="md-help-tip">
+        {{ helpTipOf(helpTab) }}
       </div>
-      <!-- EasyTier -->
-      <div class="md-help-section">
-        <div class="md-help-title">
-          {{ tt('helpNetTitle') }}
+
+      <!-- Cards -->
+      <div v-for="c in helpCardsOf(helpTab)" :key="c.id" class="md-hcard" :class="[{ 'md-hcard-open': helpOpen[c.id] }, c.adv ? 'md-hcard-adv' : '']">
+        <div class="md-hcard-hd" @click="toggleHelpCard(c.id)">
+          <div class="md-hcard-grp">
+            <div class="md-hcard-tt">
+              {{ hl(c.title) }}
+              <span v-if="c.badge" class="md-hcard-badge" :class="`md-hcard-badge-${c.badge.toLowerCase()}`">{{ c.badge }}</span>
+            </div>
+            <div v-if="c.sub" class="md-hcard-ts">
+              {{ hl(c.sub) }}
+            </div>
+          </div>
+          <svg class="md-hcard-ar" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9" /></svg>
         </div>
-        <div class="md-help-desc">
-          {{ tt('helpNetDesc') }}
-        </div>
-        <div class="md-help-desc" style="white-space:pre-line;margin-bottom:8px">
-          {{ tt('helpNetFeat') }}
-        </div>
-        <div class="md-help-cfg-label">
-          {{ tt('helpCfgTitle') }}
-        </div>
-        <div class="md-help-cfg-wrap">
-          <pre class="md-help-code">{{ HELP_CFG_NET }}</pre>
-          <button class="md-help-copy" @click="copyHelpCfg(HELP_CFG_NET, 2)">
-            {{ copiedIdx === 2 ? tt('copiedCode') : tt('copyCode') }}
-          </button>
-        </div>
-        <div v-for="(p, i) in tt('helpNetParams').split('\n')" :key="i" class="md-help-param">
-          <code>{{ p.split(' — ')[0] }}</code> — {{ p.split(' — ').slice(1).join(' — ') }}
-        </div>
-      </div>
-      <!-- Import & Export -->
-      <div class="md-help-section">
-        <div class="md-help-title">
-          {{ tt('helpBackupTitle') }}
-        </div>
-        <div class="md-help-desc">
-          {{ tt('helpBackupDesc') }}
+        <div class="md-hcard-wp">
+          <div class="md-hcard-in">
+            <div v-for="(it, i) in c.items ?? []" :key="`i${i}`" class="md-hcard-li">
+              <b>{{ hl(it.l) }}</b><template v-if="it.t[0] || it.t[1]">{{ hl(it.t) }}</template>
+            </div>
+            <div v-for="(cd, i) in c.codes ?? []" :key="`c${i}`" class="md-hcard-cw">
+              <pre class="md-hcard-code">{{ cd }}</pre>
+              <button class="md-hcard-copy" @click="copyHelpCfg(cd, `${c.id}-${i}`)">
+                {{ copiedIdx === `${c.id}-${i}` ? tt('copiedCode') : tt('copyCode') }}
+              </button>
+            </div>
+            <div v-if="c.catalogue" class="md-hcard-blk">
+              {{ tt('helpSamplesLabel') }}
+            </div>
+            <div v-if="c.catalogue" class="md-hcard-cw md-hcard-cw--scroll">
+              <pre class="md-hcard-code md-hcard-code--scroll">{{ HELP_CMD_SAMPLES }}</pre>
+              <button class="md-hcard-copy" @click="copyHelpCfg(HELP_CMD_SAMPLES, `${c.id}-cat`)">
+                {{ copiedIdx === `${c.id}-cat` ? tt('copiedCode') : tt('copyCode') }}
+              </button>
+            </div>
+            <div v-if="c.cfg" class="md-hcard-blk">
+              {{ tt('helpFieldsLabel') }}
+            </div>
+            <div v-if="c.cfg" class="md-hcard-cw md-hcard-cw--scroll">
+              <pre class="md-hcard-code md-hcard-code--scroll">{{ helpCfgOf(c) }}</pre>
+              <button class="md-hcard-copy" @click="copyHelpCfg(helpCfgOf(c), `${c.id}-cfg`)">
+                {{ copiedIdx === `${c.id}-cfg` ? tt('copiedCode') : tt('copyCode') }}
+              </button>
+            </div>
+            <div v-if="c.script" class="md-hcard-blk">
+              {{ tt('helpScriptLabel') }}
+            </div>
+            <div v-if="c.script" class="md-hcard-cw md-hcard-cw--scroll">
+              <pre class="md-hcard-code md-hcard-code--scroll">{{ GUI_TASK_SCRIPT }}</pre>
+              <button class="md-hcard-copy" @click="copyHelpCfg(GUI_TASK_SCRIPT, `${c.id}-scr`)">
+                {{ copiedIdx === `${c.id}-scr` ? tt('copiedCode') : tt('copyCode') }}
+              </button>
+            </div>
+            <div v-if="c.warn" class="md-hcard-warn">
+              <div class="md-hcard-warn-t">
+                {{ hl(c.warn.l) }}
+              </div>
+              <div>
+                {{ hl(c.warn.t) }}
+              </div>
+              <div v-for="(wc, i) in c.warn.codes ?? []" :key="`w${i}`" class="md-hcard-cw">
+                <pre class="md-hcard-code md-hcard-code--in">{{ wc }}</pre>
+                <button class="md-hcard-copy" @click="copyHelpCfg(wc, `${c.id}-w${i}`)">
+                  {{ copiedIdx === `${c.id}-w${i}` ? tt('copiedCode') : tt('copyCode') }}
+                </button>
+              </div>
+            </div>
+            <div v-if="c.links" class="md-about-links">
+              <a v-for="(lk, i) in c.links" :key="`l${i}`" class="md-settings-btn md-settings-btn-primary md-help-link" @click.prevent="openHelpUrl(lk.url)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
+                {{ hl(lk.label) }}
+              </a>
+            </div>
+          </div>
         </div>
       </div>
       <template #footer>
@@ -4891,6 +5197,7 @@ onUnmounted(() => {
 
     <!-- About Dialog -->
     <Dialog v-model:visible="showAboutDlg" modal :header="tt('about')" :style="{ width: '90vw', maxWidth: '540px' }" class="md-dialog md-about-dlg" :pt="{ header: { class: 'md-dialog-hdr' }, content: { class: 'md-dialog-content' }, footer: { class: 'md-dialog-ft' } }">
+      <!-- Positioning -->
       <div class="md-help-section">
         <div class="md-help-title">
           EasyTier + WOLPlus <span class="md-about-ver">v{{ pkg.version }}</span>
@@ -4899,6 +5206,49 @@ onUnmounted(() => {
           {{ tt('aboutDesc') }}
         </div>
       </div>
+
+      <!-- What it does -->
+      <hr class="md-help-divider">
+      <div class="md-help-section">
+        <div class="md-help-title">
+          {{ tt('aboutFeatTitle') }}
+        </div>
+        <div v-for="(p, i) in tt('aboutFeatures').split('\n')" :key="`af${i}`" class="md-help-param">
+          <code>{{ p.split(' — ')[0] }}</code> — {{ p.split(' — ').slice(1).join(' — ') }}
+        </div>
+      </div>
+
+      <!-- Where to go next -->
+      <hr class="md-help-divider">
+      <div class="md-help-section">
+        <div class="md-help-title">
+          {{ tt('aboutGuideTitle') }}
+        </div>
+        <div v-for="(p, i) in tt('aboutGuide').split('\n')" :key="`ag${i}`" class="md-help-param">
+          <code>{{ p.split(' — ')[0] }}</code> — {{ p.split(' — ').slice(1).join(' — ') }}
+        </div>
+        <div class="md-about-links">
+          <a class="md-settings-btn md-settings-btn-primary md-help-link" @click.prevent="showHelpDlg = true; showAboutDlg = false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-2.9 2.5-2.9 4" /><line x1="12" y1="17.5" x2="12.01" y2="17.5" /></svg>
+            {{ tt('aboutHelpBtn') }}
+          </a>
+          <a class="md-settings-btn md-settings-btn-primary md-help-link" @click.prevent="openHelpUrl(ABOUT_DEPS_RELEASE_URL)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
+            {{ tt('aboutDepsBtn') }}
+          </a>
+          <a class="md-settings-btn md-settings-btn-primary md-help-link" @click.prevent="openHelpUrl(ABOUT_APP_RELEASE_URL)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
+            {{ tt('aboutAppBtn') }}
+          </a>
+          <a class="md-settings-btn md-settings-btn-primary md-help-link" @click.prevent="openHelpUrl(ABOUT_ASSISTANT_URL)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
+            {{ tt('aboutAssistantBtn') }}
+          </a>
+        </div>
+      </div>
+
+      <!-- 项目地址 -->
+      <hr class="md-help-divider">
       <div class="md-help-section">
         <div class="md-help-title">
           {{ tt('aboutLinks') }}
@@ -4918,6 +5268,8 @@ onUnmounted(() => {
           github.com/lymwhen/luci-app-wolplus
         </a>
       </div>
+
+      <!-- 致谢与许可 -->
       <hr class="md-help-divider">
       <div class="md-help-section">
         <div class="md-help-title">
@@ -4937,6 +5289,9 @@ onUnmounted(() => {
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
           github.com/animegasan/luci-app-wolplus
         </a>
+        <div class="md-help-desc" style="margin-top:12px">
+          <b>{{ tt('aboutLicense') }}</b> — {{ tt('aboutLicenseDesc') }}
+        </div>
       </div>
       <template #footer>
         <div class="md-dlg-ft" style="justify-content:flex-end">
@@ -5210,6 +5565,25 @@ html[data-theme='dark'] .p-dialog-footer {
 .md-dialog-content {
   padding: 10px 18px 0 !important;
   background: transparent !important;
+}
+
+/* Help dialog: title bar + chip row form one opaque band outside the scroll area.
+   These target PrimeVue-rendered internals, so they must live in the unscoped block. */
+.md-help-dlg .p-dialog-header {
+  display: block;
+  padding: 0;
+  background: var(--pc-surface-high);
+  border-bottom: 1px solid var(--line);
+}
+
+/* the built-in close button belongs to the band's own layout; the dialog ships its own */
+.md-help-dlg .p-dialog-header-actions,
+.md-help-dlg .p-dialog-maximize-button {
+  display: none;
+}
+.md-help-dlg .p-dialog-content {
+  max-height: 70vh;
+  padding-top: 12px !important;
 }
 .md-dialog-ft {
   padding: 0 !important;
@@ -6641,6 +7015,226 @@ html[data-theme='dark'] .md-traffic-card {
   height: 16px;
 }
 
+/* ==================== Help dialog: chips + accordions ==================== */
+.md-help-hd-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 12px 4px 18px;
+}
+.md-help-hd-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+.md-help-hd-x {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.md-help-hd-x:hover {
+  background: rgba(127, 127, 127, 0.16);
+}
+.md-help-tabs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 18px 12px;
+  scrollbar-width: none;
+}
+.md-help-tabs::-webkit-scrollbar {
+  display: none;
+}
+.md-help-chip {
+  flex: none;
+  padding: 8px 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--pc-surface-low);
+  color: var(--pc-on-surface-var);
+  font-size: 0.84rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.md-help-chip-on {
+  background: var(--pc-primary-container);
+  color: var(--pc-on-primary-container);
+}
+.md-help-tip {
+  margin: 10px 0 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--pc-surface-low);
+  color: var(--pc-on-surface-var);
+  font-size: 0.79rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.md-hcard {
+  margin-bottom: 10px;
+  border: 1px solid var(--pc-outline-var);
+  border-radius: 16px;
+  background: var(--pc-surface);
+  color: var(--pc-on-surface);
+  overflow: hidden;
+}
+.md-hcard-hd {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.md-hcard-grp { flex: 1; min-width: 0; }
+.md-hcard-tt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+.md-hcard-ts {
+  margin-top: 3px;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--pc-on-surface-var);
+  overflow-wrap: anywhere;
+}
+.md-hcard-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+}
+.md-hcard-badge-instant { background: rgba(48, 209, 88, 0.16); color: #1d7a3c; }
+.md-hcard-badge-long_running { background: rgba(235, 104, 52, 0.16); color: #a13c14; }
+.md-hcard-badge-gui { background: rgba(124, 77, 255, 0.16); color: #5b2bd9; }
+html[data-theme='dark'] .md-hcard-badge-instant { color: #7ee2a0; }
+html[data-theme='dark'] .md-hcard-badge-long_running { color: #ffb59a; }
+html[data-theme='dark'] .md-hcard-badge-gui { color: #c9b3ff; }
+.md-hcard-ar {
+  flex: none;
+  color: var(--pc-on-surface-var);
+  transition: transform 0.3s cubic-bezier(0.2, 0, 0, 1);
+}
+.md-hcard-open .md-hcard-ar { transform: rotate(180deg); }
+.md-hcard-wp {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.3s cubic-bezier(0.2, 0, 0, 1);
+}
+.md-hcard-open .md-hcard-wp { grid-template-rows: 1fr; }
+.md-hcard-in {
+  min-height: 0;
+  overflow: hidden;
+  padding: 0 14px;
+}
+.md-hcard-open .md-hcard-in { padding-bottom: 12px; }
+.md-hcard-li {
+  margin-bottom: 7px;
+  font-size: 0.81rem;
+  line-height: 1.6;
+  color: var(--pc-on-surface-var);
+  overflow-wrap: anywhere;
+}
+.md-hcard-li b {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  color: var(--pc-on-surface-var);
+  opacity: 0.72;
+}
+.md-hcard-blk {
+  margin: 10px 0 4px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  color: var(--pc-on-surface-var);
+  opacity: 0.78;
+}
+.md-hcard-cw { position: relative; margin: 6px 0; }
+.md-hcard-code {
+  margin: 0;
+  min-height: 44px;
+  padding: 9px 64px 9px 11px;
+  border: 1px solid var(--pc-outline-var);
+  border-radius: 12px;
+  background: var(--pc-surface-high);
+  color: var(--pc-on-surface);
+  font-size: 0.74rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  font-family: 'Cascadia Code', 'Fira Code', 'JetBrains Mono', 'SF Mono', 'Consolas', monospace;
+}
+.md-hcard-code--scroll {
+  max-height: 230px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.md-hcard-code--in { margin-top: 6px; }
+.md-hcard-copy {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 3px 10px;
+  border: 1px solid var(--pc-outline-var);
+  border-radius: 7px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+  background: var(--pc-surface-low);
+  color: var(--pc-on-surface-var);
+}
+.md-hcard-warn {
+  margin: 10px 0 2px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 152, 0, 0.32);
+  border-radius: 14px;
+  background: rgba(255, 152, 0, 0.1);
+  font-size: 0.79rem;
+  line-height: 1.6;
+  color: var(--pc-on-surface-var);
+  overflow-wrap: anywhere;
+}
+.md-hcard-warn-t { margin-bottom: 3px; font-weight: 700; color: var(--pc-on-surface); }
+.md-hcard-adv {
+  border-style: dashed;
+  background: transparent;
+}
+.md-hcard-adv .md-hcard-tt {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--pc-on-surface-var);
+  opacity: 0.82;
+}
+.md-hcard-adv .md-hcard-ts { opacity: 0.7; }
+.md-hcard-adv .md-hcard-ar { opacity: 0.45; }
+.md-hcard-adv .md-hcard-in { padding-bottom: 0; }
+.md-hcard-adv.md-hcard-open .md-hcard-in { padding-bottom: 10px; }
+
 /* Help / About dialog content */
 .md-help-section {
   padding: 12px 0;
@@ -6678,6 +7272,15 @@ html[data-theme='dark'] .md-traffic-card {
   text-decoration: none;
   margin-bottom: 10px;
 }
+.md-about-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 2px;
+}
+.md-about-links .md-help-link {
+  margin-bottom: 0;
+}
 .md-help-cfg-label {
   font-size: 0.75rem;
   font-weight: 700;
@@ -6697,12 +7300,26 @@ html[data-theme='dark'] .md-traffic-card {
   border-radius: 10px;
   background: rgba(127, 127, 127, 0.06);
   color: var(--ink);
-  overflow-x: auto;
-  white-space: pre;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
   font-family: 'Cascadia Code', 'Fira Code', 'JetBrains Mono', 'SF Mono', 'Consolas', monospace;
 }
 html[data-theme='dark'] .md-help-code {
   background: rgba(255, 255, 255, 0.04);
+}
+/* long blocks (command catalogue, task script) scroll instead of growing */
+.md-help-code--scroll {
+  max-height: 240px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.md-help-subtitle {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--ink);
+  opacity: 0.75;
+  margin: 10px 0 2px;
 }
 .md-help-copy {
   position: absolute;
