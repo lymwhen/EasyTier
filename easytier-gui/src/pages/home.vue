@@ -1259,9 +1259,10 @@ async function probeWolDevice(w: WolDevice, proxy?: string): Promise<WolProbeOut
 
   const token = beginDeviceProbe(deviceId)
   try {
+    // /api/v1/status 免鉴权：不带令牌，未配置令牌的电脑同样能判在线
     const text = await authedGet(
       `http://${w.ip}:${w.agent_port || 32249}/api/v1/status`,
-      w.token?.trim() || '',
+      '',
       WOL_STATUS_TIMEOUT_SECS,
       proxy,
     )
@@ -3035,7 +3036,7 @@ const HELP_DOC: HelpDocTab[] = [
         sub: ['Magic packet via the router, shutdown via the agent, both confirmed', '经路由器发魔术包开机，经代理关机，均需二次确认'],
         items: [
           { l: ['Entry', '入口'], t: ['The power buttons on the right of each card; shutdown is the red one.', '卡片右侧的电源按钮，关机为红色按钮。'] },
-          { l: ['How', '机制'], t: ['Wake sends an etherwake magic packet from the router; shutdown asks the agent, which powers off 5 seconds later and cannot be cancelled.', '开机由路由器代发魔术包；关机由代理执行，5 秒后生效且不可取消。'] },
+          { l: ['How', '机制'], t: ['Wake sends an etherwake magic packet from the router and only needs the router token; shutdown asks the agent and needs the matching PC token - without one the shutdown button stays grey.', '开机由路由器代发魔术包，只需要路由器令牌；关机由代理执行（5 秒后生效且不可取消），需要与该电脑一致的代理令牌，未配置时关机按钮为灰色。'] },
           { l: ['Status', '状态'], t: ['Amber pulse = waking (up to 60 s), red pulse = shutting down, green dot = online and controllable.', '橙闪=开机中（最多 60 秒），红闪=关机中，绿点=在线且可控。'] },
           { l: ['If nothing happens', '没反应时'], t: ['Check Wake-on-LAN in BIOS/UEFI, and whether the PC sits on another VLAN that never receives the broadcast.', '检查 BIOS/UEFI 是否开启网卡唤醒，以及电脑是否在其他 VLAN 收不到广播。'] },
         ],
@@ -3134,7 +3135,7 @@ const HELP_DOC: HelpDocTab[] = [
           { l: ['mac', 'mac'], t: ['Required — the network card the magic packet targets; an entry without it is skipped.', '必填 —— 魔术包目标网卡，缺失时该条设备被忽略。'] },
           { l: ['ip · agent_port', 'ip · agent_port'], t: ['Where the agent is reached for status, performance, shutdown and commands; the port defaults to 32249.', '访问电脑代理的地址与端口，默认 32249，状态、性能、关机、命令都走它。'] },
           { l: ['interface · router_ip', 'interface · router_ip'], t: ['Which router interface sends the packet and which router owns this machine.', '发唤醒包的网口，以及这台电脑归属哪台路由器。'] },
-          { l: ['token', 'token'], t: ['Must equal the token in the agent configuration on the PC.', '需与电脑代理配置文件里的 token 完全一致。'] },
+          { l: ['token', 'token'], t: ['Must equal the token in the agent configuration on the PC. Only shutdown, performance, commands and session state need it - the status check is public, so a device without a token still shows as online (and its shutdown button is greyed out).', '需与电脑代理配置文件里的 token 完全一致。只有关机、性能、命令、会话态需要它；状态查询免鉴权，因此留空也能看到在线，只是关机按钮为灰色。'] },
           { l: ['rdp_user · rdp_password', 'rdp_user · rdp_password'], t: ['The Windows credentials used when creating a session.', '创建会话时登录桌面所用的 Windows 凭据。'] },
         ],
         cfg: 'wol',

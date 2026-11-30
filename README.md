@@ -73,7 +73,7 @@
 | ⚡ 远程命令执行 | 命令随设备存于 `devices.toml`（各电脑独立清单）；即时模式回传日志，长期模式以脱离父进程方式后台运行，App 可取消轮询 |
 | 🗂 后台任务台账 | 电脑代理只记录仍在运行的进程（不设上限），App 内可查看与停止；代理或电脑重启后清零 |
 | 🖥️ 创建桌面会话 | 路由器内置静态 RDP 客户端经 3389 静默登录，**可在无人登录时凭空创建会话**，NLA 保留、PC 侧零改动 |
-| 🔐 双令牌鉴权 | 电脑代理 `api/v1/*` 用 `token`（电脑配置），路由器代理 `rapi/v1/*` 用 `rtoken`（路由器配置），两份配置各自独立 |
+| 🔐 双令牌鉴权 | 电脑代理 `api/v1/*` 用 `token`（电脑配置），路由器代理 `rapi/v1/*` 用 `rtoken`（路由器配置），两份配置各自独立；电脑 `/api/v1/status` 免鉴权，未配令牌的电脑也能显示在线 |
 | 🖥️ LuCI 代理管理 | 通过 EasyTier 隧道反向代理路由器 LuCI 面板，多路由器切换、自动登录、Cookie 会话保持、刷新后恢复浏览路径 |
 | 📊 PC 性能监控 | 展开设备卡片实时查看 CPU/内存/GPU 使用率、磁盘 IO 读写速度、网络上下行流量，SVG 面积渐变折线图，10 秒刷新 |
 | 🌓 双主题系统 | 浅色 / 深色双主题（深色统一使用纯黑背景），`applyTheme()` 统一状态机管理，动态适配 Android 状态栏颜色 |
@@ -103,7 +103,7 @@
 App (easytier-gui)
   ├─ 开机  : POST  http://<router_ip>/cgi-bin/rapi/v1/wake            Bearer rtoken  → etherwake
   ├─ 会话  : POST  http://<router_ip>/cgi-bin/rapi/v1/session/create   Bearer rtoken  → wol-rdp-login → 3389
-  ├─ 状态  : GET   http://<pc_ip>:32249/api/v1/status                  Bearer token
+  ├─ 状态  : GET   http://<pc_ip>:32249/api/v1/status                  免鉴权
   ├─ 性能  : GET   http://<pc_ip>:32249/api/v1/stats                   Bearer token
   ├─ 关机  : POST  http://<pc_ip>:32249/api/v1/shutdown                Bearer token
   ├─ 命令  : POST  http://<pc_ip>:32249/api/v1/command/execute         Bearer token
@@ -126,10 +126,10 @@ PC (Windows)
 
 | 令牌 | App 位置 | 对端位置 | 失败表现 |
 |------|----------|----------|----------|
-| `token` | 「电脑」页配置里该设备的 `token`（`devices.toml`） | 电脑 `config.toml` 的 `token` | 「认证失败，请检查两端配置」/ 状态显示离线（LuCI 页为空心橙环） |
+| `token` | 「电脑」页配置里该设备的 `token`（`devices.toml`） | 电脑 `config.toml` 的 `token` | 性能/命令/关机/会话态提示「认证失败，请检查两端配置」；LuCI 页该机关机按钮置灰 |
 | `rtoken` | 「路由器」页配置里的 `rtoken`（`routers.toml`） | 路由器 `uci get wolplus.main.rtoken`（页面「App API 令牌」） | 开机 / 创建会话返回 401 |
 
-任一侧未配置令牌时，接口一律 401，不会退化为匿名访问。
+任一侧未配置令牌时，对应接口一律 401，不会退化为匿名访问；唯一免鉴权的是电脑 `/api/v1/status`（只返回主机名/系统/开机时间）。
 
 > 若某项功能不存在、或接口行为与本文档对不上，请先把**路由器 ipk、电脑 wol-agent、App 三者都升级到最新
 > Release** 再复现：它们是一起演进的，旧版本可能还没有该接口，或仍在用改名前的配置项。
@@ -228,7 +228,7 @@ commands = [
 | `interface` | 否 | 路由器发唤醒包的网口，默认 `br-lan` |
 | `router_ip` | 开机必填 | 该电脑所属路由器 IP，需与路由器配置里的某个 `ip` 对应 |
 | `agent_port` | 否 | 电脑代理端口，默认 32249 |
-| `token` | **是** | 电脑代理全部接口的 Bearer 令牌，需与电脑 `config.toml` 的 `token` 一致 |
+| `token` | 关机/性能/命令需要 | 电脑代理的 Bearer 令牌，需与电脑 `config.toml` 的 `token` 一致；留空则该机只能开机、不能关机（状态查询免鉴权） |
 | `rdp_user` / `rdp_password` | 会话必填 | 「会话」经路由器代理登录桌面使用的凭据 |
 | `commands` | 否 | 该设备的命令列表（内联表数组）；**每台电脑各自一份** |
 
