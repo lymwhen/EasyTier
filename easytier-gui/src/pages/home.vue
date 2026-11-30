@@ -1322,8 +1322,8 @@ function wakeTimeoutMsg(w: WolDevice) {
 
 function shutdownTimeoutMsg(w: WolDevice) {
   return locale.value === 'cn'
-    ? `${w.name} 关机命令已下发，但 60s 后仍可访问`
-    : `${w.name} is still reachable 60s after the shutdown command`
+    ? `${w.name} 关机命令已下发，但 150s 后仍可访问`
+    : `${w.name} is still reachable 150s after the shutdown command`
 }
 
 /* 看门狗：即便路由器不可达导致本轮跳过探测，意图也不会永生 */
@@ -3037,7 +3037,7 @@ const HELP_DOC: HelpDocTab[] = [
         items: [
           { l: ['Entry', '入口'], t: ['The power buttons on the right of each card; shutdown is the red one.', '卡片右侧的电源按钮，关机为红色按钮。'] },
           { l: ['How', '机制'], t: ['Wake sends an etherwake magic packet from the router and only needs the router token; shutdown asks the agent and needs the matching PC token - without one the shutdown button stays grey.', '开机由路由器代发魔术包，只需要路由器令牌；关机由代理执行（5 秒后生效且不可取消），需要与该电脑一致的代理令牌，未配置时关机按钮为灰色。'] },
-          { l: ['Status', '状态'], t: ['Amber pulse = waking (up to 60 s), red pulse = shutting down, green dot = online and controllable.', '橙闪=开机中（最多 60 秒），红闪=关机中，绿点=在线且可控。'] },
+          { l: ['Status', '状态'], t: ['Amber pulse = waking (up to 150 s), red pulse = shutting down (up to 150 s), green dot = online and controllable.', '橙闪=开机中（最多 150 秒），红闪=关机中（最多 150 秒），绿点=在线且可控。'] },
           { l: ['If nothing happens', '没反应时'], t: ['Check Wake-on-LAN in BIOS/UEFI, and whether the PC sits on another VLAN that never receives the broadcast.', '检查 BIOS/UEFI 是否开启网卡唤醒，以及电脑是否在其他 VLAN 收不到广播。'] },
         ],
       },

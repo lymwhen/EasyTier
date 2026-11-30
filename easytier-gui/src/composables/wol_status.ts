@@ -34,8 +34,8 @@ export const WOL_FAILURE_GRACE = 2
 
 /** 唤醒等待上限：S5 冷启动（BIOS+系统+服务）常需 40~90s */
 export const WOL_WAKE_DEADLINE_MS = 150_000
-/** 关机等待上限：agent 侧 shutdown 延时 5s + 系统收尾 */
-export const WOL_SHUTDOWN_DEADLINE_MS = 60_000
+/** 关机等待上限：与唤醒同窗，慢机器（休眠恢复、组策略收尾脚本）不该被判成失败 */
+export const WOL_SHUTDOWN_DEADLINE_MS = 150_000
 /** 关机需要连续多少次“连不上”才认定已离线（区别于 401：401 说明机器还在） */
 export const WOL_SHUTDOWN_OFFLINE_HITS = 2
 

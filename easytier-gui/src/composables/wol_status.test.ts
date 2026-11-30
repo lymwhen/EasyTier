@@ -11,6 +11,7 @@ import {
   effectiveWolState,
   wolIntentExpired,
   wolIntentPhase,
+  WOL_SHUTDOWN_DEADLINE_MS,
   WOL_SHUTDOWN_OFFLINE_HITS,
   WOL_WAKE_DEADLINE_MS,
 } from './wol_status'
@@ -96,8 +97,10 @@ describe('wol status', () => {
 
     expect(wolIntentExpired(wake, 1_000 + WOL_WAKE_DEADLINE_MS - 1)).toBe(false)
     expect(wolIntentExpired(wake, 1_000 + WOL_WAKE_DEADLINE_MS)).toBe(true)
-    // 关机窗口比唤醒窗口短得多，但同样必须会到期
-    expect(wolIntentExpired(shutdown, 1_000 + WOL_WAKE_DEADLINE_MS)).toBe(true)
+    // 开机与关机共用同一个 150s 窗口，同样必须会到期
+    expect(WOL_SHUTDOWN_DEADLINE_MS).toBe(WOL_WAKE_DEADLINE_MS)
+    expect(wolIntentExpired(shutdown, 1_000 + WOL_SHUTDOWN_DEADLINE_MS - 1)).toBe(false)
+    expect(wolIntentExpired(shutdown, 1_000 + WOL_SHUTDOWN_DEADLINE_MS)).toBe(true)
     expect(wolIntentExpired(shutdown, 2_000)).toBe(false)
     expect(wolIntentExpired(undefined, 2_000)).toBe(true)
   })
