@@ -57,3 +57,6 @@ easytier-gui/src-tauri/gen/android/app/src/main/assets/
 # contrib
 go.sum
 .test-env/
+
+# 本地补丁脚本、lint 对比与构建日志临时目录
+.patch-tmp/
