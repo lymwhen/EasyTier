@@ -5,8 +5,6 @@ import { readText, writeText } from '@tauri-apps/plugin-clipboard-manager'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { type } from '@tauri-apps/plugin-os'
 import { I18nUtils, Utils } from 'easytier-frontend-lib'
-import Dialog from 'primevue/dialog'
-import Textarea from 'primevue/textarea'
 import pkg from '~/../package.json'
 import { bootstrapAndroidStorageKeepLocal } from '~/composables/android_compat'
 import { collectNetworkInfo, deleteNetworkInstance, generateNetworkConfig, httpCancel, httpRequest, initRpcConnection, luciGetLastPath, luciProxyStart, luciProxyStop, parseNetworkConfig, runNetworkInstance, updateNetworkConfigState } from '~/composables/backend'
@@ -149,6 +147,7 @@ const T: Record<string, [string, string]> = {
   netTab: ['Network', '组网'],
   luciTab: ['Router', '路由器'],
   routers: ['Routers', '路由器'],
+  switchRouter: ['Switch router', '切换路由器'],
   emptyRouter: ['Configure a router to get started', '配置路由器以开始'],
   editRouter: ['Edit Router', '编辑路由器'],
   editRoutersToml: ['Router settings', '路由器配置'],
@@ -300,10 +299,15 @@ function switchTab(tab: Tab) {
       startLuciProxy(luciRouters.value[luciIdx.value])
     }
     else if (proxyUrl.value) {
-      // If path type changed (ET-LAN ↔ LAN), fully restart proxy
+      // If path type changed (ET-LAN <-> LAN), fully restart proxy
       const curType = getSocks5Proxy() ? 'tunnel' : 'lan'
       if (lastLuciPathType.value && lastLuciPathType.value !== curType) {
         refreshLuciIframe()
+      }
+      // LuCI sessions expire while the page idles on another tab — re-login
+      // and reload the last page instead of staying on the login screen
+      else if (luciRouters.value.length > 0 && Date.now() - lastLuciLoadAt.value > LUCI_AUTO_RELOGIN_MS) {
+        reloginLuciSession()
       }
     }
   }
@@ -2334,7 +2338,6 @@ const netIfaceIpv6 = ref<string[]>([])
 const netPeers = ref<any[]>([])
 const netServers = ref<any[]>([])
 const netExpanded = reactive<Record<string, boolean>>({})
-const tunnelCompact = reactive<Record<string, boolean>>({})
 const netLoading = ref(false)
 const showNetEditor = ref(false)
 const editingNetToml = ref('')
@@ -2382,7 +2385,6 @@ async function fetchNetInfo() {
   }
   catch { /* */ }
   updateTrafficSpeed()
-  scheduleProtocolFit()
   if (previousRunning !== netRunning.value || previousProxy !== getSocks5Proxy()) {
     invalidateWolRouterChecks()
     kickWolTick(0)
@@ -2502,22 +2504,6 @@ function displayHostname(hostname?: string): string {
   return (hostname || '').replace(/^PublicServer_/, '')
 }
 
-function tunnelSummary(types: unknown[], compact = false): string {
-  const names = [...new Set(types.filter((t): t is string => typeof t === 'string' && !!t).map(t => t.toUpperCase()))]
-  if (!names.length)
-    return ''
-  if (names.length === 1)
-    return names[0]
-
-  const prefixes = names.map(name => name.match(/^([A-Z0-9]+)-/)?.[1] || '')
-  const prefix = prefixes[0] && prefixes.every(value => value === prefixes[0]) ? prefixes[0] : ''
-  if (compact)
-    return prefix ? `${prefix}:${names.length}` : `${names.length} Proto`
-
-  const protocols = prefix ? names.map(name => name.slice(prefix.length + 1)) : names
-  return prefix ? `${prefix}:${protocols.join('/')}` : protocols.join('/')
-}
-
 function formatBytes(b: number): string {
   const bytes = numericStatValue(b)
   if (!bytes || bytes < 0)
@@ -2582,13 +2568,9 @@ function buildDetail(p: any): any {
     if (lat > 0) { d.lat = `${Math.round(lat / 1000 / n)}ms`; d.latNum = Math.round(lat / 1000 / n) }
     d.loss = n > 0 ? `${Math.round(loss / n * 100)}%` : ''
     if (up > 0)
-      d.up = `↑${formatBytes(up)}`
+      d.up = formatBytes(up)
     if (down > 0)
-      d.down = `↓${formatBytes(down)}`
-    const tunnelTypes = [...new Set(pr.conns.map((c: any) => c.tunnel?.tunnel_type || '?'))] as string[]
-    d.tun = tunnelSummary(tunnelTypes)
-    d.tunCompact = tunnelSummary(tunnelTypes, true)
-    d.tunFull = tunnelTypes.map((t: string) => t.toUpperCase()).join(', ')
+      d.down = formatBytes(down)
   }
   return d
 }
@@ -2614,72 +2596,36 @@ function netPeerVersion(p: any): string {
   return /^v/i.test(version) ? version : `v${version}`
 }
 
-function tunnelDisplay(p: any): string {
-  const d = buildDetail(p)
-  return tunnelCompact[peerKey(p)] && d.tunCompact ? d.tunCompact : d.tun
-}
-
-let protocolFitFrame = 0
-let protocolFitObserver: ResizeObserver | null = null
-const observedProtocolRows = new WeakSet<HTMLElement>()
-
-function scheduleProtocolFit() {
-  if (protocolFitFrame)
-    cancelAnimationFrame(protocolFitFrame)
-  protocolFitFrame = requestAnimationFrame(() => {
-    protocolFitFrame = 0
-    updateProtocolFit()
-  })
-}
-
-function measureChipWidth(element: HTMLElement, text: string): number {
-  const probe = element.cloneNode(false) as HTMLElement
-  probe.textContent = text
-  probe.style.position = 'absolute'
-  probe.style.visibility = 'hidden'
-  probe.style.pointerEvents = 'none'
-  probe.style.width = 'max-content'
-  probe.style.minWidth = '0'
-  probe.style.maxWidth = 'none'
-  probe.style.flex = 'none'
-  probe.style.overflow = 'visible'
-  element.parentElement?.appendChild(probe)
-  const width = probe.getBoundingClientRect().width
-  probe.remove()
-  return width
-}
-
-function updateProtocolFit() {
-  const groups = Array.from(document.querySelectorAll<HTMLElement>('.md-card-tags[data-peer-key]'))
-  for (const group of groups) {
-    const key = group.dataset.peerKey
-    const proto = group.querySelector('.md-chip-proto') as HTMLElement | null
-    const row = group.closest('.md-row-bot, .net-peer-row-bottom') as HTMLElement | null
-    if (!key || !proto || !row)
+function peerProtocols(p: any): string {
+  const seen = new Set<string>()
+  const list: string[] = []
+  for (const c of p.peer?.conns || []) {
+    const last = String(c.tunnel?.tunnel_type || '').split('-').filter(Boolean).pop()
+    if (!last)
       continue
-
-    if (protocolFitObserver && !observedProtocolRows.has(row)) {
-      observedProtocolRows.add(row)
-      protocolFitObserver.observe(row)
-    }
-
-    const d = buildDetail(netPeers.value.concat(netServers.value).find(p => peerKey(p) === key) || {})
-    const full = d.tun
-    const compact = d.tunCompact
-    if (!full || !compact || full === compact) {
-      delete tunnelCompact[key]
+    const name = last.toUpperCase()
+    if (seen.has(name))
       continue
-    }
-
-    const children = Array.from(group.children) as HTMLElement[]
-    const gap = Number.parseFloat(getComputedStyle(group).columnGap || getComputedStyle(group).gap || '0') || 0
-    const fixedWidth = children.filter(child => child !== proto).reduce((sum, child) => sum + child.getBoundingClientRect().width, 0)
-    const fullWidth = measureChipWidth(proto, full)
-    const requiredWidth = fixedWidth + fullWidth + gap * Math.max(0, children.length - 1)
-    const maxWidth = Number.parseFloat(getComputedStyle(group).maxWidth)
-    const availableWidth = Number.isFinite(maxWidth) ? maxWidth : group.parentElement?.clientWidth || 0
-    tunnelCompact[key] = requiredWidth > availableWidth + 0.5
+    seen.add(name)
+    list.push(name)
   }
+  return list.join('/')
+}
+
+function peerPrefixes(p: any): string[] {
+  const seen = new Set<string>()
+  const list: string[] = []
+  for (const c of p.peer?.conns || []) {
+    const parts = String(c.tunnel?.tunnel_type || '').split('-').filter(Boolean)
+    for (const head of parts.slice(0, -1)) {
+      const name = head.toUpperCase()
+      if (seen.has(name))
+        continue
+      seen.add(name)
+      list.push(name)
+    }
+  }
+  return list
 }
 
 const sortedPeers = computed(() => {
@@ -2780,6 +2726,7 @@ const luciCurrentPath = ref('/cgi-bin/luci/admin/')
 const showLuciEditor = ref(false)
 const showLuciMenu = ref(false)
 const lastLuciPathType = ref('')
+const lastLuciLoadAt = ref(0)
 
 function parseLuciToml(t: string): LuciRouter[] {
   if (!t?.trim())
@@ -2836,12 +2783,38 @@ async function startLuciProxy(r: LuciRouter) {
     luciCurrentPath.value = '/cgi-bin/luci/admin/'
     lastLuciPathType.value = socks5 ? 'tunnel' : 'lan'
     luciIframeKey.value++
+    lastLuciLoadAt.value = Date.now()
     localStorage.setItem('lastLuciRouterIp', r.ip)
   }
   catch (e: any) {
     showSnack(showDebug.value ? String(e) : ttx('routerConnectFailed', { ip: r.ip }), 'error', 3500)
     proxyUrl.value = ''
   }
+  luciLoading.value = false
+}
+
+const LUCI_AUTO_RELOGIN_MS = 60_000
+
+// Re-entering the router tab after an idle period: luciProxyStart always
+// re-authenticates now, so re-login and reload the last page in place
+// (without flashing the spinner) to replace a stale LuCI login screen.
+async function reloginLuciSession() {
+  const r = currentLuciRouter.value
+  if (!r || luciLoading.value)
+    return
+  luciLoading.value = true
+  try {
+    const socks5 = getSocks5Proxy()
+    const routerId = luciRouterId(r)
+    proxyUrl.value = await luciProxyStart(routerId, r.ip, r.username, r.password, socks5 || null)
+    lastLuciPathType.value = socks5 ? 'tunnel' : 'lan'
+    const path = await luciGetLastPath(routerId).catch(() => luciCurrentPath.value || '/cgi-bin/luci/admin/')
+    luciCurrentPath.value = path
+    luciIframeSrc.value = buildLuciIframeUrl(path, routerId)
+    luciIframeKey.value++
+    lastLuciLoadAt.value = Date.now()
+  }
+  catch { /* keep the current iframe; proxy_request re-logs in on demand */ }
   luciLoading.value = false
 }
 
@@ -2867,11 +2840,13 @@ async function refreshLuciIframe() {
     luciIframeSrc.value = buildLuciIframeUrl(prevPath, routerId)
     lastLuciPathType.value = socks5 ? 'tunnel' : 'lan'
     luciIframeKey.value++
+    lastLuciLoadAt.value = Date.now()
     localStorage.setItem('lastLuciRouterIp', r.ip)
   }
   catch (e: any) {
+    // Keep the previous proxy URL so the page stays usable; the proxy
+    // re-authenticates on demand once the router is reachable again.
     showSnack(showDebug.value ? String(e) : ttx('routerConnectFailed', { ip: r.ip }), 'error', 3500)
-    proxyUrl.value = ''
   }
   luciLoading.value = false
 }
@@ -2919,6 +2894,7 @@ async function switchLuciRouter(idx: number) {
 function openLuciEditorFn() {
   luciToml.value = localStorage.getItem('luciRoutersToml') || ''
   showLuciEditor.value = true
+  showLuciMenu.value = false
 }
 function saveLuciConfig() {
   localStorage.setItem('luciRoutersToml', luciToml.value)
@@ -3354,6 +3330,18 @@ const showImportConfirm = ref(false)
 const importText = ref('')
 const importPendingData = ref<any>(null)
 const importTextareaRef = ref<any>(null)
+watch(showWolEditor, (v) => {
+  if (v)
+    nextTick(() => wolTextareaRef.value?.focus())
+})
+watch(showNetEditor, (v) => {
+  if (v)
+    nextTick(() => netTextareaRef.value?.focus())
+})
+watch(showImportDlg, (v) => {
+  if (v)
+    nextTick(() => importTextareaRef.value?.focus())
+})
 
 function toBase64Url(bytes: Uint8Array): string {
   const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
@@ -3532,6 +3520,24 @@ async function executeImport() {
 
 function netName(): string { const n = currentNet.value; return n ? ((n.config as any).instance_name || n.config.network_name || tt('unnamed')) : tt('noNetwork') }
 
+function growSheetTextarea(el: any) {
+  if (!(el instanceof HTMLTextAreaElement))
+    return
+  el.style.height = 'auto'
+  el.style.height = `${el.scrollHeight + 2}px`
+}
+
+function onSheetEsc(e: KeyboardEvent) {
+  if (e.key !== 'Escape')
+    return
+  for (const flag of [showImportConfirm, showDeleteConfirm, showImportDlg, showHelpDlg, showAboutDlg, showLuciEditor, showNetEditor, showWolEditor]) {
+    if (flag.value) {
+      flag.value = false
+      return
+    }
+  }
+}
+
 function onDocClick(e: MouseEvent) {
   const t = e.target as HTMLElement; if (!t.closest('.md-switch-menu') && !t.closest('.md-switch-btn'))
     showSwitchMenu.value = false
@@ -3658,9 +3664,6 @@ function onNativeTransferEvent(event: Event) {
 
 onMounted(async () => {
   applyTheme()
-  window.addEventListener('resize', scheduleProtocolFit)
-  protocolFitObserver = new ResizeObserver(scheduleProtocolFit)
-  document.fonts?.ready.then(scheduleProtocolFit)
 
   if (type() === 'android') {
     try { await initMobileVpnService() }
@@ -3689,6 +3692,7 @@ onMounted(async () => {
   }
   document.addEventListener('click', onDocClick)
   document.addEventListener('click', onLuciDocClick)
+  document.addEventListener('keydown', onSheetEsc)
 })
 const cleanupFns: Array<() => void> = []
 
@@ -3706,13 +3710,10 @@ onUnmounted(() => {
   cancelDeviceLongPress()
   if (snackTimer)
     clearTimeout(snackTimer)
-  if (protocolFitFrame)
-    cancelAnimationFrame(protocolFitFrame)
-  protocolFitObserver?.disconnect()
-  window.removeEventListener('resize', scheduleProtocolFit)
 
   document.removeEventListener('click', onDocClick)
   document.removeEventListener('click', onLuciDocClick)
+  document.removeEventListener('keydown', onSheetEsc)
 })
 </script>
 
@@ -4221,20 +4222,25 @@ onUnmounted(() => {
             <button class="md-hdr-btn md-hdr-btn-glass md-switch-btn" :title="tt('switchNetwork')" @click.stop="showSwitchMenu = !showSwitchMenu">
               <svg width="20" height="20" viewBox="0 0 1024 1024" fill="currentColor"><path d="M900.4 424.87c19.47 0 37.03-11.73 44.49-29.73 7.46-17.98 3.33-38.7-10.43-52.48L713.97 122.19c-7.3-7.3-19.12-7.3-26.42 0l-41.69 41.69c-7.3 7.3-7.3 19.13 0 26.42l138.28 138.27H86.32c-10.19 0-18.46 8.26-18.46 18.46v59.39c0 10.19 8.26 18.46 18.46 18.46H900.4zM937.65 598.72H123.8c-19.47 0-37.03 11.73-44.49 29.73-7.46 17.98-3.33 38.7 10.43 52.48l220.49 220.48c7.3 7.3 19.12 7.3 26.42 0l41.69-41.69c7.3-7.3 7.3-19.13 0-26.42L240.06 695.02h697.59c10.32 0 18.68-8.37 18.68-18.68v-58.93c0-10.32-8.36-18.69-18.68-18.69z" /></svg>
             </button>
-            <div v-if="showSwitchMenu" class="md-switch-menu md-card" @click.stop>
-              <div class="md-sw-item" @click="openAddNet">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="var(--md-primary)"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" /></svg>
-                <span style="color:var(--md-primary);font-weight:500">{{ tt('addNetwork') }}</span>
+            <div v-if="showSwitchMenu" class="md-switch-menu" @click.stop>
+              <div class="md-sw-accent" @click="openAddNet">
+                <span class="md-sw-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" /></svg></span>
+                <span class="md-sw-label">{{ tt('addNetwork') }}</span>
               </div>
-              <div class="md-sw-divider" />
-              <div v-for="(n, i) in networks" :key="n.config.instance_id" class="md-sw-item" @click="switchToNet(i)">
-                <span v-if="i === netIndex" class="md-sw-check">&#10003;</span>
-                <span v-else style="width:18px;display:inline-block" />
-                <span class="flex-1 truncate">{{ (n.config as any).instance_name || n.config.network_name || tt('unnamed') }}</span>
-                <button class="md-sw-del" @click="confirmDeleteNet(i, $event)">
-                  &times;
-                </button>
-              </div>
+              <template v-if="networks.length">
+                <div class="md-sw-divider" />
+                <div class="md-sw-list">
+                  <div v-for="(n, i) in networks" :key="n.config.instance_id" class="md-sw-item" :class="{ 'md-sw-item-on': i === netIndex }" @click="switchToNet(i)">
+                    <span class="md-sw-ico" aria-hidden="true">
+                      <svg v-if="i === netIndex" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" /></svg>
+                    </span>
+                    <span class="md-sw-label">{{ (n.config as any).instance_name || n.config.network_name || tt('unnamed') }}</span>
+                    <button class="md-sw-del" :title="tt('delete')" @click.stop="confirmDeleteNet(i, $event)">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41l5.59 5.59L5 17.59 6.41 19l5.59-5.59L17.59 19 19 17.59 13.41 12z" /></svg>
+                    </button>
+                  </div>
+                </div>
+              </template>
             </div>
           </div>
         </template>
@@ -4380,22 +4386,19 @@ onUnmounted(() => {
                     </div>
                     <div class="net-peer-row net-peer-row-bottom">
                       <div class="net-peer-left">
-                        <span v-if="buildDetail(p).up || buildDetail(p).down" class="net-peer-flow">
-                          <span v-if="buildDetail(p).up" class="net-peer-flow-up">{{ buildDetail(p).up }}</span>
-                          <span v-if="buildDetail(p).down" class="net-peer-flow-down">{{ buildDetail(p).down }}</span>
-                        </span>
-                      </div>
-                      <div class="md-card-tags net-peer-tags" :data-peer-key="peerKey(p)">
-                        <span class="md-rt" :class="costCls(p.route?.cost)">{{ costLabel(p.route?.cost) }}</span>
-                        <span v-if="buildDetail(p).tun" class="md-chip md-chip-proto">{{ tunnelDisplay(p) }}</span>
                         <span v-if="natLabel(p.route?.stun_info).text" class="md-chip md-chip-nat" :class="natLabel(p.route?.stun_info).cls">{{ natLabel(p.route?.stun_info).text }}</span>
+                        <span v-for="px in peerPrefixes(p)" :key="px" class="md-chip md-chip-prefix">{{ px }}</span>
+                        <span v-if="peerProtocols(p)" class="md-chip md-chip-proto">{{ peerProtocols(p) }}</span>
                       </div>
+                      <span class="md-rt" :class="costCls(p.route?.cost)">{{ costLabel(p.route?.cost) }}</span>
                     </div>
                   </div>
                 </div>
                 <div class="net-peer-expand" :inert="!netExpanded[peerKey(p)]">
                   <div class="net-peer-expand-inner">
                     <div class="net-peer-info">
+                      <span v-if="buildDetail(p).up" class="net-flow-up">&#8593; <b class="mono">{{ buildDetail(p).up }}</b></span>
+                      <span v-if="buildDetail(p).down" class="net-flow-down">&#8595; <b class="mono">{{ buildDetail(p).down }}</b></span>
                       <span>{{ tt('version') }} <b class="mono">{{ netPeerVersion(p) }}</b></span>
                     </div>
                   </div>
@@ -4433,22 +4436,19 @@ onUnmounted(() => {
                     </div>
                     <div class="net-peer-row net-peer-row-bottom">
                       <div class="net-peer-left">
-                        <span v-if="buildDetail(p).up || buildDetail(p).down" class="net-peer-flow">
-                          <span v-if="buildDetail(p).up" class="net-peer-flow-up">{{ buildDetail(p).up }}</span>
-                          <span v-if="buildDetail(p).down" class="net-peer-flow-down">{{ buildDetail(p).down }}</span>
-                        </span>
-                      </div>
-                      <div class="md-card-tags net-peer-tags" :data-peer-key="peerKey(p)">
-                        <span class="md-rt" :class="costCls(p.route?.cost)">{{ costLabel(p.route?.cost) }}</span>
-                        <span v-if="buildDetail(p).tun" class="md-chip md-chip-proto">{{ tunnelDisplay(p) }}</span>
                         <span v-if="natLabel(p.route?.stun_info).text" class="md-chip md-chip-nat" :class="natLabel(p.route?.stun_info).cls">{{ natLabel(p.route?.stun_info).text }}</span>
+                        <span v-for="px in peerPrefixes(p)" :key="px" class="md-chip md-chip-prefix">{{ px }}</span>
+                        <span v-if="peerProtocols(p)" class="md-chip md-chip-proto">{{ peerProtocols(p) }}</span>
                       </div>
+                      <span class="md-rt" :class="costCls(p.route?.cost)">{{ costLabel(p.route?.cost) }}</span>
                     </div>
                   </div>
                 </div>
                 <div class="net-peer-expand" :inert="!netExpanded[peerKey(p)]">
                   <div class="net-peer-expand-inner">
                     <div class="net-peer-info">
+                      <span v-if="buildDetail(p).up" class="net-flow-up">&#8593; <b class="mono">{{ buildDetail(p).up }}</b></span>
+                      <span v-if="buildDetail(p).down" class="net-flow-down">&#8595; <b class="mono">{{ buildDetail(p).down }}</b></span>
                       <span>{{ tt('version') }} <b class="mono">{{ netPeerVersion(p) }}</b></span>
                     </div>
                   </div>
@@ -4484,20 +4484,26 @@ onUnmounted(() => {
           <svg width="20" height="20" viewBox="0 0 1024 1024" fill="currentColor"><path d="M128 170.666667l92.330667 92.330666A382.378667 382.378667 0 0 1 512 128c211.754667 0 384 172.288 384 384h-85.333333c0-164.693333-134.016-298.666667-298.666667-298.666667a297.557333 297.557333 0 0 0-231.125333 110.208L384 426.666667H128V170.666667z m768 682.666666v-256h-256l103.125333 103.125334A297.514667 297.514667 0 0 1 512 810.666667c-164.650667 0-298.666667-134.016-298.666667-298.666667H128c0 211.754667 172.245333 384 384 384a382.378667 382.378667 0 0 0 291.669333-134.997333L896 853.333333z" /></svg>
         </button>
         <div style="position:relative">
-          <button class="md-hdr-btn md-hdr-btn-glass md-switch-btn" :title="tt('switchNetwork')" @click.stop="showLuciMenu = !showLuciMenu">
+          <button class="md-hdr-btn md-hdr-btn-glass md-switch-btn" :title="tt('switchRouter')" @click.stop="showLuciMenu = !showLuciMenu">
             <svg width="20" height="20" viewBox="0 0 1024 1024" fill="currentColor"><path d="M900.4 424.87c19.47 0 37.03-11.73 44.49-29.73 7.46-17.98 3.33-38.7-10.43-52.48L713.97 122.19c-7.3-7.3-19.12-7.3-26.42 0l-41.69 41.69c-7.3 7.3-7.3 19.13 0 26.42l138.28 138.27H86.32c-10.19 0-18.46 8.26-18.46 18.46v59.39c0 10.19 8.26 18.46 18.46 18.46H900.4zM937.65 598.72H123.8c-19.47 0-37.03 11.73-44.49 29.73-7.46 17.98-3.33 38.7 10.43 52.48l220.49 220.48c7.3 7.3 19.12 7.3 26.42 0l41.69-41.69c7.3-7.3 7.3-19.13 0-26.42L240.06 695.02h697.59c10.32 0 18.68-8.37 18.68-18.68v-58.93c0-10.32-8.36-18.69-18.68-18.69z" /></svg>
           </button>
-          <div v-if="showLuciMenu" class="md-switch-menu md-card" @click.stop>
-            <div class="md-sw-item" @click="openLuciEditorFn">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="var(--md-primary)"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" /></svg>
-              <span style="color:var(--md-primary);font-weight:500">{{ tt('editRouter') }}</span>
+          <div v-if="showLuciMenu" class="md-switch-menu" @click.stop>
+            <div class="md-sw-accent" @click="openLuciEditorFn">
+              <span class="md-sw-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34a.9959.9959 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" /></svg></span>
+              <span class="md-sw-label">{{ tt('editRouter') }}</span>
             </div>
-            <div v-if="luciRouters.length" class="md-sw-divider" />
-            <div v-for="(r, i) in luciRouters" :key="r.ip" class="md-sw-item" @click="switchLuciRouter(i)">
-              <span v-if="i === luciIdx" class="md-sw-check">&#10003;</span>
-              <span v-else style="width:18px;display:inline-block" />
-              <span class="flex-1 truncate" :style="i === luciIdx ? 'color:var(--md-primary);font-weight:500' : ''">{{ r.ip }}</span>
-            </div>
+            <template v-if="luciRouters.length">
+              <div class="md-sw-divider" />
+              <div class="md-sw-list">
+                <div v-for="(r, i) in luciRouters" :key="r.ip" class="md-sw-item" :class="{ 'md-sw-item-on': i === luciIdx }" @click="switchLuciRouter(i)">
+                  <span class="md-sw-ico" aria-hidden="true">
+                    <svg v-if="i === luciIdx" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" /></svg>
+                  </span>
+                  <span class="md-sw-label">{{ r.name || r.ip }}</span>
+                  <span v-if="r.name" class="md-sw-sub mono">{{ r.ip }}</span>
+                </div>
+              </div>
+            </template>
           </div>
         </div>
       </header>
@@ -4734,13 +4740,25 @@ onUnmounted(() => {
     </nav>
 
     <!-- ==================== Dialogs ==================== -->
-    <Dialog v-model:visible="showWolEditor" modal :header="tt('editDevicesToml')" :style="{ width: '90vw', maxWidth: '520px' }" class="md-dialog" :pt="{ closeButton: { style: 'display:none' }, header: { class: 'md-dialog-hdr' }, content: { class: 'md-dialog-content' }, footer: { class: 'md-dialog-ft' } }" @show="wolTextareaRef?.$el?.querySelector('textarea')?.focus()">
-      <Textarea
-        ref="wolTextareaRef" v-model="wolToml" rows="14" class="w-full md-dlg-textarea"
-        placeholder="[[device]]&#10;name = &quot;My PC&quot;&#10;mac = &quot;AA:BB:CC:DD:EE:FF&quot;&#10;ip = &quot;192.168.2.2&quot;&#10;interface = &quot;br-lan&quot;&#10;router_ip = &quot;192.168.2.1&quot;&#10;agent_port = 32249&#10;token = &quot;pc-agent-token&quot;&#10;rdp_user = &quot;user&quot;&#10;rdp_password = &quot;pass&quot;&#10;commands = [&#10;  { name = &quot;Ping&quot;, command = &quot;ping -n 4 127.0.0.1&quot;, mode = &quot;INSTANT&quot; },&#10;]"
-      />
-      <template #footer>
-        <div class="md-dlg-ft">
+    <div v-if="showWolEditor" class="md-sheet-scrim" @click.self="showWolEditor = false">
+      <div class="md-sheet" role="dialog" aria-modal="true" :aria-label="tt('editDevicesToml')">
+        <div class="md-sheet-handle" aria-hidden="true" />
+        <div class="md-sheet-head">
+          <div class="md-sheet-titles">
+            <div class="md-sheet-title">
+              {{ tt('editDevicesToml') }}
+            </div>
+          </div>
+          <button class="pc-icon-btn" type="button" :aria-label="tt('close')" @click="showWolEditor = false">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" /></svg>
+          </button>
+        </div>
+        <div class="md-sheet-body">
+          <div class="md-sheet-field">
+            <textarea ref="wolTextareaRef" v-model="wolToml" rows="14" class="md-sheet-textarea" spellcheck="false" placeholder="[[device]]&#10;name = &quot;My PC&quot;&#10;mac = &quot;AA:BB:CC:DD:EE:FF&quot;&#10;ip = &quot;192.168.2.2&quot;&#10;interface = &quot;br-lan&quot;&#10;router_ip = &quot;192.168.2.1&quot;&#10;agent_port = 32249&#10;token = &quot;pc-agent-token&quot;&#10;rdp_user = &quot;user&quot;&#10;rdp_password = &quot;pass&quot;&#10;commands = [&#10; { name = &quot;Ping&quot;, command = &quot;ping -n 4 127.0.0.1&quot;, mode = &quot;INSTANT&quot; },&#10;]" @focus="growSheetTextarea($event.target)" @input="growSheetTextarea($event.target)" />
+          </div>
+        </div>
+        <div class="md-sheet-ft">
           <button class="md-dlg-btn" @click="importFromClipboard('wol')">
             {{ tt('importFromClipboard') }}
           </button>
@@ -4748,17 +4766,32 @@ onUnmounted(() => {
           <button class="md-dlg-btn" @click="showWolEditor = false">
             {{ tt('cancel') }}
           </button>
-          <button class="md-dlg-btn md-dlg-btn-save" @click="saveWolConfig">
+          <button class="pc-btn-filled" @click="saveWolConfig">
             {{ tt('save') }}
           </button>
         </div>
-      </template>
-    </Dialog>
+      </div>
+    </div>
 
-    <Dialog v-model:visible="showNetEditor" modal :header="tt('editConfigDialog')" :style="{ width: '90vw', maxWidth: '560px' }" class="md-dialog" :pt="{ closeButton: { style: 'display:none' }, header: { class: 'md-dialog-hdr' }, content: { class: 'md-dialog-content' }, footer: { class: 'md-dialog-ft' } }" @show="netTextareaRef?.$el?.querySelector('textarea')?.focus()">
-      <Textarea ref="netTextareaRef" v-model="editingNetToml" rows="16" class="w-full md-dlg-textarea" placeholder="instance_name = &quot;my-network&quot;&#10;..." />
-      <template #footer>
-        <div class="md-dlg-ft">
+    <div v-if="showNetEditor" class="md-sheet-scrim" @click.self="showNetEditor = false">
+      <div class="md-sheet" role="dialog" aria-modal="true" :aria-label="tt('editConfigDialog')">
+        <div class="md-sheet-handle" aria-hidden="true" />
+        <div class="md-sheet-head">
+          <div class="md-sheet-titles">
+            <div class="md-sheet-title">
+              {{ tt('editConfigDialog') }}
+            </div>
+          </div>
+          <button class="pc-icon-btn" type="button" :aria-label="tt('close')" @click="showNetEditor = false">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" /></svg>
+          </button>
+        </div>
+        <div class="md-sheet-body">
+          <div class="md-sheet-field">
+            <textarea ref="netTextareaRef" v-model="editingNetToml" rows="16" class="md-sheet-textarea" spellcheck="false" placeholder="instance_name = &quot;my-network&quot;&#10;..." @focus="growSheetTextarea($event.target)" @input="growSheetTextarea($event.target)" />
+          </div>
+        </div>
+        <div class="md-sheet-ft">
           <button class="md-dlg-btn" @click="importFromClipboard('net')">
             {{ tt('importFromClipboard') }}
           </button>
@@ -4766,21 +4799,33 @@ onUnmounted(() => {
           <button class="md-dlg-btn" @click="showNetEditor = false">
             {{ tt('cancel') }}
           </button>
-          <button class="md-dlg-btn md-dlg-btn-save" :disabled="savingNet" @click="saveNetConfig">
+          <button class="pc-btn-filled" :disabled="savingNet" @click="saveNetConfig">
             {{ savingNet ? '...' : tt('save') }}
           </button>
         </div>
-      </template>
-    </Dialog>
+      </div>
+    </div>
 
     <!-- LuCI Router Config Editor -->
-    <Dialog v-model:visible="showLuciEditor" modal :header="tt('editRoutersToml')" :style="{ width: '90vw', maxWidth: '520px' }" class="md-dialog" :pt="{ closeButton: { style: 'display:none' }, header: { class: 'md-dialog-hdr' }, content: { class: 'md-dialog-content' }, footer: { class: 'md-dialog-ft' } }">
-      <Textarea
-        v-model="luciToml" rows="12" class="w-full md-dlg-textarea"
-        placeholder="[[router]]&#10;name = &quot;Home Router&quot;&#10;ip = &quot;192.168.2.1&quot;&#10;username = &quot;root&quot;&#10;password = &quot;admin&quot;&#10;rtoken = &quot;app-api-token&quot;"
-      />
-      <template #footer>
-        <div class="md-dlg-ft">
+    <div v-if="showLuciEditor" class="md-sheet-scrim" @click.self="showLuciEditor = false">
+      <div class="md-sheet" role="dialog" aria-modal="true" :aria-label="tt('editRoutersToml')">
+        <div class="md-sheet-handle" aria-hidden="true" />
+        <div class="md-sheet-head">
+          <div class="md-sheet-titles">
+            <div class="md-sheet-title">
+              {{ tt('editRoutersToml') }}
+            </div>
+          </div>
+          <button class="pc-icon-btn" type="button" :aria-label="tt('close')" @click="showLuciEditor = false">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" /></svg>
+          </button>
+        </div>
+        <div class="md-sheet-body">
+          <div class="md-sheet-field">
+            <textarea v-model="luciToml" rows="12" class="md-sheet-textarea" spellcheck="false" placeholder="[[router]]&#10;name = &quot;Home Router&quot;&#10;ip = &quot;192.168.2.1&quot;&#10;username = &quot;root&quot;&#10;password = &quot;admin&quot;&#10;rtoken = &quot;app-api-token&quot;" @focus="growSheetTextarea($event.target)" @input="growSheetTextarea($event.target)" />
+          </div>
+        </div>
+        <div class="md-sheet-ft">
           <button class="md-dlg-btn" @click="importFromClipboard('luci')">
             {{ tt('importFromClipboard') }}
           </button>
@@ -4788,12 +4833,12 @@ onUnmounted(() => {
           <button class="md-dlg-btn" @click="showLuciEditor = false">
             {{ tt('cancel') }}
           </button>
-          <button class="md-dlg-btn md-dlg-btn-save" @click="saveLuciConfig">
+          <button class="pc-btn-filled" @click="saveLuciConfig">
             {{ tt('save') }}
           </button>
         </div>
-      </template>
-    </Dialog>
+      </div>
+    </div>
 
     <!-- Command execution loading overlay (always cancellable) -->
     <div v-if="execLoading.visible" class="exec-overlay sl" role="dialog" aria-modal="true" :aria-label="locale === 'cn' ? '命令执行中' : 'Command running'">
@@ -5039,27 +5084,56 @@ onUnmounted(() => {
     </div>
 
     <!-- Delete Confirm Dialog -->
-    <Dialog v-model:visible="showDeleteConfirm" modal :header="tt('delete')" :style="{ width: '85vw', maxWidth: '380px' }" class="md-dialog" :pt="{ header: { class: 'md-dialog-hdr' }, content: { class: 'md-dialog-content' }, footer: { class: 'md-dialog-ft' } }">
-      <p class="text-base py-2" style="color:var(--md-text)">
-        {{ tt('deleteNetworkConfirm') }}
-      </p>
-      <template #footer>
-        <div class="md-dlg-ft" style="justify-content:flex-end;gap:8px">
+    <div v-if="showDeleteConfirm" class="md-sheet-scrim" @click.self="showDeleteConfirm = false">
+      <div class="md-sheet" role="dialog" aria-modal="true" :aria-label="tt('delete')">
+        <div class="md-sheet-handle" aria-hidden="true" />
+        <div class="md-sheet-head">
+          <div class="md-sheet-titles">
+            <div class="md-sheet-title">
+              {{ tt('delete') }}
+            </div>
+          </div>
+          <button class="pc-icon-btn" type="button" :aria-label="tt('close')" @click="showDeleteConfirm = false">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" /></svg>
+          </button>
+        </div>
+        <div class="md-sheet-body">
+          <p class="md-sheet-msg">
+            {{ tt('deleteNetworkConfirm') }}
+          </p>
+        </div>
+        <div class="md-sheet-ft">
+          <div class="flex-1" />
           <button class="md-dlg-btn" @click="showDeleteConfirm = false">
             {{ tt('cancel') }}
           </button>
-          <button class="md-dlg-btn md-dlg-btn-del" @click="doDeleteNet">
+          <button class="pc-btn-filled danger" @click="doDeleteNet">
             {{ tt('confirm') }}
           </button>
         </div>
-      </template>
-    </Dialog>
+      </div>
+    </div>
 
     <!-- Import Config Dialog -->
-    <Dialog v-model:visible="showImportDlg" modal :header="tt('importConfig')" :style="{ width: '90vw', maxWidth: '520px' }" class="md-dialog" :pt="{ closeButton: { style: 'display:none' }, header: { class: 'md-dialog-hdr' }, content: { class: 'md-dialog-content' }, footer: { class: 'md-dialog-ft' } }" @show="importTextareaRef?.$el?.querySelector('textarea')?.focus()">
-      <Textarea ref="importTextareaRef" v-model="importText" rows="16" class="w-full md-dlg-textarea" placeholder="{ &quot;v&quot;: 1, &quot;wol&quot;: &quot;...&quot;, &quot;luci&quot;: &quot;...&quot;, &quot;net&quot;: [&quot;...&quot;] }" />
-      <template #footer>
-        <div class="md-dlg-ft">
+    <div v-if="showImportDlg" class="md-sheet-scrim" @click.self="showImportDlg = false">
+      <div class="md-sheet" role="dialog" aria-modal="true" :aria-label="tt('importConfig')">
+        <div class="md-sheet-handle" aria-hidden="true" />
+        <div class="md-sheet-head">
+          <div class="md-sheet-titles">
+            <div class="md-sheet-title">
+              {{ tt('importConfig') }}
+            </div>
+          </div>
+          <button class="pc-icon-btn" type="button" :aria-label="tt('close')" @click="showImportDlg = false">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" /></svg>
+          </button>
+        </div>
+        <div class="md-sheet-body">
+          <div class="md-sheet-field">
+            <textarea ref="importTextareaRef" v-model="importText" rows="16" class="md-sheet-textarea" spellcheck="false" placeholder="{ &quot;v&quot;: 1, &quot;wol&quot;: &quot;...&quot;, &quot;luci&quot;: &quot;...&quot;, &quot;net&quot;: [&quot;...&quot;] }" @focus="growSheetTextarea($event.target)" @input="growSheetTextarea($event.target)" />
+          </div>
+        </div>
+        <div class="md-sheet-ft">
           <button class="md-dlg-btn" @click="doImportFromClipboard">
             {{ tt('importFromClipboard') }}
           </button>
@@ -5067,37 +5141,56 @@ onUnmounted(() => {
           <button class="md-dlg-btn" @click="showImportDlg = false">
             {{ tt('cancel') }}
           </button>
-          <button class="md-dlg-btn md-dlg-btn-save" @click="confirmImport">
+          <button class="pc-btn-filled" @click="confirmImport">
             {{ tt('save') }}
           </button>
         </div>
-      </template>
-    </Dialog>
+      </div>
+    </div>
 
     <!-- Import Confirm Dialog -->
-    <Dialog v-model:visible="showImportConfirm" modal :header="tt('importConfig')" :style="{ width: '85vw', maxWidth: '400px' }" class="md-dialog" :pt="{ header: { class: 'md-dialog-hdr' }, content: { class: 'md-dialog-content' }, footer: { class: 'md-dialog-ft' } }">
-      <p class="text-base py-2" style="color:var(--md-text)">
-        {{ tt('importConfirmMsg') }}
-      </p>
-      <template #footer>
-        <div class="md-dlg-ft" style="justify-content:flex-end;gap:8px">
+    <div v-if="showImportConfirm" class="md-sheet-scrim" @click.self="showImportConfirm = false">
+      <div class="md-sheet" role="dialog" aria-modal="true" :aria-label="tt('importConfig')">
+        <div class="md-sheet-handle" aria-hidden="true" />
+        <div class="md-sheet-head">
+          <div class="md-sheet-titles">
+            <div class="md-sheet-title">
+              {{ tt('importConfig') }}
+            </div>
+          </div>
+          <button class="pc-icon-btn" type="button" :aria-label="tt('close')" @click="showImportConfirm = false">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" /></svg>
+          </button>
+        </div>
+        <div class="md-sheet-body">
+          <p class="md-sheet-msg">
+            {{ tt('importConfirmMsg') }}
+          </p>
+        </div>
+        <div class="md-sheet-ft">
+          <div class="flex-1" />
           <button class="md-dlg-btn" @click="showImportConfirm = false">
             {{ tt('cancel') }}
           </button>
-          <button class="md-dlg-btn md-dlg-btn-save" @click="executeImport">
+          <button class="pc-btn-filled" @click="executeImport">
             {{ tt('confirm') }}
           </button>
         </div>
-      </template>
-    </Dialog>
+      </div>
+    </div>
 
     <!-- Help Dialog -->
-    <Dialog v-model:visible="showHelpDlg" modal :closable="false" :style="{ width: '92vw', maxWidth: '560px' }" class="md-dialog md-help-dlg" :pt="{ header: { class: 'md-help-hdr' }, content: { class: 'md-dialog-content' }, footer: { class: 'md-dialog-ft' } }">
-      <template #header>
-        <div class="md-help-hd-top">
-          <span class="md-help-hd-title">{{ tt('help') }}</span>
-          <button type="button" class="md-help-hd-x" :aria-label="tt('close')" @click="showHelpDlg = false">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+    <div v-if="showHelpDlg" class="md-sheet-scrim" @click.self="showHelpDlg = false">
+      <div class="md-sheet md-help-sheet" role="dialog" aria-modal="true" :aria-label="tt('help')">
+        <div class="md-sheet-handle" aria-hidden="true" />
+        <div class="md-sheet-head">
+          <div class="md-sheet-titles">
+            <div class="md-sheet-title">
+              {{ tt('help') }}
+            </div>
+          </div>
+          <button class="pc-icon-btn" type="button" :aria-label="tt('close')" @click="showHelpDlg = false">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" /></svg>
           </button>
         </div>
         <div class="md-help-tabs" role="tablist">
@@ -5105,203 +5198,217 @@ onUnmounted(() => {
             {{ hl(t.tab) }}
           </button>
         </div>
-      </template>
+        <div class="md-sheet-body">
+          <!-- Tab tip -->
+          <div class="md-help-tip">
+            {{ helpTipOf(helpTab) }}
+          </div>
 
-      <!-- Tab tip -->
-      <div class="md-help-tip">
-        {{ helpTipOf(helpTab) }}
-      </div>
-
-      <!-- Cards -->
-      <div v-for="c in helpCardsOf(helpTab)" :key="c.id" class="md-hcard" :class="[{ 'md-hcard-open': helpOpen[c.id] }, c.adv ? 'md-hcard-adv' : '']">
-        <div class="md-hcard-hd" @click="toggleHelpCard(c.id)">
-          <div class="md-hcard-grp">
-            <div class="md-hcard-tt">
-              {{ hl(c.title) }}
-              <span v-if="c.badge" class="md-hcard-badge" :class="`md-hcard-badge-${c.badge.toLowerCase()}`">{{ c.badge }}</span>
+          <!-- Cards -->
+          <div v-for="c in helpCardsOf(helpTab)" :key="c.id" class="md-hcard" :class="[{ 'md-hcard-open': helpOpen[c.id] }, c.adv ? 'md-hcard-adv' : '']">
+            <div class="md-hcard-hd" @click="toggleHelpCard(c.id)">
+              <div class="md-hcard-grp">
+                <div class="md-hcard-tt">
+                  {{ hl(c.title) }}
+                  <span v-if="c.badge" class="md-hcard-badge" :class="`md-hcard-badge-${c.badge.toLowerCase()}`">{{ c.badge }}</span>
+                </div>
+                <div v-if="c.sub" class="md-hcard-ts">
+                  {{ hl(c.sub) }}
+                </div>
+              </div>
+              <svg class="md-hcard-ar" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9" /></svg>
             </div>
-            <div v-if="c.sub" class="md-hcard-ts">
-              {{ hl(c.sub) }}
+            <div class="md-hcard-wp">
+              <div class="md-hcard-in">
+                <div v-for="(it, i) in c.items ?? []" :key="`i${i}`" class="md-hcard-li">
+                  <b>{{ hl(it.l) }}</b><template v-if="it.t[0] || it.t[1]">{{ hl(it.t) }}</template>
+                </div>
+                <div v-for="(cd, i) in c.codes ?? []" :key="`c${i}`" class="md-hcard-cw">
+                  <pre class="md-hcard-code">{{ cd }}</pre>
+                  <button class="md-hcard-copy" @click="copyHelpCfg(cd, `${c.id}-${i}`)">
+                    {{ copiedIdx === `${c.id}-${i}` ? tt('copiedCode') : tt('copyCode') }}
+                  </button>
+                </div>
+                <div v-if="c.catalogue" class="md-hcard-blk">
+                  {{ tt('helpSamplesLabel') }}
+                </div>
+                <div v-if="c.catalogue" class="md-hcard-cw md-hcard-cw--scroll">
+                  <pre class="md-hcard-code md-hcard-code--scroll">{{ HELP_CMD_SAMPLES }}</pre>
+                  <button class="md-hcard-copy" @click="copyHelpCfg(HELP_CMD_SAMPLES, `${c.id}-cat`)">
+                    {{ copiedIdx === `${c.id}-cat` ? tt('copiedCode') : tt('copyCode') }}
+                  </button>
+                </div>
+                <div v-if="c.cfg" class="md-hcard-blk">
+                  {{ tt('helpFieldsLabel') }}
+                </div>
+                <div v-if="c.cfg" class="md-hcard-cw md-hcard-cw--scroll">
+                  <pre class="md-hcard-code md-hcard-code--scroll">{{ helpCfgOf(c) }}</pre>
+                  <button class="md-hcard-copy" @click="copyHelpCfg(helpCfgOf(c), `${c.id}-cfg`)">
+                    {{ copiedIdx === `${c.id}-cfg` ? tt('copiedCode') : tt('copyCode') }}
+                  </button>
+                </div>
+                <div v-if="c.script" class="md-hcard-blk">
+                  {{ tt('helpScriptLabel') }}
+                </div>
+                <div v-if="c.script" class="md-hcard-cw md-hcard-cw--scroll">
+                  <pre class="md-hcard-code md-hcard-code--scroll">{{ GUI_TASK_SCRIPT }}</pre>
+                  <button class="md-hcard-copy" @click="copyHelpCfg(GUI_TASK_SCRIPT, `${c.id}-scr`)">
+                    {{ copiedIdx === `${c.id}-scr` ? tt('copiedCode') : tt('copyCode') }}
+                  </button>
+                </div>
+                <div v-if="c.warn" class="md-hcard-warn">
+                  <div class="md-hcard-warn-t">
+                    {{ hl(c.warn.l) }}
+                  </div>
+                  <div>
+                    {{ hl(c.warn.t) }}
+                  </div>
+                  <div v-for="(wc, i) in c.warn.codes ?? []" :key="`w${i}`" class="md-hcard-cw">
+                    <pre class="md-hcard-code md-hcard-code--in">{{ wc }}</pre>
+                    <button class="md-hcard-copy" @click="copyHelpCfg(wc, `${c.id}-w${i}`)">
+                      {{ copiedIdx === `${c.id}-w${i}` ? tt('copiedCode') : tt('copyCode') }}
+                    </button>
+                  </div>
+                </div>
+                <div v-if="c.links" class="md-about-links">
+                  <a v-for="(lk, i) in c.links" :key="`l${i}`" class="md-settings-btn md-settings-btn-primary md-help-link" @click.prevent="openHelpUrl(lk.url)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
+                    {{ hl(lk.label) }}
+                  </a>
+                </div>
+              </div>
             </div>
           </div>
-          <svg class="md-hcard-ar" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9" /></svg>
         </div>
-        <div class="md-hcard-wp">
-          <div class="md-hcard-in">
-            <div v-for="(it, i) in c.items ?? []" :key="`i${i}`" class="md-hcard-li">
-              <b>{{ hl(it.l) }}</b><template v-if="it.t[0] || it.t[1]">{{ hl(it.t) }}</template>
-            </div>
-            <div v-for="(cd, i) in c.codes ?? []" :key="`c${i}`" class="md-hcard-cw">
-              <pre class="md-hcard-code">{{ cd }}</pre>
-              <button class="md-hcard-copy" @click="copyHelpCfg(cd, `${c.id}-${i}`)">
-                {{ copiedIdx === `${c.id}-${i}` ? tt('copiedCode') : tt('copyCode') }}
-              </button>
-            </div>
-            <div v-if="c.catalogue" class="md-hcard-blk">
-              {{ tt('helpSamplesLabel') }}
-            </div>
-            <div v-if="c.catalogue" class="md-hcard-cw md-hcard-cw--scroll">
-              <pre class="md-hcard-code md-hcard-code--scroll">{{ HELP_CMD_SAMPLES }}</pre>
-              <button class="md-hcard-copy" @click="copyHelpCfg(HELP_CMD_SAMPLES, `${c.id}-cat`)">
-                {{ copiedIdx === `${c.id}-cat` ? tt('copiedCode') : tt('copyCode') }}
-              </button>
-            </div>
-            <div v-if="c.cfg" class="md-hcard-blk">
-              {{ tt('helpFieldsLabel') }}
-            </div>
-            <div v-if="c.cfg" class="md-hcard-cw md-hcard-cw--scroll">
-              <pre class="md-hcard-code md-hcard-code--scroll">{{ helpCfgOf(c) }}</pre>
-              <button class="md-hcard-copy" @click="copyHelpCfg(helpCfgOf(c), `${c.id}-cfg`)">
-                {{ copiedIdx === `${c.id}-cfg` ? tt('copiedCode') : tt('copyCode') }}
-              </button>
-            </div>
-            <div v-if="c.script" class="md-hcard-blk">
-              {{ tt('helpScriptLabel') }}
-            </div>
-            <div v-if="c.script" class="md-hcard-cw md-hcard-cw--scroll">
-              <pre class="md-hcard-code md-hcard-code--scroll">{{ GUI_TASK_SCRIPT }}</pre>
-              <button class="md-hcard-copy" @click="copyHelpCfg(GUI_TASK_SCRIPT, `${c.id}-scr`)">
-                {{ copiedIdx === `${c.id}-scr` ? tt('copiedCode') : tt('copyCode') }}
-              </button>
-            </div>
-            <div v-if="c.warn" class="md-hcard-warn">
-              <div class="md-hcard-warn-t">
-                {{ hl(c.warn.l) }}
-              </div>
-              <div>
-                {{ hl(c.warn.t) }}
-              </div>
-              <div v-for="(wc, i) in c.warn.codes ?? []" :key="`w${i}`" class="md-hcard-cw">
-                <pre class="md-hcard-code md-hcard-code--in">{{ wc }}</pre>
-                <button class="md-hcard-copy" @click="copyHelpCfg(wc, `${c.id}-w${i}`)">
-                  {{ copiedIdx === `${c.id}-w${i}` ? tt('copiedCode') : tt('copyCode') }}
-                </button>
-              </div>
-            </div>
-            <div v-if="c.links" class="md-about-links">
-              <a v-for="(lk, i) in c.links" :key="`l${i}`" class="md-settings-btn md-settings-btn-primary md-help-link" @click.prevent="openHelpUrl(lk.url)">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
-                {{ hl(lk.label) }}
-              </a>
-            </div>
-          </div>
-        </div>
-      </div>
-      <template #footer>
-        <div class="md-dlg-ft" style="justify-content:flex-end">
+        <div class="md-sheet-ft">
+          <div class="flex-1" />
           <button class="md-dlg-btn" @click="showHelpDlg = false">
             {{ tt('close') }}
           </button>
         </div>
-      </template>
-    </Dialog>
+      </div>
+    </div>
 
     <!-- About Dialog -->
-    <Dialog v-model:visible="showAboutDlg" modal :header="tt('about')" :style="{ width: '90vw', maxWidth: '540px' }" class="md-dialog md-about-dlg" :pt="{ header: { class: 'md-dialog-hdr' }, content: { class: 'md-dialog-content' }, footer: { class: 'md-dialog-ft' } }">
-      <!-- Positioning -->
-      <div class="md-help-section">
-        <div class="md-help-title">
-          EasyTier + WOLPlus <span class="md-about-ver">v{{ pkg.version }}</span>
+    <div v-if="showAboutDlg" class="md-sheet-scrim" @click.self="showAboutDlg = false">
+      <div class="md-sheet md-about-dlg" role="dialog" aria-modal="true" :aria-label="tt('about')">
+        <div class="md-sheet-handle" aria-hidden="true" />
+        <div class="md-sheet-head">
+          <div class="md-sheet-titles">
+            <div class="md-sheet-title">
+              {{ tt('about') }}
+            </div>
+          </div>
+          <button class="pc-icon-btn" type="button" :aria-label="tt('close')" @click="showAboutDlg = false">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" /></svg>
+          </button>
         </div>
-        <div class="md-help-desc">
-          {{ tt('aboutDesc') }}
-        </div>
-      </div>
+        <div class="md-sheet-body">
+          <!-- Positioning -->
+          <div class="md-help-section">
+            <div class="md-help-title">
+              EasyTier + WOLPlus <span class="md-about-ver">v{{ pkg.version }}</span>
+            </div>
+            <div class="md-help-desc">
+              {{ tt('aboutDesc') }}
+            </div>
+          </div>
 
-      <!-- What it does -->
-      <hr class="md-help-divider">
-      <div class="md-help-section">
-        <div class="md-help-title">
-          {{ tt('aboutFeatTitle') }}
-        </div>
-        <div v-for="(p, i) in tt('aboutFeatures').split('\n')" :key="`af${i}`" class="md-help-param">
-          <code>{{ p.split(' — ')[0] }}</code> — {{ p.split(' — ').slice(1).join(' — ') }}
-        </div>
-      </div>
+          <!-- What it does -->
+          <hr class="md-help-divider">
+          <div class="md-help-section">
+            <div class="md-help-title">
+              {{ tt('aboutFeatTitle') }}
+            </div>
+            <div v-for="(p, i) in tt('aboutFeatures').split('\n')" :key="`af${i}`" class="md-help-param">
+              <code>{{ p.split(' — ')[0] }}</code> — {{ p.split(' — ').slice(1).join(' — ') }}
+            </div>
+          </div>
 
-      <!-- Where to go next -->
-      <hr class="md-help-divider">
-      <div class="md-help-section">
-        <div class="md-help-title">
-          {{ tt('aboutGuideTitle') }}
-        </div>
-        <div v-for="(p, i) in tt('aboutGuide').split('\n')" :key="`ag${i}`" class="md-help-param">
-          <code>{{ p.split(' — ')[0] }}</code> — {{ p.split(' — ').slice(1).join(' — ') }}
-        </div>
-        <div class="md-about-links">
-          <a class="md-settings-btn md-settings-btn-primary md-help-link" @click.prevent="showHelpDlg = true; showAboutDlg = false">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-2.9 2.5-2.9 4" /><line x1="12" y1="17.5" x2="12.01" y2="17.5" /></svg>
-            {{ tt('aboutHelpBtn') }}
-          </a>
-          <a class="md-settings-btn md-settings-btn-primary md-help-link" @click.prevent="openHelpUrl(ABOUT_DEPS_RELEASE_URL)">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
-            {{ tt('aboutDepsBtn') }}
-          </a>
-          <a class="md-settings-btn md-settings-btn-primary md-help-link" @click.prevent="openHelpUrl(ABOUT_APP_RELEASE_URL)">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
-            {{ tt('aboutAppBtn') }}
-          </a>
-          <a class="md-settings-btn md-settings-btn-primary md-help-link" @click.prevent="openHelpUrl(ABOUT_ASSISTANT_URL)">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
-            {{ tt('aboutAssistantBtn') }}
-          </a>
-        </div>
-      </div>
+          <!-- Where to go next -->
+          <hr class="md-help-divider">
+          <div class="md-help-section">
+            <div class="md-help-title">
+              {{ tt('aboutGuideTitle') }}
+            </div>
+            <div v-for="(p, i) in tt('aboutGuide').split('\n')" :key="`ag${i}`" class="md-help-param">
+              <code>{{ p.split(' — ')[0] }}</code> — {{ p.split(' — ').slice(1).join(' — ') }}
+            </div>
+            <div class="md-about-links">
+              <a class="md-settings-btn md-settings-btn-primary md-help-link" @click.prevent="showHelpDlg = true; showAboutDlg = false">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-2.9 2.5-2.9 4" /><line x1="12" y1="17.5" x2="12.01" y2="17.5" /></svg>
+                {{ tt('aboutHelpBtn') }}
+              </a>
+              <a class="md-settings-btn md-settings-btn-primary md-help-link" @click.prevent="openHelpUrl(ABOUT_DEPS_RELEASE_URL)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
+                {{ tt('aboutDepsBtn') }}
+              </a>
+              <a class="md-settings-btn md-settings-btn-primary md-help-link" @click.prevent="openHelpUrl(ABOUT_APP_RELEASE_URL)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
+                {{ tt('aboutAppBtn') }}
+              </a>
+              <a class="md-settings-btn md-settings-btn-primary md-help-link" @click.prevent="openHelpUrl(ABOUT_ASSISTANT_URL)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
+                {{ tt('aboutAssistantBtn') }}
+              </a>
+            </div>
+          </div>
 
-      <!-- 项目地址 -->
-      <hr class="md-help-divider">
-      <div class="md-help-section">
-        <div class="md-help-title">
-          {{ tt('aboutLinks') }}
-        </div>
-        <div class="md-help-desc" style="margin-bottom:4px">
-          {{ tt('aboutThisProject') }}
-        </div>
-        <a class="md-settings-btn md-settings-btn-primary md-help-link" @click.prevent="openHelpUrl(ABOUT_THIS_URL)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
-          github.com/lymwhen/EasyTier
-        </a>
-        <div class="md-help-desc" style="margin-top:10px;margin-bottom:4px">
-          {{ tt('aboutWolplusDep') }}
-        </div>
-        <a class="md-settings-btn md-settings-btn-primary md-help-link" @click.prevent="openHelpUrl(ABOUT_WOLPLUS_DEP_URL)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
-          github.com/lymwhen/luci-app-wolplus
-        </a>
-      </div>
+          <!-- 项目地址 -->
+          <hr class="md-help-divider">
+          <div class="md-help-section">
+            <div class="md-help-title">
+              {{ tt('aboutLinks') }}
+            </div>
+            <div class="md-help-desc" style="margin-bottom:4px">
+              {{ tt('aboutThisProject') }}
+            </div>
+            <a class="md-settings-btn md-settings-btn-primary md-help-link" @click.prevent="openHelpUrl(ABOUT_THIS_URL)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
+              github.com/lymwhen/EasyTier
+            </a>
+            <div class="md-help-desc" style="margin-top:10px;margin-bottom:4px">
+              {{ tt('aboutWolplusDep') }}
+            </div>
+            <a class="md-settings-btn md-settings-btn-primary md-help-link" @click.prevent="openHelpUrl(ABOUT_WOLPLUS_DEP_URL)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
+              github.com/lymwhen/luci-app-wolplus
+            </a>
+          </div>
 
-      <!-- 致谢与许可 -->
-      <hr class="md-help-divider">
-      <div class="md-help-section">
-        <div class="md-help-title">
-          {{ tt('aboutThanks') }}
+          <!-- 致谢与许可 -->
+          <hr class="md-help-divider">
+          <div class="md-help-section">
+            <div class="md-help-title">
+              {{ tt('aboutThanks') }}
+            </div>
+            <div class="md-help-desc" style="margin-bottom:4px">
+              <b>EasyTier</b> — {{ tt('aboutEasyTierDesc') }}
+            </div>
+            <a class="md-settings-btn md-settings-btn-primary md-help-link" @click.prevent="openHelpUrl(ABOUT_EASYTIER_URL)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
+              github.com/EasyTier/EasyTier
+            </a>
+            <div class="md-help-desc" style="margin-top:10px;margin-bottom:4px">
+              <b>luci-app-wolplus</b> — {{ tt('aboutWolplusDesc') }}
+            </div>
+            <a class="md-settings-btn md-settings-btn-primary md-help-link" @click.prevent="openHelpUrl(ABOUT_WOLPLUS_URL)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
+              github.com/animegasan/luci-app-wolplus
+            </a>
+            <div class="md-help-desc" style="margin-top:12px">
+              <b>{{ tt('aboutLicense') }}</b> — {{ tt('aboutLicenseDesc') }}
+            </div>
+          </div>
         </div>
-        <div class="md-help-desc" style="margin-bottom:4px">
-          <b>EasyTier</b> — {{ tt('aboutEasyTierDesc') }}
-        </div>
-        <a class="md-settings-btn md-settings-btn-primary md-help-link" @click.prevent="openHelpUrl(ABOUT_EASYTIER_URL)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
-          github.com/EasyTier/EasyTier
-        </a>
-        <div class="md-help-desc" style="margin-top:10px;margin-bottom:4px">
-          <b>luci-app-wolplus</b> — {{ tt('aboutWolplusDesc') }}
-        </div>
-        <a class="md-settings-btn md-settings-btn-primary md-help-link" @click.prevent="openHelpUrl(ABOUT_WOLPLUS_URL)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
-          github.com/animegasan/luci-app-wolplus
-        </a>
-        <div class="md-help-desc" style="margin-top:12px">
-          <b>{{ tt('aboutLicense') }}</b> — {{ tt('aboutLicenseDesc') }}
-        </div>
-      </div>
-      <template #footer>
-        <div class="md-dlg-ft" style="justify-content:flex-end">
+        <div class="md-sheet-ft">
+          <div class="flex-1" />
           <button class="md-dlg-btn" @click="showAboutDlg = false">
             {{ tt('close') }}
           </button>
         </div>
-      </template>
-    </Dialog>
+      </div>
+    </div>
 
     <!-- Snackbar -->
     <div v-if="snackShow" class="md-snackbar" :class="`md-snack-${snackType}`">
@@ -5501,23 +5608,6 @@ html[data-theme='dark'] {
   background: var(--pc-bg);
 }
 
-.md-dialog {
-  --p-dialog-border-radius: 20px;
-  --p-dialog-background: var(--panel-strong);
-  --p-dialog-color: var(--ink);
-}
-.md-dialog.p-dialog {
-  border-radius: 20px;
-  overflow: hidden;
-  background: var(--panel-strong);
-  backdrop-filter: saturate(260%) contrast(1.12) blur(22px);
-  -webkit-backdrop-filter: saturate(260%) contrast(1.12) blur(22px);
-  box-shadow: 0 24px 80px rgba(30, 42, 60, 0.22);
-  border: 1px solid var(--line);
-}
-html[data-theme='dark'] .md-dialog.p-dialog {
-  border: 1px solid rgba(255, 255, 255, 0.08);
-}
 html[data-theme='dark'] .p-dialog {
   background: rgba(12, 12, 12, 0.95) !important;
 }
@@ -5535,90 +5625,7 @@ html[data-theme='dark'] .p-dialog-footer {
 .md-text-muted {
   color: var(--muted);
 }
-.md-dlg-textarea {
-  font-family: 'Courier New', monospace;
-  font-size: 0.9rem;
-  line-height: 1.5;
-}
-.md-dialog .p-dialog-header {
-  background: transparent !important;
-}
-.md-dialog .p-dialog-content {
-  background: transparent !important;
-}
-.md-dialog .p-dialog-footer {
-  background: transparent !important;
-}
-.md-dialog .p-dialog-header-icon:focus,
-.md-dialog .p-dialog-close-button:focus,
-.md-dialog .p-dialog-header-close:focus {
-  outline: none !important;
-  box-shadow: none !important;
-}
-.md-dialog-hdr {
-  font-size: 0.95rem !important;
-  font-weight: 700 !important;
-  padding: 14px 18px 0 !important;
-  color: var(--ink) !important;
-  background: transparent !important;
-  border: none !important;
-}
-.md-dialog-content {
-  padding: 10px 18px 0 !important;
-  background: transparent !important;
-}
 
-/* Help dialog: title bar + chip row form one opaque band outside the scroll area.
-   These target PrimeVue-rendered internals, so they must live in the unscoped block. */
-.md-help-dlg .p-dialog-header {
-  display: block;
-  padding: 0;
-  background: var(--pc-surface-high);
-  border-bottom: 1px solid var(--line);
-}
-
-/* the built-in close button belongs to the band's own layout; the dialog ships its own */
-.md-help-dlg .p-dialog-header-actions,
-.md-help-dlg .p-dialog-maximize-button {
-  display: none;
-}
-.md-help-dlg .p-dialog-content {
-  max-height: 70vh;
-  padding-top: 12px !important;
-}
-.md-dialog-ft {
-  padding: 0 !important;
-  background: transparent !important;
-  border: none !important;
-}
-.md-dialog .p-textarea {
-  margin-bottom: 0 !important;
-}
-.md-dialog textarea {
-  border: 1px solid var(--line) !important;
-  border-radius: 12px !important;
-  padding: 10px 12px !important;
-  background: rgba(255, 255, 255, 0.5) !important;
-  color: var(--ink) !important;
-  font-size: 0.88rem !important;
-  outline: none !important;
-  box-shadow: none !important;
-  resize: vertical;
-}
-html[data-theme='dark'] .md-dialog textarea {
-  background: rgba(255, 255, 255, 0.06) !important;
-}
-.md-dialog textarea:focus {
-  border-color: var(--accent) !important;
-}
-
-.md-dlg-ft {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 14px 12px;
-  width: 100%;
-}
 .md-dlg-btn {
   padding: 8px 14px;
   border: none;
@@ -5637,21 +5644,6 @@ html[data-theme='dark'] .md-dialog textarea {
 .md-dlg-btn:active {
   background: rgba(10, 132, 255, 0.15);
   transform: scale(0.92);
-}
-.md-dlg-btn-save {
-  color: var(--accent);
-  font-weight: 700;
-  background: transparent;
-}
-.md-dlg-btn-save:active {
-  background: rgba(10, 132, 255, 0.15);
-}
-.md-dlg-btn-del {
-  color: #ef5350;
-  background: transparent;
-}
-.md-dlg-btn-del:active {
-  background: rgba(239, 83, 80, 0.15);
 }
 </style>
 
@@ -6038,25 +6030,6 @@ html[data-theme='dark'] .md-card {
   padding-top: 1px;
   align-items: flex-end;
 }
-.md-card-tags {
-  display: flex;
-  align-items: flex-end;
-  justify-content: flex-end;
-  flex-wrap: nowrap;
-  gap: 4px;
-  min-width: 0;
-  max-width: 72%;
-}
-.md-card-tags > .md-rt,
-.md-card-tags > .md-chip-nat {
-  flex-shrink: 0;
-}
-.md-chip-proto {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .md-name {
   font-size: 0.9rem;
   font-weight: 760;
@@ -6157,79 +6130,155 @@ html[data-theme='dark'] .md-card {
   color: var(--n3-on-secondary-container);
 }
 
-/* Switch menu */
+/* Switch menu — mirrors the PC-page expanded elements (pc-card + pc-cmd-row) */
+@keyframes md-sw-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
 .md-switch-menu {
   position: absolute;
   right: 0;
-  top: 44px;
+  top: 48px;
   z-index: 200;
-  min-width: 200px;
-  max-width: 260px;
-  padding: 6px 0;
-  overflow: hidden;
-  border-radius: 16px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.36), rgba(238, 246, 255, 0.14)), var(--panel-strong);
-  backdrop-filter: saturate(260%) contrast(1.12) blur(22px);
-  -webkit-backdrop-filter: saturate(260%) contrast(1.12) blur(22px);
-  box-shadow:
-    0 12px 34px rgba(45, 57, 76, 0.08),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.76);
-  border: 1px solid var(--line);
+  min-width: 224px;
+  max-width: 300px;
+  padding: 10px;
+  border: 0;
+  border-radius: 24px;
+  background: var(--pc-card-bg);
+  color: var(--pc-on-surface);
+  box-shadow: var(--md-shadow);
+  transform-origin: top right;
+  animation: md-sw-in 180ms cubic-bezier(0.2, 0, 0, 1);
 }
-html[data-theme='dark'] .md-switch-menu {
-  background: linear-gradient(180deg, rgba(52, 52, 52, 0.36), rgba(22, 22, 22, 0.14)), var(--panel-strong);
-  box-shadow:
-    0 12px 34px rgba(0, 0, 0, 0.24),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+.md-sw-list {
+  max-height: 264px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
-.md-sw-item {
+.md-sw-item,
+.md-sw-accent {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  font-size: 0.95rem;
+  gap: 10px;
+  padding: 11px 12px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--pc-child-bg);
+  color: var(--pc-on-surface);
+  font-size: 14px;
+  font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
-  border-radius: 10px;
-  margin: 0 4px;
-  transition: background-color 160ms ease;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease;
 }
-.md-sw-item:active {
-  background: rgba(0, 0, 0, 0.06);
+.md-sw-item + .md-sw-item {
+  margin-top: 8px;
 }
-html[data-theme='dark'] .md-sw-item:active {
-  background: rgba(255, 255, 255, 0.06);
+.md-sw-accent {
+  color: var(--pc-primary);
 }
-.md-sw-del:active {
-  background: rgba(239, 83, 80, 0.12);
-  color: #ef5350;
+.md-sw-item:hover,
+.md-sw-accent:hover {
+  background: var(--pc-surface-high);
+}
+.md-sw-item:active,
+.md-sw-accent:active {
+  background: var(--pc-surface-highest);
+}
+.md-sw-item-on,
+.md-sw-item-on:hover,
+.md-sw-item-on:active {
+  background: var(--pc-primary-container);
+  color: var(--pc-on-primary-container);
+}
+.md-sw-ico {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.md-sw-ico svg {
+  display: block;
+}
+.md-sw-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.md-sw-sub {
+  flex: none;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--pc-on-surface-var);
+  opacity: 0.62;
+}
+.md-sw-item-on .md-sw-sub {
+  color: inherit;
+  opacity: 0.75;
 }
 .md-sw-divider {
   height: 1px;
-  background: var(--line);
-  margin: 4px 0;
-}
-.md-sw-check {
-  color: var(--accent);
-  font-weight: 700;
-  width: 18px;
-  display: inline-block;
+  border: 0;
+  background: var(--pc-surface-highest);
+  margin: 8px 4px;
 }
 .md-sw-del {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+  color: var(--pc-on-surface-var);
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
-  border: none;
-  background: none;
-  cursor: pointer;
-  color: var(--muted);
-  font-size: 1.1rem;
-  border-radius: 50%;
-  flex-shrink: 0;
-  transition: background-color 160ms ease;
+  opacity: 0;
+  pointer-events: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    opacity 0.16s ease,
+    background-color 0.16s ease,
+    color 0.16s ease;
+}
+.md-sw-item:hover .md-sw-del {
+  opacity: 1;
+  pointer-events: auto;
+}
+.md-sw-del:hover {
+  background: var(--pc-surface-high);
+  color: var(--pc-error);
+  opacity: 1;
+  pointer-events: auto;
+}
+.md-sw-del:active {
+  background: rgba(186, 26, 26, 0.14);
+  color: var(--pc-error);
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (hover: none) {
+  .md-sw-del {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 
 .md-about-ver {
@@ -6647,12 +6696,6 @@ html[data-theme='dark'] .md-traffic-card {
 .net-peer-ping-muted {
   color: var(--n3-on-surface-var);
 }
-.net-peer-left {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  min-width: 0;
-}
 .net-peer-ip {
   flex: none;
   color: var(--n3-on-surface-var);
@@ -6661,39 +6704,33 @@ html[data-theme='dark'] .md-traffic-card {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.net-peer-flow {
+.net-peer-left {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--n3-on-surface-var);
-  font-size: 11px;
-  line-height: 15px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.net-peer-flow-up {
-  color: var(--n3-good);
-}
-.net-peer-flow-down {
-  color: var(--n3-primary);
-}
-.net-peer-tags {
-  display: flex;
-  flex: 0 1 auto;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-content: center;
-  gap: 8px;
-  max-width: 58%;
+  flex: 1;
   min-width: 0;
 }
-.net-peer-tags .md-chip {
+.net-peer-left .md-chip {
   height: 24px;
   padding: 0 8px;
   font-size: 11px;
 }
-.net-peer-tags .md-rt {
+.net-peer-left .md-chip-proto {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.net-peer-left .md-chip-prefix {
+  background: #eaddff;
+  color: #21005d;
+}
+html[data-theme='dark'] .net-peer-left .md-chip-prefix {
+  background: #4d3b78;
+  color: #eaddff;
+}
+.net-peer-row-bottom > .md-rt {
   height: 24px;
   padding: 0 8px;
   font-size: 11px;
@@ -6748,6 +6785,12 @@ html[data-theme='dark'] .md-traffic-card {
   white-space: nowrap;
 }
 
+.net-peer-info .net-flow-up {
+  background: var(--n3-good-container);
+}
+.net-peer-info .net-flow-down {
+  background: var(--n3-primary-container);
+}
 /* Parent-child hierarchy: parent remains primary, children form an indented tree workspace */
 .md-device-group {
   position: relative;
@@ -7088,9 +7131,8 @@ html[data-theme='dark'] .md-traffic-card {
 }
 .md-hcard {
   margin-bottom: 10px;
-  border: 1px solid var(--pc-outline-var);
   border-radius: 16px;
-  background: var(--pc-surface);
+  background: var(--pc-card-bg);
   color: var(--pc-on-surface);
   overflow: hidden;
 }
@@ -7178,8 +7220,7 @@ html[data-theme='dark'] .md-hcard-badge-gui { color: #c9b3ff; }
 .md-hcard-code {
   margin: 0;
   min-height: 44px;
-  padding: 9px 64px 9px 11px;
-  border: 1px solid var(--pc-outline-var);
+  padding: 10px 64px 10px 12px;
   border-radius: 12px;
   background: var(--pc-surface-high);
   color: var(--pc-on-surface);
@@ -7200,19 +7241,18 @@ html[data-theme='dark'] .md-hcard-badge-gui { color: #c9b3ff; }
   position: absolute;
   top: 6px;
   right: 6px;
-  padding: 3px 10px;
-  border: 1px solid var(--pc-outline-var);
-  border-radius: 7px;
+  padding: 4px 10px;
+  border: none;
+  border-radius: 8px;
   font-size: 0.7rem;
   font-weight: 700;
   cursor: pointer;
-  background: var(--pc-surface-low);
+  background: var(--pc-surface-lowest);
   color: var(--pc-on-surface-var);
 }
 .md-hcard-warn {
   margin: 10px 0 2px;
   padding: 10px 12px;
-  border: 1px solid rgba(255, 152, 0, 0.32);
   border-radius: 14px;
   background: rgba(255, 152, 0, 0.1);
   font-size: 0.79rem;
@@ -7222,8 +7262,7 @@ html[data-theme='dark'] .md-hcard-badge-gui { color: #c9b3ff; }
 }
 .md-hcard-warn-t { margin-bottom: 3px; font-weight: 700; color: var(--pc-on-surface); }
 .md-hcard-adv {
-  border-style: dashed;
-  background: transparent;
+  background: var(--pc-surface);
 }
 .md-hcard-adv .md-hcard-tt {
   font-size: 0.85rem;
@@ -7510,8 +7549,6 @@ html[data-theme='dark'] .md-hero-metric {
 
 .pc-page .md-scroll-content {
   width: 100%;
-  max-width: 1040px;
-  margin: 0 auto;
   padding-right: 16px;
   padding-left: 16px;
 }
@@ -7830,7 +7867,7 @@ html[data-theme='dark'] .pc-card {
 }
 
 /* 窄屏也不隐藏文字 */
-@media (max-width: 380px) {
+@media (max-width: 420px) {
   .pc-foot-seg .pc-seg-label {
     display: inline;
   }
@@ -8782,13 +8819,12 @@ html[data-theme='dark'] .pc-field select {
     font-size: 15px;
   }
 
-  .net-peer-tags {
-    max-width: 62%;
+  .net-peer-left {
     gap: 6px;
   }
 }
 
-@media (max-width: 380px) {
+@media (max-width: 420px) {
   .pc-head {
     gap: 4px 12px;
   }
@@ -9001,6 +9037,42 @@ html[data-theme='dark'] .pc-field select {
   align-items: center;
   gap: 8px;
   padding-top: 14px;
+}
+
+.md-sheet-field {
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--pc-surface-lowest);
+}
+.md-sheet-textarea {
+  display: block;
+  width: 100%;
+  min-height: 120px;
+  border: none;
+  border-radius: 0;
+  padding: 14px;
+  background: transparent;
+  color: var(--pc-on-surface);
+  font-family: 'Courier New', monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  outline: none;
+  box-shadow: none;
+  resize: none;
+  overflow: hidden;
+  box-sizing: border-box;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.md-sheet-msg {
+  margin: 0;
+  color: var(--pc-on-surface-var);
+  font-size: 14px;
+  line-height: 22px;
+}
+.md-help-sheet .md-help-tabs {
+  flex: none;
+  padding: 2px 4px 10px;
 }
 
 .pc-output-err {

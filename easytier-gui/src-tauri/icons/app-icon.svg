@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 144" width="144" height="144">
+  <defs>
+    <!-- 模拟背景的柔和渐变 -->
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#C4EED0" />
+      <stop offset="100%" stop-color="#A1DDB5" />
+    </linearGradient>
+  </defs>
+
+  <!-- 背景：Material You 的 Squircle 圆角矩形 -->
+  <rect width="144" height="144" rx="36" fill="url(#bgGrad)" />
+
+  <!-- 内容组：将坐标居中并适当缩放 -->
+  <g transform="translate(22, 22) scale(1)">
+    <!-- 连线底层 -->
+    <path d="M50 28.35 L25 71.65 M50 28.35 L75 71.65 M25 71.65 L75 71.65" stroke="#146C2E" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" opacity="0.25" fill="none"/>
+    
+    <!-- 连线主体 -->
+    <path d="M50 28.35 L25 71.65 M50 28.35 L75 71.65" stroke="#146C2E" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    
+    <!-- 节点 -->
+    <circle cx="50" cy="28.35" r="14" fill="#146C2E" />
+    <circle cx="50" cy="28.35" r="6" fill="#C4EED0" opacity="0.8" />
+    <circle cx="25" cy="71.65" r="12" fill="#0B57D0" />
+    <circle cx="75" cy="71.65" r="12" fill="#FFFFFF" />
+  </g>
+</svg>

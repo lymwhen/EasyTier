@@ -2,15 +2,54 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="32"
-    android:viewportHeight="32">
-    <g fill="none"
-        android:strokeWidth="2.5"
-        android:strokeColor="#0a84ff"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round">
-        <path android:pathData="m12.83,2.18a2,2,0,0,0,-1.66,0L2.6,6.08a1,1,0,0,0,0,1.83l8.58,3.91a2,2,0,0,0,1.66,0l8.58,-3.9a1,1,0,0,0,0,-1.83Z" />
-        <path android:pathData="m22,17.65l-9.17,4.16a2,2,0,0,1,-1.66,0L2,17.65" />
-        <path android:pathData="m22,12.65l-9.17,4.16a2,2,0,0,1,-1.66,0L2,12.65" />
-    </g>
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- scaled to keep every node inside the 72dp adaptive safe zone -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.8"
+        android:scaleY="0.8">
+
+        <!-- 三角形连线的底层半透明辅助线 (增加立体感) -->
+        <path
+            android:pathData="M54,35 L32,73 M54,35 L76,73 M32,73 L76,73"
+            android:strokeColor="#146C2E"
+            android:strokeWidth="8"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeAlpha="0.3"
+            android:fillColor="#00000000" />
+
+        <!-- 三角形的主连线 -->
+        <path
+            android:pathData="M54,35 L32,73 M54,35 L76,73"
+            android:strokeColor="#146C2E"
+            android:strokeWidth="6"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:fillColor="#00000000" />
+
+        <!-- 顶部主节点 (深绿色) -->
+        <path
+            android:pathData="M54,35 m-12,0 a12,12 0,1 1,24 0 a12,12 0,1 1,-24 0"
+            android:fillColor="#146C2E" />
+
+        <!-- 顶部主节点内部的高光/镂空 (浅绿) -->
+        <path
+            android:pathData="M54,35 m-5,0 a5,5 0,1 1,10 0 a5,5 0,1 1,-10 0"
+            android:fillColor="#C4EED0"
+            android:fillAlpha="0.8" />
+
+        <!-- 左下角节点 (蓝色) -->
+        <path
+            android:pathData="M32,73 m-10,0 a10,10 0,1 1,20 0 a10,10 0,1 1,-20 0"
+            android:fillColor="#0B57D0" />
+
+        <!-- 右下角节点 (白色) -->
+        <path
+            android:pathData="M76,73 m-10,0 a10,10 0,1 1,20 0 a10,10 0,1 1,-20 0"
+            android:fillColor="#FFFFFF" />
+    </group>
 </vector>

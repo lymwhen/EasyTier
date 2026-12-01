@@ -956,6 +956,9 @@ fn upstream_browser_cookie(headers: &reqwest::header::HeaderMap) -> Option<Strin
         .map(str::trim)
         .filter(|part| !part.is_empty())
         .filter(|part| !part.starts_with("__et_router="))
+        // The proxy holds the authoritative auto-login session; a stale sysauth
+        // copy from the iframe would shadow a fresh one after re-login.
+        .filter(|part| !part.starts_with("sysauth"))
         .map(str::to_owned)
         .collect();
     (!cookies.is_empty()).then(|| cookies.join("; "))
@@ -1497,6 +1500,80 @@ fn is_html(resp: &reqwest::Response) -> bool {
         .unwrap_or(false)
 }
 
+const LOGIN_PAGE_SNIFF_LIMIT: u64 = 512 * 1024;
+
+// LuCI renders its login form with a `luci_username` field, so a 200 HTML page
+// containing it means the sysauth session held by the proxy has expired.
+fn is_login_page_html(bytes: &[u8]) -> bool {
+    bytes
+        .windows(b"luci_username".len())
+        .any(|window| window == b"luci_username")
+}
+
+fn collect_passthrough_headers(resp: &reqwest::Response) -> Vec<(String, String)> {
+    resp.headers()
+        .iter()
+        .filter(|(name, _)| {
+            let n = name.as_str().to_lowercase();
+            !matches!(
+                n.as_str(),
+                "transfer-encoding"
+                    | "connection"
+                    | "keep-alive"
+                    | "proxy-authenticate"
+                    | "proxy-authorization"
+                    | "te"
+                    | "trailer"
+                    | "upgrade"
+                    | "content-length"
+                    | "content-disposition"
+                    | "content-security-policy"
+                    | "content-security-policy-report-only"
+                    | "x-frame-options"
+                    | "x-content-type-options"
+                    | "cross-origin-embedder-policy"
+                    | "cross-origin-opener-policy"
+                    | "cross-origin-resource-policy"
+            )
+        })
+        .filter_map(|(name, value)| {
+            value
+                .to_str()
+                .ok()
+                .map(|v| (name.as_str().to_string(), v.to_string()))
+        })
+        .collect()
+}
+
+// Same contract as build_proxy_response but for an already-buffered body
+// (used by the login-page sniffing path in proxy_request).
+fn build_passthrough_response(
+    status: StatusCode,
+    headers: Vec<(String, String)>,
+    body: Bytes,
+    router_ip: &str,
+    router_id: &str,
+) -> Result<Response<ProxyBody>, hyper::Error> {
+    let mut builder = Response::builder()
+        .status(status)
+        .header("content-length", body.len().to_string())
+        .header("cross-origin-resource-policy", "cross-origin")
+        .header(
+            "set-cookie",
+            format!("__et_router={router_id}; Path=/; SameSite=Lax"),
+        )
+        .header("x-content-type-options", "nosniff");
+    for (name, value) in headers {
+        let value = if name.eq_ignore_ascii_case("location") {
+            rewrite_location(&value, router_ip)
+        } else {
+            value
+        };
+        builder = builder.header(name, value);
+    }
+    Ok(builder.body(full_proxy_body(body)).unwrap())
+}
+
 async fn proxy_request(
     req: Request<Incoming>,
     state: &std::sync::Arc<ProxyState>,
@@ -1652,6 +1729,54 @@ async fn proxy_request(
                 return build_proxy_response(retry_resp, &ctx, &router_id, &path, &method).await;
             }
             Err(e) => return build_error_response(&e.to_string()),
+        }
+    }
+
+    // LuCI serves its login page with HTTP 200 (no redirect) once the sysauth
+    // session expires while the page sits idle. Sniff small HTML GETs and
+    // transparently re-login once, so refresh and in-page navigation recover
+    // the session without ever showing the login form.
+    if !has_body && method == reqwest::Method::GET && is_html(&resp) {
+        let is_attachment = header_value(resp.headers(), "content-disposition")
+            .map(|v| v.to_ascii_lowercase().contains("attachment"))
+            .unwrap_or(false);
+        let within_sniff_limit =
+            content_length(resp.headers()).unwrap_or(0) <= LOGIN_PAGE_SNIFF_LIMIT;
+        if !is_attachment && within_sniff_limit {
+            let status = resp.status();
+            let headers = collect_passthrough_headers(&resp);
+            match resp.bytes().await {
+                Ok(bytes) => {
+                    if is_login_page_html(&bytes)
+                        && let Ok(new_cookie) =
+                            luci_login(&ctx.client, &ctx.router_ip, &ctx.username, &ctx.password)
+                                .await
+                    {
+                        *ctx.cookie.lock().await = new_cookie.clone();
+                        return match ctx
+                            .client
+                            .request(reqwest::Method::GET, &target_url)
+                            .header("Cookie", &new_cookie)
+                            .send()
+                            .await
+                        {
+                            Ok(retry_resp) => {
+                                build_proxy_response(retry_resp, &ctx, &router_id, &path, &method)
+                                    .await
+                            }
+                            Err(e) => build_error_response(&e.to_string()),
+                        };
+                    }
+                    return build_passthrough_response(
+                        status,
+                        headers,
+                        bytes,
+                        &ctx.router_ip,
+                        &router_id,
+                    );
+                }
+                Err(e) => return build_error_response(&e.to_string()),
+            }
         }
     }
 
@@ -1876,13 +2001,54 @@ async fn luci_proxy_start(
     } else {
         "lan"
     };
-    if let Some(handle) = PROXY.lock().unwrap().as_ref()
-        && let Some(ctx) = handle.state.router(&router_id)
-        && ctx.router_ip == router_ip
-        && *ctx.shared.last_path_type.lock().unwrap() == path_type
-    {
-        *handle.state.active_router_id.lock().unwrap() = router_id;
-        return Ok(format!("http://127.0.0.1:{}", handle.port));
+    // The proxy may already serve this exact router (the id hashes ip +
+    // credentials). Reuse it, but always auto-login again: the stored session
+    // expires while the page sits idle, and replaying the stale cookie would
+    // just show the LuCI login page again.
+    let reuse = {
+        let guard = PROXY.lock().unwrap();
+        guard.as_ref().and_then(|handle| {
+            handle
+                .state
+                .router(&router_id)
+                .filter(|ctx| {
+                    ctx.router_ip == router_ip
+                        && *ctx.shared.last_path_type.lock().unwrap() == path_type
+                })
+                .map(|ctx| {
+                    (
+                        handle.port,
+                        handle.state.clone(),
+                        std::sync::Arc::clone(&ctx),
+                    )
+                })
+        })
+    };
+    if let Some((port, state, old)) = reuse {
+        let client = build_proxy_client(&socks5_proxy)?;
+        if let Ok(cookie) = luci_login(&client, &router_ip, &username, &password).await {
+            let ctx = std::sync::Arc::new(ProxyCtx {
+                app: old.app.clone(),
+                client,
+                cookie: Mutex::new(cookie),
+                router_ip: router_ip.clone(),
+                username: username.clone(),
+                password: password.clone(),
+                shared: old.shared.clone(),
+                download_cache: std::sync::Mutex::new(HashMap::new()),
+                last_download: std::sync::Mutex::new(old.last_download.lock().unwrap().clone()),
+                download_dir: old.download_dir.clone(),
+            });
+            state
+                .routers
+                .write()
+                .unwrap()
+                .insert(router_id.clone(), ctx);
+        }
+        // On login failure keep the old context — proxy_request re-logs in
+        // on demand once the router is reachable again.
+        *state.active_router_id.lock().unwrap() = router_id;
+        return Ok(format!("http://127.0.0.1:{}", port));
     }
 
     let client = build_proxy_client(&socks5_proxy)?;

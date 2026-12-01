@@ -40,8 +40,9 @@ Detail: see `docs/project.md`（项目详细架构）。构建细节: `docs/本�
   文本必须换行（`pre-wrap` + `overflow-wrap: anywhere` + `word-break`），**不允许出现横向滚动条**。
 - 代码块**不靠注释凑行**（注释粘进配置会报错）；单行命令就用 `.md-hcard-code { min-height: 44px }` 保证块高度与复制钮不压字。
 - **警示块（`.md-hcard-warn`）里的代码同样是代码框**：必须包 `.md-hcard-cw` 并带右上复制钮，不能只放一个 `<pre>` 文本。
-- 代码框统一 `background: var(--pc-surface-high)` + `border: 1px solid var(--pc-outline-var)`（不要再用半透明灰，
-  放进橙色警示块会被吃掉看不出是代码）；复制钮同样用 surface-low + outline 描边，保证在任何容器里都成块。
+- 块状元素一律**无边框**，靠 M3 色调分层成块：抽屉内代码框用不透明 `background: var(--pc-surface-high)`（放进白卡片或橙色警示块
+  都清晰可辨）；复制钮用 surface-lowest 无描边。输入类（`.md-sheet-textarea`）无边框 + `overflow:hidden` + JS 高度自增
+  （`growSheetTextarea`），滚动条只允许出现在 `md-sheet-body` 一层。
   示例集/脚本/字段块另配 `.md-hcard-blk` 小标题说明用途。
 - UI 文案禁止出现 `devices.toml` / `routers.toml` / localStorage 键名等内部实现名，只说页面与入口
   （「电脑配置」「路由器配置」）；文件名只写在 README 与 docs 中。
@@ -56,6 +57,7 @@ All project documentation is in `docs/` directory:
 | `docs/CI全平台构建.md` | CI 全平台构建：Tag 推送触发、构建矩阵、Release Draft 发布 |
 | `docs/电脑性能监测功能.md` | PC 硬件性能监控：wol-agent API、前端图表渲染、Agent 部署指南 |
 | `docs/远程GUI启动.md` | 经 Windows 计划任务远程启动带 UI 程序的方案、脚本与实测 |
+| `docs/图标制作与替换.md` | App 图标制作规范（发给制图 agent）与 SVG 换装处理流程（tauri icon / 自适应图标 / icon.rgba） |
 
 > ⚠️ **文档同步规则**：每次在 `docs/` 目录下新增、删除或重命名 `.md` 文档，必须同步更新本索引表格。
 
@@ -80,7 +82,9 @@ All project documentation is in `docs/` directory:
 ## Build
 
 本地 Android 构建详见 [docs/本地Android构建.md](docs/本地Android构建.md)，本地构建 Android APK 时，必须严格按照此文档进行。
+- **本机（Windows）无 MSVC / VS Build Tools / gcc / Windows SDK**：禁止直接 `cargo check` / `cargo build`（含宿主机形式）验证 Rust，改动后的 Rust 编译验证唯一入口是 `script/build-android-windows.ps1`（流程与验收标准见 [docs/本地Android构建.md](docs/本地Android构建.md)）；严禁伪造 `wintun.dll`、`Packet.dll` 等打包资源或改动构建配置来绕过构建检查。
 CI 全平台构建详见 [docs/CI全平台构建.md](docs/CI全平台构建.md)。
+图标更换详见 [docs/图标制作与替换.md](docs/图标制作与替换.md)：制作规范在该文档第一节（可直接发给制图 agent），拿到 SVG 后按第二节流程处理。
 
 ## Key Architecture Decisions
 
