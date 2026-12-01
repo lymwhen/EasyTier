@@ -1650,7 +1650,11 @@ function doShutdown(w: WolDevice) {
     subtitle: locale.value === 'cn' ? '设备上未保存的工作可能会丢失。' : 'Unsaved work on this device may be lost.',
     okText: locale.value === 'cn' ? '关机' : 'Shut down',
     danger: true,
-    onOk: () => { void sendShutdown(w) },
+    onOk: () => {
+      // 确认后先收起面板：机器即将离线，停留在展开态没有意义
+      collapseDevicePanel(w)
+      void sendShutdown(w)
+    },
   })
 }
 
@@ -1712,19 +1716,26 @@ let longPressTimer: ReturnType<typeof setTimeout> | null = null
 let longPressStart: { x: number, y: number } | null = null
 let suppressNextDeviceClick = false
 
-const execLoading = reactive({
-  visible: false,
-  deviceName: '',
-  commandName: '',
-})
+type ExecStepState = 'waiting' | 'running' | 'done' | 'skipped'
 
-const execSheet = reactive({
+const execFlow = reactive({
   visible: false,
+  pane: 'confirm' as 'confirm' | 'progress' | 'result',
+  subtitle: '',
+  steps: [] as { name: string, state: ExecStepState, text: string }[],
   ok: false,
-  deviceName: '',
-  commandName: '',
-  text: '',
+  resultText: '',
+  runId: 0,
+  confirmIcon: 'bolt' as 'bolt' | 'dns' | 'power' | 'session',
+  confirmTitle: '',
+  confirmSubtitle: '',
+  confirmCode: '',
 })
+const execSheetEl = ref<HTMLElement | null>(null)
+const execPaneConfirm = ref<HTMLElement | null>(null)
+const execPaneProgress = ref<HTMLElement | null>(null)
+const execPaneResult = ref<HTMLElement | null>(null)
+let execRunContext: { w: SortedWolDevice, command: AppCommand } | null = null
 
 const commandManager = reactive({
   visible: false,
@@ -1732,6 +1743,7 @@ const commandManager = reactive({
   name: '',
   command: '',
   mode: 'INSTANT' as CommandMode,
+  session: false,
   editingIndex: -1,
   error: '',
 })
@@ -1832,51 +1844,186 @@ function stopActiveExecution() {
 }
 
 function finishExecution() {
-  execLoading.visible = false
   if (activeExecution)
     activeExecution.cancelled = true
   activeExecution = null
 }
 
+const execSleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms))
+
+function execActivePaneEl() {
+  return execFlow.pane === 'confirm' ? execPaneConfirm.value : execFlow.pane === 'progress' ? execPaneProgress.value : execPaneResult.value
+}
+
+function execChrome(sheet: HTMLElement) {
+  const cs = getComputedStyle(sheet)
+  const handle = sheet.querySelector('.md-sheet-handle') as HTMLElement | null
+  const mb = handle ? Number.parseFloat(getComputedStyle(handle).marginBottom) || 0 : 0
+  return (Number.parseFloat(cs.paddingTop) || 0) + (Number.parseFloat(cs.paddingBottom) || 0) + (handle?.offsetHeight || 0) + mb
+}
+
+function execLayout(animate: boolean) {
+  const sheet = execSheetEl.value
+  if (!sheet)
+    return
+  const panes = [execPaneConfirm.value, execPaneProgress.value, execPaneResult.value]
+  const el = execActivePaneEl()
+  const chrome = execChrome(sheet)
+  const cap = window.innerHeight * 0.82
+  let targetH = sheet.offsetHeight
+  for (const p of panes) {
+    if (p && p !== el) {
+      p.style.maxHeight = ''
+      p.style.overflowY = ''
+    }
+  }
+  if (el) {
+    let natural = chrome + el.offsetHeight
+    if (natural > cap) {
+      el.style.maxHeight = `${Math.max(cap - chrome, 80)}px`
+      el.style.overflowY = 'auto'
+      natural = cap
+    }
+    else {
+      el.style.maxHeight = ''
+      el.style.overflowY = ''
+    }
+    targetH = Math.max(natural, 96)
+  }
+  const oldH = sheet.offsetHeight
+  if (!animate) {
+    sheet.style.transition = 'none'
+    sheet.style.height = `${targetH}px`
+    void sheet.offsetHeight
+    return
+  }
+  sheet.style.transition = 'none'
+  sheet.style.height = `${oldH}px`
+  void sheet.offsetHeight
+  requestAnimationFrame(() => {
+    sheet.style.transition = 'height 0.45s cubic-bezier(0.2, 0, 0, 1)'
+    sheet.style.height = `${targetH}px`
+  })
+}
+
+function setExecPane(pane: 'confirm' | 'progress' | 'result') {
+  execFlow.pane = pane
+  nextTick(() => execLayout(true))
+}
+function stepSet(index: number, state: ExecStepState, text: string) {
+  const step = execFlow.steps[index]
+  if (step) {
+    step.state = state
+    step.text = text
+  }
+}
+
+function openExecFlow(pane: 'confirm' | 'progress' | 'result') {
+  execFlow.pane = pane
+  execFlow.visible = true
+  nextTick(() => execLayout(false))
+}
+
+// 确认段的会话上下文是抽屉打开后才异步补齐的，文案变长会让底部按钮被挤出
+// 固定高度的面板，因此内容变化时必须重新测量并做高度形变动画。
+watch(
+  () => [execFlow.confirmTitle, execFlow.confirmSubtitle, execFlow.confirmCode],
+  () => {
+    if (execFlow.visible && execFlow.pane === 'confirm')
+      nextTick(() => execLayout(true))
+  },
+)
+
+function closeExecFlow() {
+  if (execFlow.pane === 'progress')
+    return
+  stopActiveExecution()
+  finishExecution()
+  execFlow.visible = false
+  execRunContext = null
+}
+
 function cancelCommandExecution() {
   stopActiveExecution()
   finishExecution()
+  execFlow.ok = false
+  execFlow.resultText = locale.value === 'cn'
+    ? '已取消：轮询与后续动作已停止；电脑上已开始的任务不会被中断。'
+    : 'Cancelled. Polling and follow-up steps stopped; tasks already running on the PC are left untouched.'
+  setExecPane('result')
 }
 
-function openExecSheet(ok: boolean, deviceName: string, commandName: string, text: string) {
-  execSheet.ok = ok
-  execSheet.deviceName = deviceName
-  execSheet.commandName = commandName
-  execSheet.text = text
-  execSheet.visible = true
-}
-
-async function copyExecSheet() {
-  await writeText(execSheet.text)
+async function copyExecResult() {
+  await writeText(execFlow.resultText)
   showSnack(tt('copied'))
 }
 
 async function runAgentCommand(w: SortedWolDevice, command: AppCommand) {
   if (activeExecution)
     return
+  const cn = locale.value === 'cn'
+  execFlow.subtitle = cn ? `在 ${w.name} 上执行 ${command.name}` : `${command.name} on ${w.name}`
+  const twoStep = command.session === true
+  const stepRun: { name: string, state: ExecStepState, text: string } = { name: cn ? '执行命令' : 'Run command', state: 'running', text: cn ? '正在执行...' : 'Running...' }
+  const stepSession: { name: string, state: ExecStepState, text: string } = { name: cn ? '创建用户会话' : 'Create user session', state: 'running', text: cn ? '正在检测现有会话...' : 'Checking sessions...' }
+  const stepWait: { name: string, state: ExecStepState, text: string } = { name: cn ? '执行命令' : 'Run command', state: 'waiting', text: cn ? '等待上一步完成...' : 'Waiting for previous step...' }
+  execFlow.steps = twoStep ? [stepSession, stepWait] : [stepRun]
+  if (execFlow.visible)
+    setExecPane('progress')
+  else
+    openExecFlow('progress')
+
+  const execution: CommandExecution = { cancelled: false, requestId: null, timer: null }
+  activeExecution = execution
+  execFlow.runId++
+
+  const finishToResult = (ok: boolean, text: string) => {
+    finishExecution()
+    execFlow.ok = ok
+    execFlow.resultText = text
+    if (ok) {
+      for (const s of execFlow.steps) {
+        if (s.state === 'running' || s.state === 'waiting') {
+          s.state = 'done'
+          s.text = cn ? '执行成功' : 'Done'
+        }
+      }
+    }
+    const dwell = ok ? 1000 : 300
+    setTimeout(() => {
+      if (execFlow.visible && execFlow.pane === 'progress')
+        setExecPane('result')
+    }, dwell)
+  }
+
   let request: ReturnType<typeof commandAgentRequest>
   try {
     request = commandAgentRequest(w.deviceId)
   }
   catch (e: any) {
-    showSnack(cleanErr(e), 'error', 4500)
+    finishToResult(false, cleanErr(e))
     return
   }
-  const execution: CommandExecution = { cancelled: false, requestId: null, timer: null }
-  activeExecution = execution
-  execLoading.deviceName = w.name
-  execLoading.commandName = command.name
-  execLoading.visible = true
 
   const longRunning = command.mode === 'LONG_RUNNING'
   const startedAt = Date.now()
   let taskId = ''
   let lastError = ''
+
+  if (twoStep) {
+    const outcome = await ensureSessionStep(w, execution)
+    if (execution.cancelled)
+      return
+    if (outcome.error) {
+      finishToResult(false, outcome.error)
+      return
+    }
+    stepSet(0, outcome.skipped ? 'skipped' : 'done', outcome.skipped ? (cn ? '会话已存在，跳过' : 'Session exists, skipped') : (cn ? '会话已就绪' : 'Session ready'))
+    stepSet(1, 'running', cn ? '正在执行...' : 'Running...')
+    await execSleep(800)
+    if (execution.cancelled)
+      return
+  }
 
   const schedule = () => {
     if (execution !== activeExecution || execution.cancelled)
@@ -1902,21 +2049,14 @@ async function runAgentCommand(w: SortedWolDevice, command: AppCommand) {
       if (!taskId && result.taskId)
         taskId = result.taskId
       if (result.status === 'SUCCESS') {
-        finishExecution()
-        if (longRunning) {
-          showSnack(locale.value === 'cn' ? '命令已成功在后台启动' : 'Command started successfully in the background', 'success')
-        }
-        else {
-          openExecSheet(true, w.name, command.name, result.output || (locale.value === 'cn' ? '（无输出）' : '(no output)'))
-        }
+        if (longRunning)
+          finishToResult(true, cn ? '命令已成功在后台启动' : 'Command started successfully in the background')
+        else
+          finishToResult(true, result.output || (cn ? '（无输出）' : '(no output)'))
         return
       }
       if (result.status === 'FAILED') {
-        finishExecution()
-        const reason = result.error || (locale.value === 'cn' ? '未知错误' : 'unknown error')
-        if (longRunning)
-          showSnack(reason, 'error', 5000)
-        else openExecSheet(false, w.name, command.name, reason)
+        finishToResult(false, result.error || (cn ? '未知错误' : 'unknown error'))
         return
       }
       lastError = ''
@@ -1926,8 +2066,7 @@ async function runAgentCommand(w: SortedWolDevice, command: AppCommand) {
         return
       execution.requestId = null
       if (e?.status === 401) {
-        finishExecution()
-        showSnack(tt('commandAuthFailed'), 'error', 5000)
+        finishToResult(false, tt('commandAuthFailed'))
         return
       }
       lastError = cleanErr(e)
@@ -1936,28 +2075,79 @@ async function runAgentCommand(w: SortedWolDevice, command: AppCommand) {
     if (longRunning) {
       // No FAILED within the 5s window counts as a successful background start.
       if (elapsed >= 5000) {
-        finishExecution()
         if (!taskId && lastError)
-          showSnack(lastError, 'error', 5000)
-        else showSnack(locale.value === 'cn' ? '命令已成功在后台启动' : 'Command started successfully in the background', 'success')
+          finishToResult(false, lastError)
+        else
+          finishToResult(true, cn ? '命令已成功在后台启动' : 'Command started successfully in the background')
         return
       }
       schedule()
       return
     }
     if (elapsed >= 30000) {
-      finishExecution()
-      showSnack(
-        lastError || (locale.value === 'cn' ? '命令执行超时（30 秒），已停止轮询' : 'Command execution timed out (30s), polling stopped'),
-        'error',
-        5000,
-      )
+      finishToResult(false, lastError || (cn ? '命令执行超时（30 秒），已停止轮询' : 'Command execution timed out (30s), polling stopped'))
       return
     }
     schedule()
   }
 
   void tick()
+}
+
+async function ensureSessionStep(w: SortedWolDevice, execution: CommandExecution): Promise<{ error?: string, skipped?: boolean }> {
+  const cn = locale.value === 'cn'
+  const user = w.rdp_user?.trim() || ''
+  if (!user)
+    return { error: tt('rdpCredsRequired') }
+  const rtoken = findRouterEntry(w.router_ip)?.rtoken?.trim() || ''
+  if (!rtoken)
+    return { error: tt('rtokenRequired') }
+  let snapshot: AgentSessionSnapshot | undefined
+  try {
+    snapshot = await agentSessionSnapshot(w)
+  }
+  catch {
+    snapshot = undefined
+  }
+  if (execution.cancelled)
+    return { error: '' }
+  if (snapshot && userSessions(snapshot, user).length > 0)
+    return { skipped: true }
+  stepSet(0, 'running', cn ? '正在创建会话...' : 'Creating session...')
+  try {
+    const res = await httpRequest({
+      method: 'POST',
+      url: `http://${w.router_ip}/cgi-bin/rapi/v1/session/create`,
+      proxy: getSocks5Proxy(),
+      timeoutSecs: 8,
+      headers: { 'Authorization': `Bearer ${rtoken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ip: w.ip, user, pass: w.rdp_password ?? '', wait: 0 }),
+    })
+    if (res.status === 401)
+      return { error: tt('commandAuthFailed') }
+    if (res.status < 200 || res.status >= 300)
+      return { error: `HTTP ${res.status}` }
+    const data = res.body ? JSON.parse(res.body) : {}
+    if (data.success !== true)
+      return { error: data.message || tt('sessionCreateFailed') }
+  }
+  catch (e: any) {
+    return { error: cleanErr(e) }
+  }
+  if (execution.cancelled)
+    return { error: '' }
+  stepSet(0, 'running', cn ? '等待会话就绪...' : 'Waiting for session...')
+  for (let i = 0; i < 10; i++) {
+    await execSleep(2000)
+    if (execution.cancelled)
+      return { error: '' }
+    try {
+      if (userSessions(await agentSessionSnapshot(w), user).length > 0)
+        return {}
+    }
+    catch { /* transient; keep polling */ }
+  }
+  return { error: tt('sessionCreateTimeout') }
 }
 
 function startDeviceLongPress(event: PointerEvent, w: SortedWolDevice) {
@@ -2005,16 +2195,65 @@ function onDeviceHeadClick(w: SortedWolDevice) {
 }
 
 function confirmRunCommand(w: SortedWolDevice, command: AppCommand) {
-  askConfirm({
-    iconKind: command.mode === 'LONG_RUNNING' ? 'dns' : 'bolt',
-    title: locale.value === 'cn' ? `在 ${w.name} 上执行「${command.name}」？` : `Run “${command.name}” on ${w.name}?`,
-    subtitle: command.mode === 'LONG_RUNNING'
-      ? (locale.value === 'cn' ? '命令将在电脑上后台长期运行，可在“后台任务”中查看或停止' : 'The command keeps running in the background; view or stop it under Background tasks')
-      : (locale.value === 'cn' ? '命令将在电脑上立即执行，完成后显示输出' : 'The command runs immediately; the output is shown when it finishes'),
-    code: command.command,
-    okText: locale.value === 'cn' ? '执行' : 'Run',
-    onOk: () => { void runAgentCommand(w, command) },
-  })
+  if (activeExecution || execFlow.visible)
+    return
+  execRunContext = { w, command }
+  const cn = locale.value === 'cn'
+  const long = command.mode === 'LONG_RUNNING'
+  execFlow.confirmIcon = long ? 'dns' : 'bolt'
+  execFlow.confirmTitle = cn
+    ? `在 ${w.name} 上执行「${command.name}」？`
+    : `Run “${command.name}” on ${w.name}?`
+  execFlow.confirmSubtitle = long
+    ? (cn ? '命令将在电脑上后台长期运行，可在“后台任务”中查看或停止' : 'The command keeps running in the background; view or stop it under Background tasks')
+    : (cn ? '命令将在电脑上立即执行，完成后显示输出' : 'The command runs immediately; the output is shown when it finishes')
+  execFlow.confirmCode = command.command
+  openExecFlow('confirm')
+  if (command.session === true)
+    void enrichExecConfirm(w)
+}
+
+// Enrich the confirm pane with live session context (never blocks the drawer).
+async function enrichExecConfirm(w: SortedWolDevice) {
+  const cn = locale.value === 'cn'
+  const user = w.rdp_user?.trim() || ''
+  let snapshot: AgentSessionSnapshot | undefined
+  try {
+    snapshot = await agentSessionSnapshot(w)
+  }
+  catch {
+    snapshot = undefined
+  }
+  if (!execRunContext || execRunContext.w.deviceId !== w.deviceId || execFlow.pane !== 'confirm')
+    return
+  if (!user) {
+    execFlow.confirmSubtitle += cn ? '设备未配置 rdp_user，将无法创建会话。' : ' (no rdp_user configured — session step will fail)'
+    return
+  }
+  if (snapshot && userSessions(snapshot, user).length > 0) {
+    execFlow.confirmSubtitle = cn
+      ? `${user} 的桌面会话已存在，将跳过创建直接执行。`
+      : `A desktop session for ${user} already exists — the session step will be skipped.`
+    return
+  }
+  const others = snapshot ? otherUserNames(snapshot, user) : []
+  if (others.length) {
+    execFlow.confirmSubtitle += cn
+      ? `注意：当前登录的是 ${others.join('、')}，创建会话会断开对方会话（其进程不结束，单会话系统才适用）。`
+      : ` Note: ${others.join(', ')} is signed in; creating the session disconnects them (their processes keep running, single-session hosts only).`
+  }
+  else {
+    execFlow.confirmSubtitle += cn
+      ? '将先通过路由器代理静默 RDP 登录创建用户会话，再执行命令。'
+      : ' A user session is created first via the router agent (silent RDP login), then the command runs.'
+  }
+}
+
+function acceptExecConfirm() {
+  const ctx = execRunContext
+  if (!ctx)
+    return
+  void runAgentCommand(ctx.w, ctx.command)
 }
 
 const managerDevice = computed(() =>
@@ -2023,7 +2262,7 @@ const managerDevice = computed(() =>
 const managerCommands = computed<AppCommand[]>(() => managerDevice.value?.commands ?? [])
 
 function toRawCommandList(list: AppCommand[]): RawTomlCommand[] {
-  return list.map(item => ({ name: item.name, command: item.command, mode: item.mode }))
+  return list.map(item => ({ name: item.name, command: item.command, mode: item.mode, session: item.session }))
 }
 
 function commitManagerCommands(list: RawTomlCommand[]) {
@@ -2043,7 +2282,7 @@ function managerFormValid() {
 }
 
 const managerDirty = computed(() =>
-  commandManager.name !== '' || commandManager.command !== '' || commandManager.mode !== 'INSTANT',
+  commandManager.name !== '' || commandManager.command !== '' || commandManager.mode !== 'INSTANT' || commandManager.session !== false,
 )
 
 function resetManagerForm() {
@@ -2051,6 +2290,7 @@ function resetManagerForm() {
   commandManager.name = ''
   commandManager.command = ''
   commandManager.mode = 'INSTANT'
+  commandManager.session = false
   commandManager.error = ''
 }
 
@@ -2191,6 +2431,7 @@ function startEditCommand(command: AppCommand, index: number) {
   commandManager.name = command.name
   commandManager.command = command.command
   commandManager.mode = command.mode
+  commandManager.session = command.session === true
   commandManager.error = ''
 }
 
@@ -2201,12 +2442,13 @@ function submitManagerCommand() {
     name: commandManager.name.trim(),
     command: commandManager.command.trim(),
     mode: commandManager.mode,
+    session: commandManager.session,
   }
   const current = managerCommands.value
   const list = commandManager.editingIndex >= 0
     ? current.map((item, idx) => (idx === commandManager.editingIndex
         ? entry
-        : { name: item.name, command: item.command, mode: item.mode }))
+        : { name: item.name, command: item.command, mode: item.mode, session: item.session }))
     : [...toRawCommandList(current), entry]
   commitManagerCommands(list)
   if (!commandManager.error) {
@@ -2218,7 +2460,7 @@ function submitManagerCommand() {
 function deleteManagerCommand(index: number) {
   const list = managerCommands.value
     .filter((_, idx) => idx !== index)
-    .map(item => ({ name: item.name, command: item.command, mode: item.mode }))
+    .map(item => ({ name: item.name, command: item.command, mode: item.mode, session: item.session }))
   if (commandManager.editingIndex === index)
     resetManagerForm()
   else if (commandManager.editingIndex > index)
@@ -3527,12 +3769,244 @@ function growSheetTextarea(el: any) {
   el.style.height = `${el.scrollHeight + 2}px`
 }
 
+const SHEET_DISMISS_MS = 220
+const SHEET_SNAP_MS = 300
+
+const SHEET_DRAG_INTERACTIVE = 'button, a, input, textarea, select, summary, label, pre, [role="button"], [role="tab"], [role="switch"], [contenteditable="true"], [data-no-drag]'
+const SHEET_DRAG_CLAIM_PX = 8
+/* 起点落在滚动容器里时多让一点行程，避免“刚想滚列表就掉抽屉” */
+const SHEET_DRAG_HOST_PX = 14
+const SHEET_DRAG_SLOP_PX = 10
+
+// 命中链上最近的“自己会滚”的容器（含抽屉根本身，例如二次确认卡片 overflow:auto）
+function sheetScrollHost(from: Element | null, root: HTMLElement): HTMLElement | null {
+  let n = from as HTMLElement | null
+  while (n) {
+    if (n.scrollHeight > n.clientHeight + 1) {
+      const oy = getComputedStyle(n).overflowY
+      if (oy === 'auto' || oy === 'scroll')
+        return n
+    }
+    if (n === root)
+      return null
+    n = n.parentElement
+  }
+  return null
+}
+
+/*
+ * 抽屉下拉关闭：手柄仍是“保证可抓”的区域，其余面板区域（标题、正文、卡片
+ * 间距、背景）统一委托给面板根节点。命中按钮/输入框/标签等自带交互的元素时
+ * 完全不介入；命中滚动容器时，只有它停在顶部才接管，列表真滚起来立刻交还。
+ */
+const vSheetDrag = {
+  mounted(el: HTMLElement, binding: { value?: { close?: () => void, canClose?: () => boolean } }) {
+    const sheet = el.closest('.md-sheet, .cmd-confirm-card') as HTMLElement | null
+    if (!sheet)
+      return
+    const handler = binding.value
+    const seen = new WeakSet<PointerEvent>()
+    const isClosable = () => !!handler?.close && (handler.canClose ? handler.canClose() : true)
+    let pid = -1
+    let startY = 0
+    let startX = 0
+    let dy = 0
+    let pending = false
+    let claimed = false
+    let fromHandle = false
+    let host: HTMLElement | null = null
+    let lastY = 0
+    let lastT = 0
+    let velocity = 0
+    let scrim: HTMLElement | null = null
+    let scrimBase = 1
+
+    const drop = () => {
+      pending = false
+      claimed = false
+      host = null
+      pid = -1
+      sheet.classList.remove('sheet-dragging')
+    }
+
+    const onDown = (e: PointerEvent, handleZone: boolean) => {
+      if (seen.has(e) || (e.pointerType === 'mouse' && e.button !== 0))
+        return
+      seen.add(e)
+      const t = e.target as Element | null
+      if (!handleZone && t?.closest(SHEET_DRAG_INTERACTIVE))
+        return
+      const h = sheetScrollHost(t, sheet)
+      if (h && h.scrollTop > 0)
+        return
+      fromHandle = handleZone
+      host = h
+      pending = true
+      claimed = false
+      pid = e.pointerId
+      startY = e.clientY
+      startX = e.clientX
+      dy = 0
+      lastY = e.clientY
+      lastT = e.timeStamp
+      velocity = 0
+      scrim = sheet.closest('.md-sheet-scrim, .cmd-confirm-scrim') as HTMLElement | null
+      scrimBase = Math.max(sheet.offsetHeight, 1)
+      sheet.style.transition = 'none'
+      sheet.style.willChange = 'transform'
+      if (scrim)
+        scrim.style.transition = 'none'
+      if (handleZone)
+        e.preventDefault()
+    }
+
+    const claim = () => {
+      claimed = true
+      sheet.classList.add('sheet-dragging')
+      if (pid >= 0 && sheet.setPointerCapture)
+        sheet.setPointerCapture(pid)
+    }
+
+    const finish = (closing: boolean) => {
+      const h = sheet.offsetHeight
+      const moved = dy
+      drop()
+      if (closing) {
+        sheet.style.transition = `transform ${SHEET_DISMISS_MS}ms cubic-bezier(0.4, 0, 1, 1)`
+        sheet.style.transform = `translateY(${h + 24}px)`
+        if (scrim) {
+          scrim.style.transition = `opacity ${SHEET_DISMISS_MS}ms ease`
+          scrim.style.opacity = '0'
+        }
+        setTimeout(() => handler?.close?.(), SHEET_DISMISS_MS)
+      }
+      else if (moved) {
+        sheet.style.transition = `transform ${SHEET_SNAP_MS}ms cubic-bezier(0.05, 0.7, 0.1, 1)`
+        sheet.style.transform = ''
+        if (scrim) {
+          scrim.style.transition = `opacity ${SHEET_SNAP_MS}ms ease`
+          scrim.style.opacity = ''
+        }
+      }
+      else {
+        sheet.style.transition = ''
+        if (scrim) {
+          scrim.style.transition = ''
+          scrim.style.opacity = ''
+        }
+      }
+      setTimeout(() => {
+        sheet.style.willChange = ''
+        if (scrim)
+          scrim.style.willChange = ''
+        scrim = null
+      }, SHEET_SNAP_MS)
+    }
+
+    const onMove = (e: PointerEvent) => {
+      if (!pending || e.pointerId !== pid)
+        return
+      const rawY = e.clientY - startY
+      const rawX = e.clientX - startX
+      if (!claimed) {
+        if (fromHandle) {
+          if (Math.abs(rawY) < 1)
+            return
+          claim()
+        }
+        else {
+          if (rawY < -SHEET_DRAG_SLOP_PX || Math.abs(rawX) > Math.abs(rawY) + SHEET_DRAG_SLOP_PX) {
+            drop()
+            return
+          }
+          if (rawY < (host ? SHEET_DRAG_HOST_PX : SHEET_DRAG_CLAIM_PX))
+            return
+          // 浏览器接管滚动时不会继续发 move（而是 pointercancel）：能走到这里
+          // 说明顶部列表没有真的滚起来，此时接管成抽屉位移
+          claim()
+        }
+      }
+      if (host && host.scrollTop > 0) {
+        finish(false)
+        return
+      }
+      const moved = Math.max(0, rawY)
+      // 可关闭的抽屉完全跟手；不可关闭的（命令执行过程）给出橡皮筋阻力后弹回
+      dy = isClosable() ? moved : Math.min(moved * 0.35, 44)
+      const dt = Math.max(1, e.timeStamp - lastT)
+      velocity = (e.clientY - lastY) / dt * 1000
+      lastY = e.clientY
+      lastT = e.timeStamp
+      sheet.style.transform = `translateY(${dy}px)`
+      if (scrim)
+        scrim.style.opacity = `${Math.max(0.45, 1 - (dy / scrimBase) * 0.55)}`
+    }
+
+    // 与 pointermove 双轨认领：不同 WebView 里 touchmove / pointermove 的先后
+    // 顺序不一致，任一条先到都要能在滚动被浏览器接管前抢下手势
+    const onTouchMove = (e: TouchEvent) => {
+      if (!pending || fromHandle)
+        return
+      const t = e.touches[0]
+      if (!t)
+        return
+      const rawY = t.clientY - startY
+      const rawX = t.clientX - startX
+      if (!claimed) {
+        if (rawY < (host ? SHEET_DRAG_HOST_PX : SHEET_DRAG_CLAIM_PX))
+          return
+        if (Math.abs(rawX) > Math.abs(rawY) + SHEET_DRAG_SLOP_PX) {
+          drop()
+          return
+        }
+        claim()
+      }
+      if (e.cancelable)
+        e.preventDefault()
+    }
+
+    const onUp = (e: PointerEvent) => {
+      if (!pending || e.pointerId !== pid)
+        return
+      const h = sheet.offsetHeight
+      finish(claimed && isClosable() && (dy > Math.min(120, h * 0.3) || velocity > 450))
+    }
+
+    const onCancel = () => {
+      if (pending)
+        finish(false)
+    }
+
+    sheet.addEventListener('pointerdown', (e: PointerEvent) => onDown(e, false))
+    el.addEventListener('pointerdown', (e: PointerEvent) => onDown(e, true))
+    sheet.addEventListener('pointermove', onMove)
+    sheet.addEventListener('pointerup', onUp)
+    sheet.addEventListener('pointercancel', onCancel)
+    sheet.addEventListener('touchmove', onTouchMove, { passive: false, capture: true })
+  },
+}
+
+/* Esc：按 z-index 从最上层往下关；执行流在进度段由 closeExecFlow 自行拒绝 */
 function onSheetEsc(e: KeyboardEvent) {
   if (e.key !== 'Escape')
     return
-  for (const flag of [showImportConfirm, showDeleteConfirm, showImportDlg, showHelpDlg, showAboutDlg, showLuciEditor, showNetEditor, showWolEditor]) {
-    if (flag.value) {
-      flag.value = false
+  const closers: Array<{ isOpen: () => boolean, close: () => void }> = [
+    { isOpen: () => actionConfirm.visible, close: () => closeActionConfirm() },
+    { isOpen: () => execFlow.visible, close: () => closeExecFlow() },
+    { isOpen: () => tasksSheet.visible, close: () => closeTasksSheet() },
+    { isOpen: () => commandManager.visible, close: () => { commandManager.visible = false } },
+    { isOpen: () => showImportConfirm.value, close: () => { showImportConfirm.value = false } },
+    { isOpen: () => showDeleteConfirm.value, close: () => { showDeleteConfirm.value = false } },
+    { isOpen: () => showImportDlg.value, close: () => { showImportDlg.value = false } },
+    { isOpen: () => showHelpDlg.value, close: () => { showHelpDlg.value = false } },
+    { isOpen: () => showAboutDlg.value, close: () => { showAboutDlg.value = false } },
+    { isOpen: () => showLuciEditor.value, close: () => { showLuciEditor.value = false } },
+    { isOpen: () => showNetEditor.value, close: () => { showNetEditor.value = false } },
+    { isOpen: () => showWolEditor.value, close: () => { showWolEditor.value = false } },
+  ]
+  for (const c of closers) {
+    if (c.isOpen()) {
+      c.close()
       return
     }
   }
@@ -4742,16 +5216,13 @@ onUnmounted(() => {
     <!-- ==================== Dialogs ==================== -->
     <div v-if="showWolEditor" class="md-sheet-scrim" @click.self="showWolEditor = false">
       <div class="md-sheet" role="dialog" aria-modal="true" :aria-label="tt('editDevicesToml')">
-        <div class="md-sheet-handle" aria-hidden="true" />
+        <div v-sheet-drag="{ close: () => showWolEditor = false }" class="md-sheet-handle" aria-hidden="true" />
         <div class="md-sheet-head">
           <div class="md-sheet-titles">
             <div class="md-sheet-title">
               {{ tt('editDevicesToml') }}
             </div>
           </div>
-          <button class="pc-icon-btn" type="button" :aria-label="tt('close')" @click="showWolEditor = false">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" /></svg>
-          </button>
         </div>
         <div class="md-sheet-body">
           <div class="md-sheet-field">
@@ -4775,16 +5246,13 @@ onUnmounted(() => {
 
     <div v-if="showNetEditor" class="md-sheet-scrim" @click.self="showNetEditor = false">
       <div class="md-sheet" role="dialog" aria-modal="true" :aria-label="tt('editConfigDialog')">
-        <div class="md-sheet-handle" aria-hidden="true" />
+        <div v-sheet-drag="{ close: () => showNetEditor = false }" class="md-sheet-handle" aria-hidden="true" />
         <div class="md-sheet-head">
           <div class="md-sheet-titles">
             <div class="md-sheet-title">
               {{ tt('editConfigDialog') }}
             </div>
           </div>
-          <button class="pc-icon-btn" type="button" :aria-label="tt('close')" @click="showNetEditor = false">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" /></svg>
-          </button>
         </div>
         <div class="md-sheet-body">
           <div class="md-sheet-field">
@@ -4809,16 +5277,13 @@ onUnmounted(() => {
     <!-- LuCI Router Config Editor -->
     <div v-if="showLuciEditor" class="md-sheet-scrim" @click.self="showLuciEditor = false">
       <div class="md-sheet" role="dialog" aria-modal="true" :aria-label="tt('editRoutersToml')">
-        <div class="md-sheet-handle" aria-hidden="true" />
+        <div v-sheet-drag="{ close: () => showLuciEditor = false }" class="md-sheet-handle" aria-hidden="true" />
         <div class="md-sheet-head">
           <div class="md-sheet-titles">
             <div class="md-sheet-title">
               {{ tt('editRoutersToml') }}
             </div>
           </div>
-          <button class="pc-icon-btn" type="button" :aria-label="tt('close')" @click="showLuciEditor = false">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" /></svg>
-          </button>
         </div>
         <div class="md-sheet-body">
           <div class="md-sheet-field">
@@ -4840,58 +5305,92 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <!-- Command execution loading overlay (always cancellable) -->
-    <div v-if="execLoading.visible" class="exec-overlay sl" role="dialog" aria-modal="true" :aria-label="locale === 'cn' ? '命令执行中' : 'Command running'">
-      <div class="exec-card">
-        <svg class="pc-busy-spinner" width="36" height="36" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 4V2A10 10 0 0 0 2 12h2a8 8 0 0 1 8-8z" /></svg>
-        <div class="exec-title">
-          {{ locale === 'cn' ? '正在执行命令' : 'Running command' }}
-        </div>
-        <div class="exec-name">
-          {{ execLoading.commandName }}
-        </div>
-        <div class="exec-device">
-          {{ locale === 'cn' ? `在 ${execLoading.deviceName} 上` : `on ${execLoading.deviceName}` }}
-        </div>
-        <button class="md-dlg-btn" type="button" @click="cancelCommandExecution">
-          {{ locale === 'cn' ? '取消' : 'Cancel' }}
-        </button>
-        <div class="exec-hint">
-          {{ locale === 'cn' ? '取消仅停止轮询，不会中断电脑端已开始的执行' : 'Cancel only stops polling; the PC keeps running the command' }}
-        </div>
-      </div>
-    </div>
-
-    <!-- Command result bottom sheet -->
-    <div v-if="execSheet.visible" class="md-sheet-scrim" @click.self="execSheet.visible = false">
-      <div class="md-sheet" role="dialog" aria-modal="true">
-        <div class="md-sheet-handle" aria-hidden="true" />
-        <div class="md-sheet-head">
-          <span class="md-sheet-dot" :class="execSheet.ok ? 'md-sheet-dot-ok' : 'md-sheet-dot-err'" aria-hidden="true" />
-          <div class="md-sheet-titles">
-            <div class="md-sheet-title">
-              {{ execSheet.ok ? (locale === 'cn' ? '执行成功' : 'Completed successfully') : (locale === 'cn' ? '执行失败' : 'Execution failed') }}
-            </div>
-            <div class="md-sheet-sub">
-              {{ execSheet.commandName }} · {{ execSheet.deviceName }}
+    <!-- Command execution flow drawer: confirm -> progress -> result -->
+    <div v-if="execFlow.visible" class="md-sheet-scrim" @click.self="closeExecFlow">
+      <div ref="execSheetEl" class="md-sheet exec-flow-sheet" role="dialog" aria-modal="true">
+        <div v-sheet-drag="{ close: closeExecFlow, canClose: () => execFlow.pane !== 'progress' }" class="md-sheet-handle" aria-hidden="true" />
+        <div class="exec-flow-track" :class="`exec-at-${execFlow.pane}`">
+          <div ref="execPaneConfirm" class="exec-flow-pane">
+            <span class="exec-confirm-icon" aria-hidden="true">
+              <svg v-if="execFlow.confirmIcon === 'power'" width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><path d="M13 3h-2v10h2V3zm4.83 2.17-1.42 1.42C17.99 7.86 19 9.81 19 12c0 3.87-3.13 7-7 7s-7-3.13-7-7c0-2.19 1.01-4.14 2.58-5.42L6.17 5.17C4.23 6.82 3 9.26 3 12c0 4.97 4.03 9 9 9s9-4.03 9-9c0-2.74-1.23-5.18-3.17-6.83z" /></svg>
+              <svg v-else-if="execFlow.confirmIcon === 'dns'" width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><path d="M7.5 6q-.625 0-1.062.438T6 7.5t.438 1.063T7.5 9t1.063-.437T9 7.5t-.437-1.062T7.5 6m0 10q-.625 0-1.062.438T6 17.5t.438 1.063T7.5 19t1.063-.437T9 17.5t-.437-1.062T7.5 16M4 3h16q.425 0 .713.288T21 4v7q0 .425-.288.713T20 12H4q-.425 0-.712-.288T3 11V4q0-.425.288-.712T4 3m0 10h16q.425 0 .713.288T21 14v7q0 .425-.288.713T20 22H4q-.425 0-.712-.288T3 21v-7q0-.425.288-.712T4 13" /></svg>
+              <svg v-else-if="execFlow.confirmIcon === 'session'" width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><path d="M13 21q-.425 0-.712-.288T12 20t.288-.712T13 19h6V5h-6q-.425 0-.712-.288T12 4t.288-.712T13 3h6q.825 0 1.413.588T21 5v14q0 .825-.587 1.413T19 21zm-1.825-8H4q-.425 0-.712-.288T3 12t.288-.712T4 11h7.175L9.3 9.125q-.275-.275-.275-.675t.275-.7t.7-.313t.725.288L14.3 11.3q.3.3.3.7t-.3.7l-3.575 3.575q-.3.3-.712.288T9.3 16.25q-.275-.3-.262-.712t.287-.688z" /></svg>
+              <svg v-else width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><path d="M9 15H5.9q-.6 0-.888-.537t.063-1.038l7.475-10.75q.25-.35.65-.487t.825.012t.625.525t.15.8L14 10h3.875q.65 0 .913.575t-.163 1.075L10.4 21.5q-.275.325-.675.425t-.775-.075t-.587-.537t-.163-.788z" /></svg>
+            </span>
+            <h3 class="exec-confirm-title">
+              {{ execFlow.confirmTitle }}
+            </h3>
+            <p v-if="execFlow.confirmSubtitle" class="cmd-confirm-text">
+              {{ execFlow.confirmSubtitle }}
+            </p>
+            <pre v-if="execFlow.confirmCode" class="cmd-confirm-code mono">{{ execFlow.confirmCode }}</pre>
+            <div class="cmd-confirm-actions">
+              <button class="md-dlg-btn" type="button" @click="closeExecFlow">
+                {{ tt('cancel') }}
+              </button>
+              <button class="pc-btn-filled" type="button" @click="acceptExecConfirm">
+                {{ locale === 'cn' ? '执行' : 'Run' }}
+              </button>
             </div>
           </div>
-          <button class="pc-icon-btn" type="button" :aria-label="tt('close')" @click="execSheet.visible = false">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" /></svg>
-          </button>
-        </div>
-        <div class="md-sheet-body">
-          <pre class="pc-output mono" :class="{ 'pc-output-err': !execSheet.ok }">{{ execSheet.text }}</pre>
-        </div>
-        <div class="md-sheet-ft">
-          <button class="pc-tonal-btn" type="button" @click="copyExecSheet">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z" /></svg>
-            {{ locale === 'cn' ? '复制' : 'Copy' }}
-          </button>
-          <div class="flex-1" />
-          <button class="pc-tonal-btn" type="button" @click="execSheet.visible = false">
-            {{ tt('close') }}
-          </button>
+          <div ref="execPaneProgress" class="exec-flow-pane">
+            <div class="exec-flow-head">
+              <div class="md-sheet-title">
+                {{ locale === 'cn' ? '正在执行命令' : 'Running command' }}
+              </div>
+              <div class="md-sheet-sub">
+                {{ execFlow.subtitle }}
+              </div>
+            </div>
+            <div class="exec-seg-progress" aria-hidden="true">
+              <div v-for="(s, si) in execFlow.steps" :key="`seg${si}-${execFlow.runId}`" class="exec-seg">
+                <div class="exec-seg-fill" :class="{ full: s.state === 'done' || s.state === 'skipped' }" />
+              </div>
+            </div>
+            <div class="exec-steps">
+              <div v-for="(s, si) in execFlow.steps" :key="`step${si}-${execFlow.runId}`" class="exec-step" :class="s.state" :style="{ animationDelay: `${si * 0.1}s` }">
+                <span class="exec-step-icon"><span class="exec-step-spinner" /><span class="exec-step-check" /></span>
+                <div class="exec-step-info">
+                  <div class="exec-step-name">
+                    {{ s.name }}
+                  </div>
+                  <div class="exec-step-state">
+                    {{ s.text }}
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="md-sheet-ft">
+              <div class="flex-1" />
+              <button class="md-dlg-btn" type="button" @click="cancelCommandExecution">
+                {{ locale === 'cn' ? '取消' : 'Cancel' }}
+              </button>
+            </div>
+          </div>
+          <div ref="execPaneResult" class="exec-flow-pane">
+            <div class="exec-flow-head">
+              <span class="md-sheet-dot" :class="execFlow.ok ? 'md-sheet-dot-ok' : 'md-sheet-dot-err'" aria-hidden="true" />
+              <div class="exec-flow-titles">
+                <div class="md-sheet-title">
+                  {{ execFlow.ok ? (locale === 'cn' ? '执行完成' : 'Completed') : (locale === 'cn' ? '执行失败' : 'Failed') }}
+                </div>
+                <div class="md-sheet-sub">
+                  {{ execFlow.subtitle }}
+                </div>
+              </div>
+            </div>
+            <pre class="pc-output mono" :class="{ 'pc-output-err': !execFlow.ok }">{{ execFlow.resultText }}</pre>
+            <div class="md-sheet-ft">
+              <button class="pc-tonal-btn" type="button" @click="copyExecResult">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z" /></svg>
+                {{ locale === 'cn' ? '复制' : 'Copy' }}
+              </button>
+              <div class="flex-1" />
+              <button class="pc-tonal-btn" type="button" @click="closeExecFlow">
+                {{ tt('close') }}
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -4899,7 +5398,7 @@ onUnmounted(() => {
     <!-- Manage custom commands bottom sheet -->
     <div v-if="commandManager.visible" class="md-sheet-scrim" @click.self="commandManager.visible = false">
       <div class="md-sheet" role="dialog" aria-modal="true" :aria-label="locale === 'cn' ? '管理自定义命令' : 'Manage custom commands'">
-        <div class="md-sheet-handle" aria-hidden="true" />
+        <div v-sheet-drag="{ close: () => commandManager.visible = false }" class="md-sheet-handle" aria-hidden="true" />
         <div class="md-sheet-head">
           <div class="md-sheet-titles">
             <div class="md-sheet-title">
@@ -4909,9 +5408,6 @@ onUnmounted(() => {
               {{ managerDevice?.name }} · {{ managerDevice?.status.os || '--' }}
             </div>
           </div>
-          <button class="pc-icon-btn" type="button" :aria-label="tt('close')" @click="commandManager.visible = false">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" /></svg>
-          </button>
         </div>
 
         <div class="md-sheet-body">
@@ -4966,15 +5462,22 @@ onUnmounted(() => {
 
           <div class="pc-field">
             <span>{{ locale === 'cn' ? '执行模式' : 'Execution mode' }}</span>
-            <div class="pc-mode-seg" role="group" :aria-label="locale === 'cn' ? '执行模式' : 'Execution mode'">
-              <button type="button" :aria-checked="commandManager.mode === 'INSTANT'" @click="commandManager.mode = 'INSTANT'">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 15H5.9q-.6 0-.888-.537t.063-1.038l7.475-10.75q.25-.35.65-.487t.825.012t.625.525t.15.8L14 10h3.875q.65 0 .913.575t-.163 1.075L10.4 21.5q-.275.325-.675.425t-.775-.075t-.587-.537t-.163-.788z" /></svg>
-                {{ locale === 'cn' ? '即时' : 'Instant' }}
-              </button>
-              <button type="button" :aria-checked="commandManager.mode === 'LONG_RUNNING'" @click="commandManager.mode = 'LONG_RUNNING'">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.5 6q-.625 0-1.062.438T6 7.5t.438 1.063T7.5 9t1.063-.437T9 7.5t-.437-1.062T7.5 6m0 10q-.625 0-1.062.438T6 17.5t.438 1.063T7.5 19t1.063-.437T9 17.5t-.437-1.062T7.5 16M4 3h16q.425 0 .713.288T21 4v7q0 .425-.288.713T20 12H4q-.425 0-.712-.288T3 11V4q0-.425.288-.712T4 3m0 10h16q.425 0 .713.288T21 14v7q0 .425-.288.713T20 22H4q-.425 0-.712-.288T3 21v-7q0-.425.288-.712T4 13" /></svg>
-                {{ locale === 'cn' ? '长期' : 'Long-running' }}
-              </button>
+            <div class="pc-mode-row">
+              <div class="pc-mode-seg" role="group" :aria-label="locale === 'cn' ? '执行模式' : 'Execution mode'">
+                <button type="button" :aria-checked="commandManager.mode === 'INSTANT'" @click="commandManager.mode = 'INSTANT'">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 15H5.9q-.6 0-.888-.537t.063-1.038l7.475-10.75q.25-.35.65-.487t.825.012t.625.525t.15.8L14 10h3.875q.65 0 .913.575t-.163 1.075L10.4 21.5q-.275.325-.675.425t-.775-.075t-.587-.537t-.163-.788z" /></svg>
+                  {{ locale === 'cn' ? '即时' : 'Instant' }}
+                </button>
+                <button type="button" :aria-checked="commandManager.mode === 'LONG_RUNNING'" @click="commandManager.mode = 'LONG_RUNNING'">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.5 6q-.625 0-1.062.438T6 7.5t.438 1.063T7.5 9t1.063-.437T9 7.5t-.437-1.062T7.5 6m0 10q-.625 0-1.062.438T6 17.5t.438 1.063T7.5 19t1.063-.437T9 17.5t-.437-1.062T7.5 16M4 3h16q.425 0 .713.288T21 4v7q0 .425-.288.713T20 12H4q-.425 0-.712-.288T3 11V4q0-.425.288-.712T4 3m0 10h16q.425 0 .713.288T21 14v7q0 .425-.288.713T20 22H4q-.425 0-.712-.288T3 21v-7q0-.425.288-.712T4 13" /></svg>
+                  {{ locale === 'cn' ? '长期' : 'Long-running' }}
+                </button>
+              </div>
+              <label class="pc-session-check" :class="{ on: commandManager.session }">
+                <input v-model="commandManager.session" type="checkbox">
+                <span class="pc-session-box" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg></span>
+                <span>{{ locale === 'cn' ? '创建会话' : 'Session' }}</span>
+              </label>
             </div>
           </div>
         </div>
@@ -5004,7 +5507,7 @@ onUnmounted(() => {
     <!-- Background tasks bottom sheet -->
     <div v-if="tasksSheet.visible" class="md-sheet-scrim" @click.self="closeTasksSheet">
       <div class="md-sheet" role="dialog" aria-modal="true" :aria-label="locale === 'cn' ? '后台任务' : 'Background tasks'">
-        <div class="md-sheet-handle" aria-hidden="true" />
+        <div v-sheet-drag="{ close: closeTasksSheet }" class="md-sheet-handle" aria-hidden="true" />
         <div class="md-sheet-head">
           <div class="md-sheet-titles">
             <div class="md-sheet-title">
@@ -5014,9 +5517,6 @@ onUnmounted(() => {
               {{ tasksSheet.deviceName }} · {{ locale === 'cn' ? '每 3 秒自动刷新' : 'auto-refreshes every 3s' }}
             </div>
           </div>
-          <button class="pc-icon-btn" type="button" :aria-label="tt('close')" @click="closeTasksSheet">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" /></svg>
-          </button>
         </div>
 
         <div class="md-sheet-body">
@@ -5059,6 +5559,7 @@ onUnmounted(() => {
     <!-- Shared action confirmation dialog (run / shutdown / stop) -->
     <div v-if="actionConfirm.visible" class="cmd-confirm-scrim" @click.self="closeActionConfirm">
       <div class="cmd-confirm-card" role="alertdialog" aria-modal="true" :aria-label="actionConfirm.title">
+        <div v-sheet-drag="{ close: closeActionConfirm }" class="md-sheet-handle" aria-hidden="true" />
         <span class="cmd-confirm-icon" :class="{ danger: actionConfirm.danger }" aria-hidden="true">
           <svg v-if="actionConfirm.iconKind === 'power'" width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><path d="M13 3h-2v10h2V3zm4.83 2.17-1.42 1.42C17.99 7.86 19 9.81 19 12c0 3.87-3.13 7-7 7s-7-3.13-7-7c0-2.19 1.01-4.14 2.58-5.42L6.17 5.17C4.23 6.82 3 9.26 3 12c0 4.97 4.03 9 9 9s9-4.03 9-9c0-2.74-1.23-5.18-3.17-6.83z" /></svg>
           <svg v-else-if="actionConfirm.iconKind === 'dns'" width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><path d="M7.5 6q-.625 0-1.062.438T6 7.5t.438 1.063T7.5 9t1.063-.437T9 7.5t-.437-1.062T7.5 6m0 10q-.625 0-1.062.438T6 17.5t.438 1.063T7.5 19t1.063-.437T9 17.5t-.437-1.062T7.5 16M4 3h16q.425 0 .713.288T21 4v7q0 .425-.288.713T20 12H4q-.425 0-.712-.288T3 11V4q0-.425.288-.712T4 3m0 10h16q.425 0 .713.288T21 14v7q0 .425-.288.713T20 22H4q-.425 0-.712-.288T3 21v-7q0-.425.288-.712T4 13" /></svg>
@@ -5086,16 +5587,13 @@ onUnmounted(() => {
     <!-- Delete Confirm Dialog -->
     <div v-if="showDeleteConfirm" class="md-sheet-scrim" @click.self="showDeleteConfirm = false">
       <div class="md-sheet" role="dialog" aria-modal="true" :aria-label="tt('delete')">
-        <div class="md-sheet-handle" aria-hidden="true" />
+        <div v-sheet-drag="{ close: () => showDeleteConfirm = false }" class="md-sheet-handle" aria-hidden="true" />
         <div class="md-sheet-head">
           <div class="md-sheet-titles">
             <div class="md-sheet-title">
               {{ tt('delete') }}
             </div>
           </div>
-          <button class="pc-icon-btn" type="button" :aria-label="tt('close')" @click="showDeleteConfirm = false">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" /></svg>
-          </button>
         </div>
         <div class="md-sheet-body">
           <p class="md-sheet-msg">
@@ -5117,16 +5615,13 @@ onUnmounted(() => {
     <!-- Import Config Dialog -->
     <div v-if="showImportDlg" class="md-sheet-scrim" @click.self="showImportDlg = false">
       <div class="md-sheet" role="dialog" aria-modal="true" :aria-label="tt('importConfig')">
-        <div class="md-sheet-handle" aria-hidden="true" />
+        <div v-sheet-drag="{ close: () => showImportDlg = false }" class="md-sheet-handle" aria-hidden="true" />
         <div class="md-sheet-head">
           <div class="md-sheet-titles">
             <div class="md-sheet-title">
               {{ tt('importConfig') }}
             </div>
           </div>
-          <button class="pc-icon-btn" type="button" :aria-label="tt('close')" @click="showImportDlg = false">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" /></svg>
-          </button>
         </div>
         <div class="md-sheet-body">
           <div class="md-sheet-field">
@@ -5151,16 +5646,13 @@ onUnmounted(() => {
     <!-- Import Confirm Dialog -->
     <div v-if="showImportConfirm" class="md-sheet-scrim" @click.self="showImportConfirm = false">
       <div class="md-sheet" role="dialog" aria-modal="true" :aria-label="tt('importConfig')">
-        <div class="md-sheet-handle" aria-hidden="true" />
+        <div v-sheet-drag="{ close: () => showImportConfirm = false }" class="md-sheet-handle" aria-hidden="true" />
         <div class="md-sheet-head">
           <div class="md-sheet-titles">
             <div class="md-sheet-title">
               {{ tt('importConfig') }}
             </div>
           </div>
-          <button class="pc-icon-btn" type="button" :aria-label="tt('close')" @click="showImportConfirm = false">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" /></svg>
-          </button>
         </div>
         <div class="md-sheet-body">
           <p class="md-sheet-msg">
@@ -5182,16 +5674,13 @@ onUnmounted(() => {
     <!-- Help Dialog -->
     <div v-if="showHelpDlg" class="md-sheet-scrim" @click.self="showHelpDlg = false">
       <div class="md-sheet md-help-sheet" role="dialog" aria-modal="true" :aria-label="tt('help')">
-        <div class="md-sheet-handle" aria-hidden="true" />
+        <div v-sheet-drag="{ close: () => showHelpDlg = false }" class="md-sheet-handle" aria-hidden="true" />
         <div class="md-sheet-head">
           <div class="md-sheet-titles">
             <div class="md-sheet-title">
               {{ tt('help') }}
             </div>
           </div>
-          <button class="pc-icon-btn" type="button" :aria-label="tt('close')" @click="showHelpDlg = false">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" /></svg>
-          </button>
         </div>
         <div class="md-help-tabs" role="tablist">
           <button v-for="t in HELP_DOC" :key="t.id" type="button" role="tab" class="md-help-chip" :class="{ 'md-help-chip-on': helpTab === t.id }" :aria-selected="helpTab === t.id" @click="helpTab = t.id">
@@ -5292,16 +5781,13 @@ onUnmounted(() => {
     <!-- About Dialog -->
     <div v-if="showAboutDlg" class="md-sheet-scrim" @click.self="showAboutDlg = false">
       <div class="md-sheet md-about-dlg" role="dialog" aria-modal="true" :aria-label="tt('about')">
-        <div class="md-sheet-handle" aria-hidden="true" />
+        <div v-sheet-drag="{ close: () => showAboutDlg = false }" class="md-sheet-handle" aria-hidden="true" />
         <div class="md-sheet-head">
           <div class="md-sheet-titles">
             <div class="md-sheet-title">
               {{ tt('about') }}
             </div>
           </div>
-          <button class="pc-icon-btn" type="button" :aria-label="tt('close')" @click="showAboutDlg = false">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" /></svg>
-          </button>
         </div>
         <div class="md-sheet-body">
           <!-- Positioning -->
@@ -5445,6 +5931,7 @@ onUnmounted(() => {
   --pc-series-2: #eb6834;
   --pc-grid: rgba(68, 71, 78, 0.14);
   --pc-good: #0ca30c;
+  --pc-good-container: #c4eed0;
   --pc-warn: #fab219;
   --pc-off: #8e9099;
   --pc-bg: #f9f9ff;
@@ -5525,6 +6012,7 @@ html[data-theme='dark'] {
   --pc-series-2: #d95926;
   --pc-grid: rgba(196, 198, 208, 0.12);
   --pc-good: #8fdc8a;
+  --pc-good-container: #1a4021;
   --pc-warn: #fab219;
   --pc-off: #8e9099;
   --pc-bg: #000;
@@ -7873,7 +8361,6 @@ html[data-theme='dark'] .pc-card {
   }
 }
 
-
 .pc-cmd-pager {
   display: flex;
   align-items: center;
@@ -8006,7 +8493,6 @@ html[data-theme='dark'] .pc-card {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
 
 .pc-meta {
   display: flex;
@@ -8142,7 +8628,6 @@ html[data-theme='dark'] .pc-card {
   cursor: default;
 }
 
-
 .pc-power:disabled {
   background: transparent;
   color: var(--pc-on-surface-var);
@@ -8162,8 +8647,6 @@ html[data-theme='dark'] .pc-card {
 .pc-body-inner {
   min-height: 0;
 }
-
-
 
 @keyframes pc-panel-in {
   from {
@@ -8468,7 +8951,6 @@ html[data-theme='dark'] .pc-metric {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
 
 .pc-menu-item {
   display: flex;
@@ -8885,63 +9367,11 @@ html[data-theme='dark'] .pc-field select {
 }
 
 /* ==================== Remote command execution ==================== */
-.exec-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 210;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(0, 0, 0, 0.45);
-  animation: exec-fade 0.18s ease-out;
-}
 
 @keyframes exec-fade {
   from {
     opacity: 0;
   }
-}
-
-.exec-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  min-width: 240px;
-  max-width: min(360px, calc(100vw - 48px));
-  padding: 28px 32px 20px;
-  border-radius: 28px;
-  background: var(--pc-surface-high);
-  color: var(--pc-on-surface);
-  box-shadow:
-    0 2px 6px 2px rgba(0, 0, 0, 0.12),
-    0 1px 2px rgba(0, 0, 0, 0.2);
-  text-align: center;
-}
-
-.exec-title {
-  margin-top: 4px;
-  font-size: 13px;
-  color: var(--pc-on-surface-var);
-}
-
-.exec-name {
-  font-size: 16px;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.exec-device {
-  font-size: 12px;
-  color: var(--pc-on-surface-var);
-}
-
-.exec-hint {
-  margin-top: 6px;
-  font-size: 11px;
-  line-height: 1.5;
-  color: var(--pc-on-surface-var);
-  opacity: 0.85;
 }
 
 .md-sheet-scrim {
@@ -8976,12 +9406,29 @@ html[data-theme='dark'] .pc-field select {
 }
 
 .md-sheet-handle {
+  position: relative;
   flex: none;
   width: 32px;
   height: 4px;
   margin: 0 auto 12px;
   border-radius: 2px;
   background: var(--pc-outline-var);
+  touch-action: none;
+  cursor: grab;
+}
+.md-sheet-handle::before {
+  content: '';
+  position: absolute;
+  top: -14px;
+  right: -60px;
+  bottom: -14px;
+  left: -60px;
+}
+
+/* 面板拖拽进行中：抑制文字选区，桌面端不会把下拉变成划选文本 */
+.sheet-dragging {
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .md-sheet-head {
@@ -9037,6 +9484,270 @@ html[data-theme='dark'] .pc-field select {
   align-items: center;
   gap: 8px;
   padding-top: 14px;
+}
+/* ==================== exec flow drawer ==================== */
+.exec-flow-sheet {
+  overflow: hidden;
+  padding-right: 0;
+  padding-left: 0;
+}
+.exec-flow-track {
+  display: flex;
+  width: 300%;
+  flex: none;
+  align-items: flex-start;
+  transition: transform 0.45s cubic-bezier(0.2, 0, 0, 1);
+}
+.exec-flow-track.exec-at-confirm {
+  transform: translateX(0);
+}
+.exec-flow-track.exec-at-progress {
+  transform: translateX(-33.3333%);
+}
+.exec-flow-track.exec-at-result {
+  transform: translateX(-66.6667%);
+}
+.exec-flow-pane {
+  width: 33.3333%;
+  flex: none;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 2px 20px 4px;
+}
+.exec-flow-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.exec-flow-head .md-sheet-title {
+  line-height: 24px;
+}
+.exec-flow-head .md-sheet-dot {
+  /* 10px 圆点在 24px 行框内垂直居中：(24 - 10) / 2 */
+  margin-top: 7px;
+}
+/* 段内内容超高时按钮行吸底，避免“执行 / 取消 / 复制”被滚出可视区 */
+.exec-flow-pane > .cmd-confirm-actions,
+.exec-flow-pane > .md-sheet-ft {
+  position: sticky;
+  bottom: -4px;
+  z-index: 1;
+  padding-bottom: 8px;
+  background: var(--pc-surface-high);
+}
+.exec-flow-titles {
+  flex: 1;
+  min-width: 0;
+}
+.exec-confirm-icon {
+  align-self: center;
+  margin-top: 4px;
+  color: var(--pc-primary);
+}
+.exec-confirm-title {
+  margin: 0;
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 600;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.exec-seg-progress {
+  display: flex;
+  width: 100%;
+  gap: 6px;
+  height: 6px;
+}
+.exec-seg {
+  flex: 1;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--pc-surface-highest);
+}
+.exec-seg-fill {
+  width: 0;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--pc-primary);
+  transition: width 0.5s ease;
+}
+.exec-seg-fill.full {
+  width: 100%;
+}
+.exec-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.exec-step {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: var(--pc-surface-lowest);
+  opacity: 0;
+  transform: translateY(10px);
+  animation: exec-step-in 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+}
+@keyframes exec-step-in {
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.exec-step-icon {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  box-sizing: border-box;
+  border: 2px solid var(--pc-outline);
+  border-radius: 50%;
+  transition:
+    border-color 0.3s ease,
+    background 0.3s ease;
+}
+.exec-step.running .exec-step-icon {
+  border-color: var(--pc-primary);
+  background: var(--pc-primary-container);
+}
+.exec-step.done .exec-step-icon,
+.exec-step.skipped .exec-step-icon {
+  border-color: var(--pc-good);
+  background: var(--pc-good-container);
+}
+.exec-step-spinner {
+  display: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid transparent;
+  border-top-color: var(--pc-primary);
+  border-radius: 50%;
+  animation: exec-spin 0.8s linear infinite;
+}
+.exec-step.running .exec-step-spinner {
+  display: block;
+}
+@keyframes exec-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.exec-step-check {
+  display: none;
+  width: 10px;
+  height: 5px;
+  border-bottom: 2px solid var(--pc-good);
+  border-left: 2px solid var(--pc-good);
+  transform: rotate(-45deg) translate(1px, -1px);
+}
+.exec-step.done .exec-step-check,
+.exec-step.skipped .exec-step-check {
+  display: block;
+  animation: exec-pop-check 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+@keyframes exec-pop-check {
+  0% {
+    transform: rotate(-45deg) translate(1px, -1px) scale(0);
+  }
+  50% {
+    transform: rotate(-45deg) translate(1px, -1px) scale(1.3);
+  }
+  100% {
+    transform: rotate(-45deg) translate(1px, -1px) scale(1);
+  }
+}
+.exec-step-info {
+  flex: 1;
+  min-width: 0;
+}
+.exec-step-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--pc-on-surface);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.exec-step-state {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--pc-on-surface-var);
+}
+@media (prefers-reduced-motion: reduce) {
+  .exec-step,
+  .exec-step-check {
+    animation-duration: 0.01ms;
+  }
+  .exec-flow-track {
+    transition-duration: 0.01ms;
+  }
+}
+
+/* session checkbox in command manager */
+.pc-mode-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.pc-session-check {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 20px;
+  cursor: pointer;
+  color: var(--pc-on-surface-var);
+  font-size: 13px;
+  font-weight: 500;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 0.15s ease;
+}
+.pc-session-check input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.pc-session-box {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  box-sizing: border-box;
+  border: 2px solid var(--pc-outline);
+  border-radius: 5px;
+  color: transparent;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+.pc-session-check.on {
+  color: var(--pc-on-surface);
+}
+.pc-session-check.on .pc-session-box {
+  border-color: var(--pc-primary);
+  background: var(--pc-primary);
+  color: #fff;
+}
+html[data-theme='dark'] .pc-session-check.on .pc-session-box {
+  color: #002b59;
+}
+.pc-session-check:active .pc-session-box {
+  transform: scale(0.92);
 }
 
 .md-sheet-field {
@@ -9229,10 +9940,10 @@ html[data-theme='dark'] .pc-field textarea {
   inset: 0;
   z-index: 240;
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: center;
-  padding: 16px;
-  background: rgba(0, 0, 0, 0.7);
+  padding: 0;
+  background: rgba(0, 0, 0, 0.45);
   animation: exec-fade 0.15s ease-out;
 }
 
@@ -9240,23 +9951,21 @@ html[data-theme='dark'] .pc-field textarea {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  width: min(400px, 100%);
-  max-height: calc(100vh - 48px);
-  padding: 24px;
+  width: min(640px, 100%);
+  max-height: 82vh;
+  padding: 8px 20px calc(14px + env(safe-area-inset-bottom, 0px));
   overflow: auto;
-  border-radius: 28px;
+  border-radius: 28px 28px 0 0;
   background: var(--pc-surface-high);
   color: var(--pc-on-surface);
-  box-shadow:
-    0 2px 6px 2px rgba(0, 0, 0, 0.12),
-    0 1px 2px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.22);
   animation: cmd-confirm-in 0.25s cubic-bezier(0.2, 0, 0, 1);
 }
 
 @keyframes cmd-confirm-in {
   from {
     opacity: 0;
-    transform: translateY(-12px) scale(0.96);
+    transform: translateY(40px);
   }
 }
 

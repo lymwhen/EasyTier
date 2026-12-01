@@ -7,6 +7,7 @@ export interface AppCommand {
   name: string
   command: string
   mode: CommandMode
+  session?: boolean
 }
 
 export type CommandStatus = 'RUNNING' | 'SUCCESS' | 'FAILED'
@@ -165,17 +166,23 @@ export function createUuid(): string {
 // Commands are stored inside each [[device]] block as a TOML array of inline
 // tables:
 //   commands = [
-//     { name = "重启资源管理器", command = "taskkill /f /im explorer.exe", mode = "INSTANT" },
+//     { name = "重启资源管理器", command = "taskkill /f /im explorer.exe", mode = "INSTANT", session = true },
 //   ]
 
 export interface RawTomlCommand {
   name: string
   command: string
   mode: CommandMode
+  session?: boolean
 }
 
 function normalizeMode(value: unknown): CommandMode {
   return String(value ?? '').trim().toUpperCase() === 'LONG_RUNNING' ? 'LONG_RUNNING' : 'INSTANT'
+}
+
+// Optional per-command flag: bootstrap a user session before running the command.
+function normalizeSession(value: unknown): boolean {
+  return ['true', '1', 'yes'].includes(String(value ?? '').trim().toLowerCase())
 }
 
 // Escape a JS string into a TOML basic string body (between the quotes).
@@ -264,7 +271,10 @@ function parseInlineTable(body: string): RawTomlCommand | null {
   const command = (fields.command ?? '').trim()
   if (!name || !command)
     return null
-  return { name, command, mode: normalizeMode(fields.mode) }
+  const entry: RawTomlCommand = { name, command, mode: normalizeMode(fields.mode) }
+  if (normalizeSession(fields.session))
+    entry.session = true
+  return entry
 }
 
 // Extract all `{ ... }` inline tables from a `commands = [ ... ]` value.
@@ -345,7 +355,7 @@ function serializeCommandsField(commands: RawTomlCommand[]): string[] {
   const lines = ['commands = [']
   for (const item of commands) {
     lines.push(
-      `  { name = "${escapeTomlString(item.name)}", command = "${escapeTomlString(item.command)}", mode = "${item.mode}" },`,
+      `  { name = "${escapeTomlString(item.name)}", command = "${escapeTomlString(item.command)}", mode = "${item.mode}"${item.session ? ', session = true' : ''} },`,
     )
   }
   lines.push(']')

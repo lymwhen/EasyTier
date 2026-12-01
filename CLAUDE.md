@@ -22,7 +22,7 @@ Detail: see `docs/project.md`（项目详细架构）。构建细节: `docs/本�
 
 ### 帮助弹窗 UI 约定（必须遵守）
 
-- 结构：**标题栏 + chip 行合成一条不透明 header band**（放进 Dialog 的 `#header` 槽，配合 `:show-close-button="false"` 自绘关闭钮），
+- 结构：**标题栏 + chip 行合成一条不透明 header band**（帮助已改成 `.md-help-sheet` 抽屉，标题栏不放任何关闭钮），
   其下才是滚动区（说明条 → accordion 卡片 → 固定底部）；正文由 `HELP_DOC` 驱动。
 - **禁止用 sticky + 负边距去做吸顶 chip**：那样标题栏与 chip 之间总有一条透明缝，滚动内容会从缝里透出（已踩两次）。
   band 背景取 `var(--pc-surface-high)`（与内容区明显不同色）+ 底部 `--line` 分隔线，chip 自身透明。
@@ -46,6 +46,22 @@ Detail: see `docs/project.md`（项目详细架构）。构建细节: `docs/本�
   示例集/脚本/字段块另配 `.md-hcard-blk` 小标题说明用途。
 - UI 文案禁止出现 `devices.toml` / `routers.toml` / localStorage 键名等内部实现名，只说页面与入口
   （「电脑配置」「路由器配置」）；文件名只写在 README 与 docs 中。
+
+### 抽屉式弹窗交互约定（必须遵守）
+
+- 弹窗一律是底部抽屉（`.md-sheet` / `.cmd-confirm-card`，窄屏贴底拉通、宽屏 640px 居中）。**标题右侧禁止放 ❌ 关闭按钮**：
+  关闭手段只有 底部动作区按钮 / 点遮罩 / 下拉手势 / Esc 四种，新增抽屉必须登记进 `onSheetEsc` 的 `closers`（按 z-index 从上层往下）。
+- 下拉手势由局部指令 `v-sheet-drag` 提供（响应区 = 整个面板，`.md-sheet-handle` 是保底的“必定可抓”区）。
+  命中 `SHEET_DRAG_INTERACTIVE`（button/input/textarea/label/pre/`[data-no-drag]` 等自带交互的元素）时完全不介入；
+  命中 `sheetScrollHost()` 找到的滚动容器时，`scrollTop > 0` 直接让位给滚动，停在顶部才在 14px 行程后接管
+  （pointermove 与 touchmove 双轨认领 + 非 passive `touchmove` `preventDefault`，否则 WebView 里事件先后顺序不确定会漏判）。
+- **禁止用「子元素统一 `pointer-events:none`、交互元素再恢复」实现事件穿透**：`touch-action` 沿祖先链求交集，
+  根节点设 `none` 会让抽屉里所有列表/输出区失去滚动，且子元素写 `pan-y` 也救不回来；白名单还要随组件增长长期维护。
+- 不允许关闭的抽屉（执行流进度段）传 `canClose: () => false`，拖拽走橡皮筋（位移 ×0.35、上限 44px），
+  松手用 `cubic-bezier(0.05, 0.7, 0.1, 1)` 弹回；可关闭的抽屉 1:1 跟手，遮罩随手势同步淡出。
+- 抽屉里**异步补齐**的文案（如执行流确认段的会话上下文）必须触发重新测量：`watch` 对应字段 → `execLayout(true)`，
+  并给段内动作区（`.cmd-confirm-actions` / `.md-sheet-ft`）加 `position: sticky`。固定高度 + `overflow:hidden` 的抽屉
+  不重算高度就会把底部按钮裁掉一半（已踩一次）。
 
 ## Documentation Index
 All project documentation is in `docs/` directory:
