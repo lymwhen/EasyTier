@@ -42,7 +42,7 @@
 
 | 项目 | 内容 |
 |------|------|
-| **改动** | **新增文件**，tag-push 自动触发全平台构建 + GitHub Release Draft |
+| **改动** | **新增文件**，tag-push 自动触发全平台构建并创建 GitHub Release（自动发布，非 Draft；可先建 Release 预写更新日志，CI 只挂资产） |
 | **行数** | 456 行 |
 | **必要性** | ⚠️ 核心交付物 |
 
@@ -55,10 +55,14 @@ push tag v*
   ├── build-gui (×7)      → 桌面安装包（deb/rpm/AppImage/dmg/nsis）
   ├── build-mobile (×4)   → Android APK（aarch64/armv7/i686/x86_64）
   ├── build-magisk         → Magisk 模块
-  └── release              → 收集产物 → Draft Release
+  └── release              → 收集产物 → 创建/复用 Release → 上传资产（自动发布，非 Draft）
 ```
 
 **上游合并影响**：此文件是新增的，上游不会有同名文件冲突。上游新增 CI 特性时可选择性合并。
+
+另有新增文件 `release-tag-retry.yml`：`Release (Tag)` 失败或被取消时自动重跑失败 job（最多 2 次），
+应对托管 macOS runner 容量抖动。nightly 系列 workflow（nightly / nightly-release / nightly-retry）
+已于 2026-12 在 Actions 设置中**禁用**（未删除文件，避免跟进上游时产生合并冲突）。
 
 ---
 
@@ -137,7 +141,7 @@ push tag v*
   └── (mobile.yml / gui.yml / core.yml / test.yml) ← 上游，仅 branch push 触发
 ```
 
-> **注意**：`mobile.yml`、`gui.yml`、`core.yml` 仅响应 branch push（`develop/main/releases/**`），**不响应 tag push**。因此 tag 触发时只有 `release-tag.yml` + `ohos.yml` + `test.yml` 运行。
+> **注意**：`mobile.yml`、`gui.yml`、`core.yml` 仅响应 branch push（`develop/main/releases/**`），**不响应 tag push**。因此 tag 触发时只有 `release-tag.yml` + `ohos.yml` 运行（test.yml 仅响应 branch push，不响应 tag）。
 
 ### 2.2 release-tag.yml 构建矩阵详情
 
@@ -344,7 +348,7 @@ git tag vX.Y.Z-rc1 && git push origin vX.Y.Z-rc1
 
 ### 5.3 双触发说明
 
-推送新 commit + tag 到 main 时，分支 CI 和 tag CI 同时触发。发布正式版本时使用标准流程避免：
+推送新 commit + tag 到 main 时，分支 CI 和 tag CI 同时触发。发布时按标准流程分开推送，避免重复构建：
 
 ```bash
 git push origin main          # 先推送所有代码
@@ -359,6 +363,17 @@ git push origin vX.Y.Z         # 推送 tag（不触发新的分支 CI）
 ### 发布正式版本
 
 ```bash
+# 确保代码已推送到 main
+git push origin main
+
+# 写好更新日志与 tag message（同一份"总—分"文案，多行用 -F 文件），先建 Release 再推 tag：
+gh release create vX.Y.Z-cN --title vX.Y.Z-cN --notes-file 更新日志.md
+git tag -a vX.Y.Z-cN -F tag_msg.txt
+git push origin vX.Y.Z-cN
+
+# CI（Release (Tag)）自动构建全平台并挂载资产；失败/被取消时 release-tag-retry 自动重跑（≤2 次）。
+# 若直接推 tag，CI 用提交列表生成兜底日志；规范详见 CLAUDE.md「发布流程（规范）」
+```
 # 确保代码已推送
 git push origin main
 

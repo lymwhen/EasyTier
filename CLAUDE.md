@@ -264,12 +264,37 @@ git push origin v2.6.4-c6 --force
 
 ### GitHub Release
 
-- **由 CI 自动发布**：`release-tag.yml` 在 tag push 时触发全平台构建并创建 Release
+- **由 CI 自动发布**：`release-tag.yml` 在 tag push 时触发全平台构建并管理 Release
   （Android APK ×4 架构、桌面 deb/rpm/AppImage/dmg/setup.exe、CLI 压缩包、Magisk、Web Dashboard）。
   典型耗时 1–2 小时；用户未明确要求时不持续跟踪 Actions 结果。
 - **Release 正文与 Tag Message 同源**：同一份"总—分"文案，覆盖上一个 Tag 至今的变更，
-  便于在 Release 页面直接阅读；如需手工补发：
-  `gh release create <tag> -F <notes-file> --latest <assets...>`
+  便于在 Release 页面直接阅读；事后修正正文用 `gh release edit <tag> --notes-file <文件>`。
+
+### 发布流程（规范）
+
+**标准流程（推荐）：先建 Release，再推 tag**。GitHub 允许 tag 尚未推送时先创建 Release；
+CI 的 release job 检测到同名 Release 已存在时**不改动正文**，只构建并上传资产。
+
+```powershell
+# 1. 代码推送到 main 后，用"总—分"更新日志先建 Release（无需 --verify-tag）
+gh release create vX.Y.Z-cN --title vX.Y.Z-cN --notes-file 更新日志.md
+# 2. 打 tag（多行 message 用 -F 文件，见上文），推送后 CI 自动构建并挂载全部产物
+git tag -a vX.Y.Z-cN -F tag_msg.txt
+git push origin vX.Y.Z-cN
+```
+
+**直接推 tag（兜底）**：Release 不存在时，CI 自动生成更新日志——基准优先取"最近一个
+真实存在 Release 的 tag"（某次 tag 漏建 Release 时，其变更会并入下一次，不会丢失），
+取不到再用 git describe 的上一个 tag；列出区间内 --no-merges 提交并附 Full Changelog 链接；
+区间内无提交才退回 --generate-notes。
+
+**已知坑（v2.7.1-c1/c2/c5 曾中招）**：--generate-notes 只统计**已合并的 Pull Request**。
+本 fork 直接 push main、无合并 PR，用它创建 Release 只会得到一行 "Full Changelog"。
+想要 c3 那种分类精修日志，必须走标准流程。
+
+**失败自动重试**：`release-tag-retry.yml` 在 Release (Tag) 失败或被取消时自动重跑失败 job，
+最多 2 次（针对托管 macOS runner 容量不足导致的 "The job was not acquired by Runner of type
+hosted" 平台取消，如 v2.7.1-c4）；仍失败时人工 Re-run failed jobs。
 - **资产命名保持稳定**（如 `app-arm64-release.apk`），文档与 App 内下载入口只引用固定名字，
   不要把带时间戳的临时产物名写进长期文档
 - **不覆盖已发布资产**：已分享出去的 Release 默认不替换资产或改名；确需修正时新建 Tag 发布，
