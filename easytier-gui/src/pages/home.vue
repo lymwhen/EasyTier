@@ -25,9 +25,6 @@ import {
 } from '~/composables/computer_commands'
 import { loadLastNetworkInstanceId, saveLastNetworkInstanceId } from '~/composables/config'
 import { listenGlobalEvents } from '~/composables/event'
-// The scheduled-task helper lives at the repository root; importing it raw keeps
-// the script shown in the app identical to the one in the repo (single source).
-import guiLauncherTaskScript from '../../../script/register-gui-launcher-task.ps1?raw'
 import { initMobileVpnService } from '~/composables/mobile_vpn'
 import { resolveTheme, applyTheme as setTheme } from '~/composables/theme'
 import { type AgentSessionSnapshot, otherUserNames, userSessions } from '~/composables/wol_sessions'
@@ -182,7 +179,6 @@ const T: Record<string, [string, string]> = {
   ],
   aboutHelpBtn: ['Open help', '打开帮助'],
   helpSamplesLabel: ['Command catalogue — paste into the commands list', '命令示例集 — 可整体粘到命令清单'],
-  helpScriptLabel: ['Registration script — copy to the PC', '注册脚本 — 复制到电脑运行'],
   helpFieldsLabel: ['Format example', '字段格式示例'],
   aboutDepsBtn: ['Dependency releases', '依赖组件下载'],
   aboutAppBtn: ['App releases', 'App 更新与更新日志'],
@@ -1748,6 +1744,34 @@ const commandManager = reactive({
   error: '',
 })
 
+// One sentence per execution mode, shown under the segmented control.
+const MODE_HINTS_CN: Record<CommandMode, string> = {
+  INSTANT: '立即执行并等待结束，回传完整日志；超过 15 秒会被强制结束。',
+  LONG_RUNNING: '以后台服务方式脱离代理启动，代理退出后仍在运行，可在「后台任务」里停止。',
+  INTERACTIVE: '把程序投递到用户的桌面会话；命令填可执行文件完整路径，路径含空格时只给路径加英文双引号，参数写在引号外面。',
+}
+const MODE_HINTS_EN: Record<CommandMode, string> = {
+  INSTANT: 'Runs now, waits for the exit and returns the full log; the agent kills the tree after 15 seconds.',
+  LONG_RUNNING: 'Started detached from the agent so it keeps running in the background; stop it from Background tasks.',
+  INTERACTIVE: 'Delivers the app into the user desktop session; the command is the full exe path - quote only the executable when it contains spaces and keep the arguments outside the quotes.',
+}
+const modeHintText = computed(() => (locale.value === 'cn' ? MODE_HINTS_CN[commandManager.mode] : MODE_HINTS_EN[commandManager.mode]))
+
+const cmdInputEl = ref<HTMLTextAreaElement | null>(null)
+
+// The add/edit form is the only place a command must be shown in full, so the
+// textarea grows with its content instead of hiding the tail behind an inner scroll.
+function fitCmdInput() {
+  const el = cmdInputEl.value
+  if (!el)
+    return
+  el.style.height = 'auto'
+  el.style.height = `${Math.min(el.scrollHeight + 2, 240)}px`
+}
+
+watch(() => commandManager.command, () => { void nextTick(fitCmdInput) })
+watch(() => commandManager.visible, (v) => { if (v) void nextTick(fitCmdInput) })
+
 const tasksSheet = reactive({
   visible: false,
   deviceId: '',
@@ -1958,15 +1982,37 @@ async function copyExecResult() {
   showSnack(tt('copied'))
 }
 
+// 代理不认识「应用」模式、cmd 会把未加引号的空格路径截断，两种硬报错都翻译成可操作提示
+function agentModeHint(error: string) {
+  if (/must be INSTANT/i.test(error)) {
+    return locale.value === 'cn'
+      ? `电脑代理版本过旧，不认识「应用」模式：请更新 wol-agent.exe 并重启 WolAgent 服务后重试。`
+      : `The agent on this PC is too old to know the App mode: update wol-agent.exe, restart the WolAgent service and retry.`
+  }
+  if (/is not recognized/i.test(error)) {
+    const hint = locale.value === 'cn'
+      ? '\n提示：命令经 cmd 批处理执行，路径含空格时必须用英文双引号把可执行文件整体包起来，再写参数。'
+      : '\nHint: the command runs through a cmd batch file, so quote the executable when its path contains spaces, then the arguments.'
+    return error + hint
+  }
+  return error
+}
+
 async function runAgentCommand(w: SortedWolDevice, command: AppCommand) {
   if (activeExecution)
     return
   const cn = locale.value === 'cn'
   execFlow.subtitle = cn ? `在 ${w.name} 上执行 ${command.name}` : `${command.name} on ${w.name}`
   const twoStep = command.session === true
-  const stepRun: { name: string, state: ExecStepState, text: string } = { name: cn ? '执行命令' : 'Run command', state: 'running', text: cn ? '正在执行...' : 'Running...' }
+  const appMode = command.mode === 'INTERACTIVE'
+  const runLabel = appMode ? (cn ? '启动应用' : 'Launch app') : (cn ? '执行命令' : 'Run command')
+  const stepRun: { name: string, state: ExecStepState, text: string } = {
+    name: runLabel,
+    state: 'running',
+    text: appMode ? (cn ? '正在投递到桌面会话...' : 'Delivering to the desktop session...') : (cn ? '正在执行...' : 'Running...'),
+  }
   const stepSession: { name: string, state: ExecStepState, text: string } = { name: cn ? '创建用户会话' : 'Create user session', state: 'running', text: cn ? '正在检测现有会话...' : 'Checking sessions...' }
-  const stepWait: { name: string, state: ExecStepState, text: string } = { name: cn ? '执行命令' : 'Run command', state: 'waiting', text: cn ? '等待上一步完成...' : 'Waiting for previous step...' }
+  const stepWait: { name: string, state: ExecStepState, text: string } = { name: runLabel, state: 'waiting', text: cn ? '等待上一步完成...' : 'Waiting for previous step...' }
   execFlow.steps = twoStep ? [stepSession, stepWait] : [stepRun]
   if (execFlow.visible)
     setExecPane('progress')
@@ -2006,6 +2052,11 @@ async function runAgentCommand(w: SortedWolDevice, command: AppCommand) {
   }
 
   const longRunning = command.mode === 'LONG_RUNNING'
+  // 服务类与应用类都不等命令跑完：前者看后台是否活着，后者只看有没有投进桌面会话
+  const detach = longRunning || appMode
+  const startedText = cn
+    ? (appMode ? '应用已投递到用户桌面会话' : '命令已成功在后台启动')
+    : (appMode ? 'App delivered to the user desktop session' : 'Command started successfully in the background')
   const startedAt = Date.now()
   let taskId = ''
   let lastError = ''
@@ -2042,21 +2093,25 @@ async function runAgentCommand(w: SortedWolDevice, command: AppCommand) {
     try {
       const result = taskId
         ? await getAgentCommandStatus(request, taskId, requestId)
-        : await executeAgentCommand(request, command, requestId)
+        : await executeAgentCommand(
+          request,
+          appMode ? { command: command.command, mode: command.mode, user: w.rdp_user || '' } : command,
+          requestId,
+        )
       if (execution !== activeExecution || execution.cancelled)
         return
       execution.requestId = null
       if (!taskId && result.taskId)
         taskId = result.taskId
       if (result.status === 'SUCCESS') {
-        if (longRunning)
-          finishToResult(true, cn ? '命令已成功在后台启动' : 'Command started successfully in the background')
+        if (detach)
+          finishToResult(true, result.output ? `${startedText}\n${result.output}` : startedText)
         else
           finishToResult(true, result.output || (cn ? '（无输出）' : '(no output)'))
         return
       }
       if (result.status === 'FAILED') {
-        finishToResult(false, result.error || (cn ? '未知错误' : 'unknown error'))
+        finishToResult(false, result.error ? agentModeHint(result.error) : (cn ? '未知错误' : 'unknown error'))
         return
       }
       lastError = ''
@@ -2072,13 +2127,13 @@ async function runAgentCommand(w: SortedWolDevice, command: AppCommand) {
       lastError = cleanErr(e)
     }
     const elapsed = Date.now() - startedAt
-    if (longRunning) {
+    if (detach) {
       // No FAILED within the 5s window counts as a successful background start.
       if (elapsed >= 5000) {
         if (!taskId && lastError)
           finishToResult(false, lastError)
         else
-          finishToResult(true, cn ? '命令已成功在后台启动' : 'Command started successfully in the background')
+          finishToResult(true, startedText)
         return
       }
       schedule()
@@ -2200,21 +2255,26 @@ function confirmRunCommand(w: SortedWolDevice, command: AppCommand) {
   execRunContext = { w, command }
   const cn = locale.value === 'cn'
   const long = command.mode === 'LONG_RUNNING'
-  execFlow.confirmIcon = long ? 'dns' : 'bolt'
-  execFlow.confirmTitle = cn
-    ? `在 ${w.name} 上执行「${command.name}」？`
-    : `Run “${command.name}” on ${w.name}?`
-  execFlow.confirmSubtitle = long
-    ? (cn ? '命令将在电脑上后台长期运行，可在“后台任务”中查看或停止' : 'The command keeps running in the background; view or stop it under Background tasks')
-    : (cn ? '命令将在电脑上立即执行，完成后显示输出' : 'The command runs immediately; the output is shown when it finishes')
+  const appMode = command.mode === 'INTERACTIVE'
+  execFlow.confirmIcon = appMode ? 'session' : (long ? 'dns' : 'bolt')
+  execFlow.confirmTitle = appMode
+    ? (cn ? `在 ${w.name} 上启动「${command.name}」？` : `Launch “${command.name}” on ${w.name}?`)
+    : (cn ? `在 ${w.name} 上执行「${command.name}」？` : `Run “${command.name}” on ${w.name}?`)
+  execFlow.confirmSubtitle = appMode
+    ? (cn
+        ? '应用会开在该用户的桌面会话里，窗口与输出不回显在这里；未配置 rdp_user 时由代理挑选当前可见会话'
+        : 'The app opens inside that user desktop session; no window or output comes back here. Without rdp_user the agent picks the visible session')
+    : long
+      ? (cn ? '命令将在电脑上后台长期运行，可在“后台任务”中查看或停止' : 'The command keeps running in the background; view or stop it under Background tasks')
+      : (cn ? '命令将在电脑上立即执行，完成后显示输出' : 'The command runs immediately; the output is shown when it finishes')
   execFlow.confirmCode = command.command
   openExecFlow('confirm')
-  if (command.session === true)
-    void enrichExecConfirm(w)
+  if (command.session === true || appMode)
+    void enrichExecConfirm(w, command.session === true)
 }
 
 // Enrich the confirm pane with live session context (never blocks the drawer).
-async function enrichExecConfirm(w: SortedWolDevice) {
+async function enrichExecConfirm(w: SortedWolDevice, willCreateSession = false) {
   const cn = locale.value === 'cn'
   const user = w.rdp_user?.trim() || ''
   let snapshot: AgentSessionSnapshot | undefined
@@ -2231,22 +2291,32 @@ async function enrichExecConfirm(w: SortedWolDevice) {
     return
   }
   if (snapshot && userSessions(snapshot, user).length > 0) {
-    execFlow.confirmSubtitle = cn
-      ? `${user} 的桌面会话已存在，将跳过创建直接执行。`
-      : `A desktop session for ${user} already exists — the session step will be skipped.`
+    if (willCreateSession)
+      execFlow.confirmSubtitle = cn ? `${user} 的桌面会话已存在，将跳过创建直接执行。` : `Session for ${user} exists, so the create step is skipped.`
+    else
+      execFlow.confirmSubtitle = cn ? `${user} 的桌面会话已存在，应用会直接开在该会话里。` : `Session for ${user} exists; the app opens in it.`
     return
   }
   const others = snapshot ? otherUserNames(snapshot, user) : []
   if (others.length) {
     execFlow.confirmSubtitle += cn
-      ? `注意：当前登录的是 ${others.join('、')}，创建会话会断开对方会话（其进程不结束，单会话系统才适用）。`
-      : ` Note: ${others.join(', ')} is signed in; creating the session disconnects them (their processes keep running, single-session hosts only).`
+      ? `注意：当前登录的是 ${others.join('、')}${willCreateSession
+        ? '，创建会话会断开对方会话（其进程不结束，单会话系统才适用）。'
+        : '，应用会直接开在对方的会话里。'}`
+      : ` Note: ${others.join(', ')} is signed in${willCreateSession
+        ? '; creating the session disconnects them (their processes keep running, single-session hosts only)'
+        : '; the app will open in their session'}.`
+    return
   }
-  else {
+  if (willCreateSession) {
     execFlow.confirmSubtitle += cn
       ? '将先通过路由器代理静默 RDP 登录创建用户会话，再执行命令。'
       : ' A user session is created first via the router agent (silent RDP login), then the command runs.'
+    return
   }
+  execFlow.confirmSubtitle += cn
+    ? '该用户当前没有桌面会话：请先勾选「创建会话」或用「会话」按钮建立，否则应用不会出现。'
+    : ' That user has no desktop session: tick Create session (or use the Session button) first, otherwise nothing appears.'
 }
 
 function acceptExecConfirm() {
@@ -2260,6 +2330,36 @@ const managerDevice = computed(() =>
   sortedWol.value.find(item => item.deviceId === commandManager.deviceId) || null,
 )
 const managerCommands = computed<AppCommand[]>(() => managerDevice.value?.commands ?? [])
+
+// The manager list pages exactly like the command panel (5 rows a page).
+// Drag-reorder stays page-local and is turned back into a global index on commit.
+const mgrPage = reactive<Record<string, number>>({})
+
+function mgrPages(): AppCommand[][] {
+  const list = managerCommands.value
+  const out: AppCommand[][] = []
+  for (let i = 0; i < list.length; i += CMD_PAGE_SIZE)
+    out.push(list.slice(i, i + CMD_PAGE_SIZE))
+  return out.length ? out : [[]]
+}
+
+function mgrPageIndex(): number {
+  const n = mgrPages().length
+  const raw = mgrPage[commandManager.deviceId] ?? 0
+  return Math.min(Math.max(raw, 0), n - 1)
+}
+
+const mgrPageItems = computed(() => {
+  const p = mgrPageIndex()
+  return (mgrPages()[p] ?? []).map((cmd, i) => ({ cmd, idx: p * CMD_PAGE_SIZE + i }))
+})
+
+function stepMgrPage(dir: number) {
+  const n = mgrPages().length
+  if (n < 2)
+    return
+  mgrPage[commandManager.deviceId] = (((mgrPageIndex() + dir) % n) + n) % n
+}
 
 function toRawCommandList(list: AppCommand[]): RawTomlCommand[] {
   return list.map(item => ({ name: item.name, command: item.command, mode: item.mode, session: item.session }))
@@ -2407,10 +2507,11 @@ function endMgrDrag() {
     setTimeout(() => { suppressMgrClick = false }, 350)
     const device = managerDevice.value
     if (device?.mac) {
+      const base = mgrPageIndex() * CMD_PAGE_SIZE
       const list = toRawCommandList([...(device.commands ?? [])])
-      const [item] = list.splice(from, 1)
+      const [item] = list.splice(from + base, 1)
       if (item) {
-        list.splice(to, 0, item)
+        list.splice(to + base, 0, item)
         commitManagerCommands(list)
         showSnack(locale.value === 'cn' ? '已调整命令顺序' : 'Command order updated')
       }
@@ -2516,6 +2617,13 @@ function stopTasksTimer() {
   }
 }
 
+// The agent ledger only knows the command line; the human-readable name lives in
+// this device's command list, so match it back by the exact command string.
+function taskName(task: AgentTask): string {
+  const dev = wolDevices.value.find(d => wolDeviceKey(d) === tasksSheet.deviceId)
+  return dev?.commands?.find(c => c.command === task.command)?.name ?? ''
+}
+
 function openTasksSheet(w: SortedWolDevice) {
   tasksSheet.deviceId = w.deviceId
   tasksSheet.deviceName = w.name
@@ -2537,7 +2645,7 @@ function closeTasksSheet() {
 
 function confirmStopTask(task: AgentTask) {
   askConfirm({
-    iconKind: task.mode === 'LONG_RUNNING' ? 'dns' : 'bolt',
+    iconKind: task.mode === 'LONG_RUNNING' ? 'dns' : (task.mode === 'INTERACTIVE' ? 'session' : 'bolt'),
     title: locale.value === 'cn' ? '停止该后台任务？' : 'Stop this background task?',
     subtitle: locale.value === 'cn'
       ? `${tasksSheet.deviceName} · 进程树将被强制结束（PID ${task.pid}）`
@@ -3192,7 +3300,7 @@ rdp_password = "your-windows-password"
 commands = [
   { name = "Ping", command = "ping -n 4 127.0.0.1", mode = "INSTANT" },
   { name = "Nginx", command = "D:\\tools\\nginx\\nginx.exe", mode = "LONG_RUNNING" },
-  { name = "Orca", command = "schtasks /Run /TN WolAgent-Orca", mode = "INSTANT" },
+  { name = "Orca", command = "C:\\Users\\me\\AppData\\Local\\Programs\\orca\\Orca.exe", mode = "INTERACTIVE" },
 ]`
 
 const HELP_CFG_LUCI = `[[router]]
@@ -3202,7 +3310,6 @@ username = "root"
 password = ""
 rtoken = "app-api-token"`
 
-const GUI_TASK_SCRIPT = guiLauncherTaskScript.trim()
 
 // Copy-paste catalogue for the command panel, one group per command kind.
 const HELP_CMD_SAMPLES = `commands = [
@@ -3217,10 +3324,9 @@ const HELP_CMD_SAMPLES = `commands = [
   { name = "Nginx", command = "D:\\\\tools\\\\nginx\\\\nginx.exe", mode = "LONG_RUNNING" },
   { name = "Emby server", command = "C:\\\\emby\\\\EmbyServer.exe -nointeractive", mode = "LONG_RUNNING" },
 
-  # --- desktop app: handed to a scheduled task so the window lands on the user session ---
-  { name = "Orca", command = "schtasks /Run /TN WolAgent-Orca", mode = "INSTANT" },
-  { name = "VS Code", command = "schtasks /Run /TN WolAgent-VSCode", mode = "INSTANT" },
-  { name = "Orca (self check)", command = "schtasks /Run /TN WolAgent-Orca && timeout /t 3 /nobreak >nul && (tasklist /FI \"IMAGENAME eq Orca.exe\" | find /i \"Orca.exe\" >nul && echo Orca RUNNING || echo Orca NOT RUNNING)", mode = "INSTANT" },
+  # --- desktop app: started inside the user desktop session, listed in the ledger ---
+  { name = "Orca", command = "C:\\\\Users\\\\me\\\\AppData\\\\Local\\\\Programs\\\\orca\\\\Orca.exe", mode = "INTERACTIVE" },
+  { name = "VS Code", command = "\"C:\\\\Program Files\\\\Microsoft VS Code\\\\Code.exe\"", mode = "INTERACTIVE" },
 ]`
 
 // Help content lives here as data so the dialog stays a chip + accordion layout.
@@ -3235,7 +3341,6 @@ interface HelpDocCard {
   items?: { l: HL, t: HL }[]
   codes?: string[]
   warn?: { l: HL, t: HL, codes?: string[] }
-  script?: boolean
   catalogue?: boolean
   cfg?: 'wol' | 'luci'
   links?: { label: HL, url: string }[]
@@ -3299,18 +3404,24 @@ const HELP_DOC: HelpDocTab[] = [
         badge: 'GUI',
         sub: ['Has a window and needs a logged-on user', '带图形界面，需要用户已登录'],
         items: [
-          { l: ['Why', '前提'], t: ['The agent lives in service session 0, where a window has no desktop. Hand the launch to Task Scheduler so it lands on your session.', '代理运行在 Session 0 的服务里，图形界面没有可绘制的桌面，因此交给计划任务投递到你的会话。'] },
-          { l: ['Step 1 · PC', '第一步 · 电脑'], t: ['Register the task once — no administrator rights, no stored password. Either through the Task Scheduler UI or with the script below; the task is always named WolAgent-<short name>.', '在电脑上注册一次任务，无需管理员、不保存密码；可用「任务计划程序」图形界面，也可用下方脚本。任务名固定为 WolAgent-<短名>。'] },
-          { l: ['Task Scheduler route', '图形界面路径'], t: ['taskschd.msc → Create Task → name WolAgent-Orca → Run only when the user is logged on, highest privileges off → no trigger → action Start a program with the full exe path → Conditions: untick both power options → Settings: no time limit, allow parallel instances.', 'taskschd.msc →「创建任务」→ 名称 WolAgent-Orca → 安全选项选「只在用户登录时运行」且不勾「使用最高权限运行」→ 触发器留空 → 操作填「启动程序」和 exe 完整路径 →「条件」取消两项电源限制 →「设置」改为不计时长并允许并行实例。'] },
-          { l: ['Step 2 · app', '第二步 · App'], t: ['Add the command and keep mode Instant — the submission returns in a second and the window is not the agent’s child, so it is never killed.', '在 App 里添加命令，模式仍选即时：提交秒级返回，窗口不是代理的子进程，因此不会被强杀。'] },
+          { l: ['Why', '前提'], t: ['The agent runs as a service in session 0, where a window has no desktop. It copies the logged-on user token and starts the process inside that session, so the window lands on the desktop.', '代理是 Session 0 里的服务，图形界面没有可绘制的桌面。它会复制该用户的登录令牌并在其会话里起进程，窗口直接出现在桌面上。'] },
+          { l: ['Mode', '用法'], t: ['Pick App as the execution mode and put the full exe path in the command field, arguments allowed. Tick Create session when the PC may be unattended.', '执行模式选「应用」，命令栏填 exe 完整路径（可带参数）。电脑可能无人登录时，再勾选「创建会话」。'] },
+          { l: ['Environment', '环境变量'], t: ['The process gets the environment a real logon builds: machine plus user PATH from the registry, that user USERPROFILE / APPDATA / LOCALAPPDATA / TEMP, and medium integrity - like a double-click.', '进程拿到与登录一致的环境：注册表里的机器 + 用户 PATH、该用户的 USERPROFILE / APPDATA / LOCALAPPDATA / TEMP，以及中等完整性级别，与双击打开一致。'] },
+          { l: ['Ledger', '台账'], t: ['The launch is recorded as a process tree, so it keeps showing under Background tasks until it exits, and the whole tree can be stopped from there.', '应用以命令树记账，退出前会一直出现在「后台任务」里，可整棵停止。'] },
+          { l: ['Quoting', '路径引号'], t: ['Quote only the executable and write the arguments outside the quotes. Wrapping the whole line makes cmd look for one impossibly long file name and it reports is not recognized; an argument that itself contains spaces gets its own quotes.', '只给可执行文件加引号，参数写在引号外面。把整条命令一起包住，cmd 会当成一个超长文件名去找，直接报 is not recognized；参数本身含空格时，那个参数再单独加引号。'] },
+          { l: ['Batch rules', '批处理语义'], t: ['Every command is written into a temporary .bat and run by cmd, so the batch operators all work: & chains commands, | pipes, > redirects, ^ escapes - that is how the explorer restart sample runs two commands at once. A literal percent sign must be written as %%.', '所有命令都是写进临时 .bat 交给 cmd 执行，因此批处理规则同样成立：& 串联命令、| 管道、> 重定向、^ 转义 ——「重启资源管理器」正是靠 & 一次跑两条命令。要输出字面的百分号，需要写成 %%。'] },
+          { l: ['Variables', '变量展开'], t: ['In App mode the process inherits that user logon environment, so %LOCALAPPDATA% expands to the user own directory and quoting the whole expanded path is fine. Instant and service commands run in the service account environment, where the same variable points at LocalSystem - use an absolute path there.', '「应用」模式的进程继承该用户的登录环境，%LOCALAPPDATA% 会展开成该用户自己的目录，因此把展开后的完整路径整体加引号是可行的。即时与服务模式跑在服务的账户环境里，同一个变量指向的是系统账户目录，那种场景建议直接写绝对路径。'] },
+          { l: ['Needs', '依赖'], t: ['That user needs a session already - logged in physically or brought up with the Session button. Windows Home ships no RDP server, so no remote session there.', '需要该用户已有会话：已物理登录，或先用「会话」按钮拉起。Windows Home 无 RDP 服务端，无法远程建会话。'] },
         ],
-        codes: ['schtasks /Run /TN WolAgent-Orca'],
+        codes: [
+          '"C:\\Program Files\\Microsoft VS Code\\Code.exe" --folder "D:\\my project"',
+          '"%LOCALAPPDATA%\\Programs\\orca\\Orca.exe"',
+        ],
         warn: {
           l: ['Did the window really appear?', '怎么确认真的起来了？'],
-          t: ['A green result only means the task accepted the submission. Check the real outcome on the PC with LastTaskResult: 0 = the program exited normally; 3 = a single-instance app handed the request to the running instance and raised its window, which is normal; with no user session nothing appears even though the submission succeeded.', 'App 显示成功只代表任务接受了指令。请在电脑上查 LastTaskResult：0 表示程序正常退出；3 通常是单实例程序把请求转交已运行实例并唤起窗口，属正常；若该用户没有登录，提交同样成功但不会出现窗口。'],
-          codes: ['(Get-ScheduledTaskInfo WolAgent-Orca).LastTaskResult', 'taskkill /IM Orca.exe /F'],
+          t: ['A green result means the process was created inside that session and survived the first seconds. Exit code 3 is normal: a single-instance app hands the request to the running instance and raises its window.', '绿色结果代表进程已在该会话中创建并活过最初几秒。退出码 3 属正常：单实例程序会把请求转交给已运行的实例并唤起它的窗口。'],
+          codes: ['taskkill /IM Orca.exe /F'],
         },
-        script: true,
       },
       {
         id: 'pc_session',
@@ -3330,7 +3441,6 @@ const HELP_DOC: HelpDocTab[] = [
         items: [
           { l: ['Scope', '范围'], t: ['Every still-running process, without any limit on the count; instant commands appear while they run too.', '只记录仍在运行的进程，数量不设上限；即时命令在执行期间同样可见。'] },
           { l: ['Lifetime', '生命周期'], t: ['Kept in memory: an agent or PC restart clears the list, and a process that exited on its own disappears at once.', '台账在内存中：代理或电脑重启即清零，进程自然退出也会立即消失。'] },
-          { l: ['Not listed', '不在其中'], t: ['Windows started by a scheduled task belong to Task Scheduler, so close them on the desktop or with taskkill.', '经计划任务启动的图形程序归属任务引擎，不在台账里，请在桌面或用 taskkill 关闭。'] },
         ],
       },
       {
@@ -3525,7 +3635,7 @@ const HELP_DOC: HelpDocTab[] = [
 ]
 
 const helpTab = ref('pc')
-const helpOpen = reactive<Record<string, boolean>>({ pc_power: true })
+const helpOpen = reactive<Record<string, boolean>>({})
 const hl = (p?: HL) => (!p ? '' : (locale.value === 'cn' ? p[1] : p[0]))
 const helpCardsOf = (id: string) => HELP_DOC.find(x => x.id === id)?.cards ?? []
 const helpTipOf = (id: string) => hl(HELP_DOC.find(x => x.id === id)?.tip)
@@ -3533,6 +3643,14 @@ const helpCfgOf = (c: HelpDocCard) => (c.cfg === 'luci' ? HELP_CFG_LUCI : HELP_C
 function toggleHelpCard(id: string) {
   helpOpen[id] = !helpOpen[id]
 }
+
+// Folding state is not remembered: every card starts collapsed next time.
+watch(showHelpDlg, (v) => {
+  if (!v) {
+    for (const k of Object.keys(helpOpen))
+      delete helpOpen[k]
+  }
+})
 
 const copiedIdx = ref<string | number>('')
 async function copyHelpCfg(text: string, idx: string | number) {
@@ -4264,12 +4382,6 @@ onUnmounted(() => {
           </div>
           <div v-if="sortedWol.length" class="pc-list-head">
             <h2>{{ locale === 'cn' ? `设备 (${sortedWol.length})` : `Devices (${sortedWol.length})` }}</h2>
-            <span class="pc-list-hint">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" /></svg>
-              {{ locale === 'cn' ? '右键设备卡片或点击' : 'Right-click a card or tap' }}
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" /></svg>
-              {{ locale === 'cn' ? '执行自定义命令' : 'to run custom commands' }}
-            </span>
           </div>
 
           <div
@@ -4403,6 +4515,7 @@ onUnmounted(() => {
                     >
                       <span class="pc-cmd-icon" aria-hidden="true">
                         <svg v-if="command.mode === 'LONG_RUNNING'" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7.5 6q-.625 0-1.062.438T6 7.5t.438 1.063T7.5 9t1.063-.437T9 7.5t-.437-1.062T7.5 6m0 10q-.625 0-1.062.438T6 17.5t.438 1.063T7.5 19t1.063-.437T9 17.5t-.437-1.062T7.5 16M4 3h16q.425 0 .713.288T21 4v7q0 .425-.288.713T20 12H4q-.425 0-.712-.288T3 11V4q0-.425.288-.712T4 3m0 10h16q.425 0 .713.288T21 14v7q0 .425-.288.713T20 22H4q-.425 0-.712-.288T3 21v-7q0-.425.288-.712T4 13" /></svg>
+                        <svg v-else-if="command.mode === 'INTERACTIVE'" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M21 2H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h7l-1 2H7v2h10v-2h-2l-1-2h7c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2m0 14H3V4h18v12" /></svg>
                         <svg v-else width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M9 15H5.9q-.6 0-.888-.537t.063-1.038l7.475-10.75q.25-.35.65-.487t.825.012t.625.525t.15.8L14 10h3.875q.65 0 .913.575t-.163 1.075L10.4 21.5q-.275.325-.675.425t-.775-.075t-.587-.537t-.163-.788z" /></svg>
                       </span>
                       <span class="pc-cmd-text">
@@ -4672,7 +4785,7 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <!-- ==================== Network Tab ====================    <!-- ==================== Network Tab ==================== -->
+    <!-- ==================== Network Tab ==================== -->
     <div v-show="activeTab === 'net'" class="md-page md-page-bg" :class="{ 'page-active': activeTab === 'net' }">
       <header class="md-hdr">
         <template v-if="netRunning">
@@ -5335,11 +5448,13 @@ onUnmounted(() => {
           </div>
           <div ref="execPaneProgress" class="exec-flow-pane">
             <div class="exec-flow-head">
-              <div class="md-sheet-title">
-                {{ locale === 'cn' ? '正在执行命令' : 'Running command' }}
-              </div>
-              <div class="md-sheet-sub">
-                {{ execFlow.subtitle }}
+              <div class="exec-flow-titles">
+                <div class="md-sheet-title">
+                  {{ locale === 'cn' ? '正在执行命令' : 'Running command' }}
+                </div>
+                <div class="md-sheet-sub">
+                  {{ execFlow.subtitle }}
+                </div>
               </div>
             </div>
             <div class="exec-seg-progress" aria-hidden="true">
@@ -5416,31 +5531,42 @@ onUnmounted(() => {
           </div>
           <div v-else class="pc-manager-list">
             <div
-              v-for="(command, cIdx) in managerCommands"
-              :key="command.id || cIdx"
+              v-for="(row, i) in mgrPageItems"
+              :key="row.cmd.id || row.idx"
               class="pc-manager-item"
-              :class="{ 'pc-manager-item-edit': commandManager.editingIndex === cIdx, 'pc-mgr-lift': mgrDrag.active && mgrDrag.index === cIdx }"
-              :style="mgrDrag.active && mgrDrag.index === cIdx ? { transform: `translateY(${mgrDrag.dy}px)` } : null"
+              :class="{ 'pc-manager-item-edit': commandManager.editingIndex === row.idx, 'pc-mgr-lift': mgrDrag.active && mgrDrag.index === i }"
+              :style="mgrDrag.active && mgrDrag.index === i ? { transform: `translateY(${mgrDrag.dy}px)` } : null"
               role="button"
               tabindex="0"
-              @click="startEditCommand(command, cIdx)"
-              @keydown.enter.prevent="startEditCommand(command, cIdx)"
+              @click="startEditCommand(row.cmd, row.idx)"
+              @keydown.enter.prevent="startEditCommand(row.cmd, row.idx)"
             >
-              <span class="pc-mgr-grip" aria-hidden="true" @pointerdown.prevent.stop="startMgrDrag(cIdx, $event)" @click.stop>
+              <span class="pc-mgr-grip" aria-hidden="true" @pointerdown.prevent.stop="startMgrDrag(i, $event)" @click.stop>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" /></svg>
               </span>
               <span class="pc-menu-icon" aria-hidden="true">
-                <svg v-if="command.mode === 'LONG_RUNNING'" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7.5 6q-.625 0-1.062.438T6 7.5t.438 1.063T7.5 9t1.063-.437T9 7.5t-.437-1.062T7.5 6m0 10q-.625 0-1.062.438T6 17.5t.438 1.063T7.5 19t1.063-.437T9 17.5t-.437-1.062T7.5 16M4 3h16q.425 0 .713.288T21 4v7q0 .425-.288.713T20 12H4q-.425 0-.712-.288T3 11V4q0-.425.288-.712T4 3m0 10h16q.425 0 .713.288T21 14v7q0 .425-.288.713T20 22H4q-.425 0-.712-.288T3 21v-7q0-.425.288-.712T4 13" /></svg>
+                <svg v-if="row.cmd.mode === 'LONG_RUNNING'" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7.5 6q-.625 0-1.062.438T6 7.5t.438 1.063T7.5 9t1.063-.437T9 7.5t-.437-1.062T7.5 6m0 10q-.625 0-1.062.438T6 17.5t.438 1.063T7.5 19t1.063-.437T9 17.5t-.437-1.062T7.5 16M4 3h16q.425 0 .713.288T21 4v7q0 .425-.288.713T20 12H4q-.425 0-.712-.288T3 11V4q0-.425.288-.712T4 3m0 10h16q.425 0 .713.288T21 14v7q0 .425-.288.713T20 22H4q-.425 0-.712-.288T3 21v-7q0-.425.288-.712T4 13" /></svg>
+                <svg v-else-if="row.cmd.mode === 'INTERACTIVE'" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M21 2H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h7l-1 2H7v2h10v-2h-2l-1-2h7c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2m0 14H3V4h18v12" /></svg>
                 <svg v-else width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M9 15H5.9q-.6 0-.888-.537t.063-1.038l7.475-10.75q.25-.35.65-.487t.825.012t.625.525t.15.8L14 10h3.875q.65 0 .913.575t-.163 1.075L10.4 21.5q-.275.325-.675.425t-.775-.075t-.587-.537t-.163-.788z" /></svg>
               </span>
               <div class="pc-command-text">
-                <span>{{ command.name }}</span>
-                <small class="mono" :title="command.command">{{ command.command }}</small>
+                <span>{{ row.cmd.name }}</span>
+                <small class="mono" :title="row.cmd.command">{{ row.cmd.command }}</small>
               </div>
-              <button class="pc-icon-btn pc-danger-icon" type="button" :aria-label="locale === 'cn' ? `删除 ${command.name}` : `Delete ${command.name}`" @click.stop="deleteManagerCommand(cIdx)">
+              <button class="pc-icon-btn pc-danger-icon" type="button" :aria-label="locale === 'cn' ? `删除 ${row.cmd.name}` : `Delete ${row.cmd.name}`" @click.stop="deleteManagerCommand(row.idx)">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" /></svg>
               </button>
             </div>
+          </div>
+
+          <div v-if="mgrPages().length > 1" class="pc-cmd-pager">
+            <button class="pc-pager-btn sl" type="button" :aria-label="locale === 'cn' ? '上一页' : 'Previous page'" @click.stop="stepMgrPage(-1)">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+            </button>
+            <span class="pc-pager-text mono">{{ mgrPageIndex() + 1 }} / {{ mgrPages().length }}</span>
+            <button class="pc-pager-btn sl" type="button" :aria-label="locale === 'cn' ? '下一页' : 'Next page'" @click.stop="stepMgrPage(1)">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+            </button>
           </div>
 
           <div class="pc-manager-title">
@@ -5455,11 +5581,6 @@ onUnmounted(() => {
             <input v-model="commandManager.name" maxlength="24" autocomplete="off" :placeholder="locale === 'cn' ? '例如：重启资源管理器' : 'Example: Flush DNS cache'">
           </label>
 
-          <label class="pc-field">
-            <span>{{ locale === 'cn' ? '命令' : 'Command' }}</span>
-            <textarea v-model="commandManager.command" rows="2" maxlength="300" class="mono" spellcheck="false" :placeholder="locale === 'cn' ? '例如：taskkill /f /im explorer.exe & start explorer.exe' : 'Example: ping -n 4 127.0.0.1'" />
-          </label>
-
           <div class="pc-field">
             <span>{{ locale === 'cn' ? '执行模式' : 'Execution mode' }}</span>
             <div class="pc-mode-row">
@@ -5472,14 +5593,31 @@ onUnmounted(() => {
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.5 6q-.625 0-1.062.438T6 7.5t.438 1.063T7.5 9t1.063-.437T9 7.5t-.437-1.062T7.5 6m0 10q-.625 0-1.062.438T6 17.5t.438 1.063T7.5 19t1.063-.437T9 17.5t-.437-1.062T7.5 16M4 3h16q.425 0 .713.288T21 4v7q0 .425-.288.713T20 12H4q-.425 0-.712-.288T3 11V4q0-.425.288-.712T4 3m0 10h16q.425 0 .713.288T21 14v7q0 .425-.288.713T20 22H4q-.425 0-.712-.288T3 21v-7q0-.425.288-.712T4 13" /></svg>
                   {{ locale === 'cn' ? '长期' : 'Long-running' }}
                 </button>
+                <button type="button" :aria-checked="commandManager.mode === 'INTERACTIVE'" @click="commandManager.mode = 'INTERACTIVE'">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 2H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h7l-1 2H7v2h10v-2h-2l-1-2h7c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2m0 14H3V4h18v12" /></svg>
+                  {{ locale === 'cn' ? '应用' : 'App' }}
+                </button>
               </div>
+            </div>
+            <div class="pc-field-hint">{{ modeHintText }}</div>
+          </div>
+
+          <div class="pc-field">
+            <span>{{ locale === 'cn' ? '创建会话' : 'Session' }}</span>
+            <div class="pc-mode-row">
               <label class="pc-session-check" :class="{ on: commandManager.session }">
                 <input v-model="commandManager.session" type="checkbox">
                 <span class="pc-session-box" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg></span>
-                <span>{{ locale === 'cn' ? '创建会话' : 'Session' }}</span>
+                <span>{{ locale === 'cn' ? '执行前建会话' : 'Create session first' }}</span>
               </label>
             </div>
+            <div class="pc-field-hint">{{ locale === 'cn' ? '执行这条命令前先确保该用户已有桌面会话：已有则跳过，没有则由路由器静默登录创建一个。' : 'Before running this command, make sure that user has a desktop session: skipped when one exists, otherwise the router signs in silently to create one.' }}</div>
           </div>
+
+          <label class="pc-field">
+            <span>{{ locale === 'cn' ? '命令' : 'Command' }}</span>
+            <textarea ref="cmdInputEl" v-model="commandManager.command" rows="2" maxlength="300" class="mono" spellcheck="false" :placeholder="locale === 'cn' ? '例如：taskkill /f /im explorer.exe & start explorer.exe' : 'Example: ping -n 4 127.0.0.1'" />
+          </label>
         </div>
 
         <div class="md-sheet-ft">
@@ -5530,9 +5668,11 @@ onUnmounted(() => {
             <div v-for="task in tasksSheet.tasks" :key="task.taskId" class="pc-manager-item pc-task-item">
               <span class="pc-menu-icon" aria-hidden="true">
                 <svg v-if="task.mode === 'LONG_RUNNING'" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7.5 6q-.625 0-1.062.438T6 7.5t.438 1.063T7.5 9t1.063-.437T9 7.5t-.437-1.062T7.5 6m0 10q-.625 0-1.062.438T6 17.5t.438 1.063T7.5 19t1.063-.437T9 17.5t-.437-1.062T7.5 16M4 3h16q.425 0 .713.288T21 4v7q0 .425-.288.713T20 12H4q-.425 0-.712-.288T3 11V4q0-.425.288-.712T4 3m0 10h16q.425 0 .713.288T21 14v7q0 .425-.288.713T20 22H4q-.425 0-.712-.288T3 21v-7q0-.425.288-.712T4 13" /></svg>
+                <svg v-else-if="task.mode === 'INTERACTIVE'" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M21 2H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h7l-1 2H7v2h10v-2h-2l-1-2h7c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2m0 14H3V4h18v12" /></svg>
                 <svg v-else width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M9 15H5.9q-.6 0-.888-.537t.063-1.038l7.475-10.75q.25-.35.65-.487t.825.012t.625.525t.15.8L14 10h3.875q.65 0 .913.575t-.163 1.075L10.4 21.5q-.275.325-.675.425t-.775-.075t-.587-.537t-.163-.788z" /></svg>
               </span>
               <div class="pc-task-main">
+                <span v-if="taskName(task)" class="pc-task-name">{{ taskName(task) }}</span>
                 <span class="pc-task-cmd mono" :title="task.command">{{ task.command }}</span>
                 <span class="pc-task-sub">PID {{ task.pid }} · {{ locale === 'cn' ? '已运行' : 'up' }} {{ formatTaskElapsed(task.elapsedSecs) }}</span>
               </div>
@@ -5734,15 +5874,6 @@ onUnmounted(() => {
                   <pre class="md-hcard-code md-hcard-code--scroll">{{ helpCfgOf(c) }}</pre>
                   <button class="md-hcard-copy" @click="copyHelpCfg(helpCfgOf(c), `${c.id}-cfg`)">
                     {{ copiedIdx === `${c.id}-cfg` ? tt('copiedCode') : tt('copyCode') }}
-                  </button>
-                </div>
-                <div v-if="c.script" class="md-hcard-blk">
-                  {{ tt('helpScriptLabel') }}
-                </div>
-                <div v-if="c.script" class="md-hcard-cw md-hcard-cw--scroll">
-                  <pre class="md-hcard-code md-hcard-code--scroll">{{ GUI_TASK_SCRIPT }}</pre>
-                  <button class="md-hcard-copy" @click="copyHelpCfg(GUI_TASK_SCRIPT, `${c.id}-scr`)">
-                    {{ copiedIdx === `${c.id}-scr` ? tt('copiedCode') : tt('copyCode') }}
                   </button>
                 </div>
                 <div v-if="c.warn" class="md-hcard-warn">
@@ -6145,7 +6276,7 @@ html[data-theme='dark'] .p-dialog-footer {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 0 12px;
+  padding: 0 12px 0 16px;
   height: calc(var(--safe-top) + 56px);
   padding-top: var(--safe-top);
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.36), rgba(238, 246, 255, 0.14)), var(--panel);
@@ -6183,8 +6314,9 @@ html[data-theme='dark'] .md-hdr::before {
   background: linear-gradient(180deg, var(--bg) 0%, transparent 34%);
 }
 .md-hdr-title {
-  font-size: 1.28rem;
-  font-weight: 820;
+  /* bigger but lighter; the bar height is fixed so this cannot grow it */
+  font-size: 1.375rem;
+  font-weight: 400;
   min-width: 0;
   white-space: nowrap;
   overflow: hidden;
@@ -8110,20 +8242,7 @@ html[data-theme='dark'] .md-hero-metric {
   letter-spacing: 0.1px;
 }
 
-.pc-list-hint {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-  font-size: 12px;
-  white-space: nowrap;
-}
 
-.pc-list-hint svg {
-  width: 16px;
-  height: 16px;
-  flex: none;
-}
 
 .pc-card {
   --card-i: var(--pc-i, 0);
@@ -8952,30 +9071,6 @@ html[data-theme='dark'] .pc-metric {
   white-space: nowrap;
 }
 
-.pc-menu-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 48px;
-  padding: 8px 12px;
-  border: 0;
-  border-radius: 12px;
-  background: var(--pc-surface-high);
-  color: var(--pc-on-surface);
-  text-align: left;
-  cursor: pointer;
-}
-
-.pc-menu-item:disabled {
-  opacity: 0.38;
-  cursor: default;
-}
-
-.pc-menu-item:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--pc-primary) 10%, var(--pc-surface-high));
-}
-
 .pc-menu-icon {
   display: grid;
   place-items: center;
@@ -8985,18 +9080,12 @@ html[data-theme='dark'] .pc-metric {
   border-radius: 10px;
   background: var(--pc-surface-highest);
   color: var(--pc-on-surface-var);
-}
-
-.pc-command-text,
-.pc-menu-text {
+}.pc-command-text{
   display: flex;
   flex: 1;
   flex-direction: column;
   min-width: 0;
-}
-
-.pc-command-text small,
-.pc-menu-text small {
+}.pc-command-text small{
   overflow: hidden;
   color: var(--pc-on-surface-var);
   font-size: 11px;
@@ -9004,6 +9093,13 @@ html[data-theme='dark'] .pc-metric {
   white-space: normal;
   overflow-wrap: anywhere;
   word-break: break-all;
+}
+
+/* Command text in the manager list: at most two lines. */
+.pc-command-text small {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
 }
 
 .pc-output {
@@ -9037,82 +9133,6 @@ html[data-theme='dark'] .pc-run-error {
   color: var(--pc-error);
 }
 
-.pc-menu {
-  position: fixed;
-  z-index: 80;
-  min-width: 240px;
-  max-width: min(340px, calc(100vw - 16px));
-  max-height: 50vh;
-  padding: 8px 0;
-  overflow: auto;
-  border: none;
-  border-radius: 16px;
-  background: var(--pc-surface-high);
-  color: var(--pc-on-surface);
-  box-shadow:
-    0 2px 6px 2px rgba(0, 0, 0, 0.12),
-    0 1px 2px rgba(0, 0, 0, 0.2);
-  transform-origin: top right;
-  animation: pc-menu-in 0.18s cubic-bezier(0.2, 0, 0, 1);
-}
-
-@keyframes pc-menu-in {
-  from {
-    opacity: 0;
-    transform: scale(0.92);
-  }
-}
-
-.pc-menu-label,
-.pc-menu-note {
-  padding: 8px 16px 4px;
-  color: var(--pc-on-surface-var);
-  font-size: 12px;
-}
-
-.pc-menu-label {
-  overflow: hidden;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.pc-menu-note {
-  padding-bottom: 8px;
-}
-
-.pc-menu .pc-menu-item {
-  position: relative;
-  overflow: hidden;
-  isolation: isolate;
-  border-radius: 0;
-  background: transparent;
-}
-
-.pc-menu .pc-menu-item::before {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: currentColor;
-  content: '';
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.15s;
-}
-
-.pc-menu .pc-menu-item:not(:disabled):hover::before {
-  opacity: 0.08;
-}
-
-.pc-menu .pc-menu-item:not(:disabled):active::before {
-  opacity: 0.12;
-}
-
-.pc-menu-divider {
-  height: 1px;
-  margin: 8px 0;
-  background: var(--pc-outline-var);
-}
 
 .pc-manager-title {
   color: var(--pc-primary);
@@ -9162,6 +9182,7 @@ html[data-theme='dark'] .pc-field select {
 .pc-manager-item {
   display: flex;
   align-items: center;
+  min-width: 0;
   gap: 8px;
   padding: 6px 4px 6px 12px;
   border-radius: 12px;
@@ -9240,9 +9261,6 @@ html[data-theme='dark'] .pc-field select {
     padding: 0 4px 8px;
   }
 
-  .pc-list-hint {
-    display: none;
-  }
   .pc-head {
     gap: 4px 12px;
     padding: 14px 12px;
@@ -9286,10 +9304,6 @@ html[data-theme='dark'] .pc-field select {
 
   .pc-metric-head {
     gap: 8px;
-  }
-
-  .pc-menu {
-    max-width: calc(100vw - 16px);
   }
 
   .net-peer-main {
@@ -9346,21 +9360,7 @@ html[data-theme='dark'] .pc-field select {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .pc-card,
-  .md-page.page-active .md-hero,
-  .md-page.page-active .md-hero-metric,
-  .md-page.page-active .md-settings-card,
-  .md-page.page-active .md-traffic-card,
-  .md-page.page-active .net-peer-card,
-  .net-peer-expand,
-  .net-peer-info,
-  .pc-head,
-  .pc-body,
-  .pc-panel,
-  .pc-cmd-panel,
-  .pc-status-dot,
-  .pc-menu {
+@media (prefers-reduced-motion: reduce) {.pc-card,.md-page.page-active .md-hero,.md-page.page-active .md-hero-metric,.md-page.page-active .md-settings-card,.md-page.page-active .md-traffic-card,.md-page.page-active .net-peer-card,.net-peer-expand,.net-peer-info,.pc-head,.pc-body,.pc-panel,.pc-cmd-panel,.pc-status-dot{
     transition: none !important;
     animation: none !important;
   }
@@ -9697,6 +9697,14 @@ html[data-theme='dark'] .pc-field select {
   gap: 8px;
   flex-wrap: wrap;
 }
+/* hint under a form field: lighter and smaller, like a subtitle */
+.pc-field-hint {
+  font-size: 12px;
+  line-height: 1.5;
+  font-weight: 400;
+  color: var(--pc-on-surface-var);
+  opacity: 0.78;
+}
 .pc-session-check {
   position: relative;
   display: inline-flex;
@@ -9820,19 +9828,7 @@ html[data-theme='dark'] .pc-session-check.on .pc-session-box {
 
 .pc-mode-seg button:hover {
   background: rgba(128, 128, 128, 0.12);
-}
-
-/* ============ Remote commands v2: reference-aligned skin ============ */
-.pc-menu .pc-menu-icon {
-  width: 20px;
-  height: 20px;
-  border-radius: 0;
-  background: transparent;
-  color: var(--pc-on-surface-var);
-}
-
-html[data-theme='dark'] .pc-menu,
-html[data-theme='dark'] .cmd-confirm-card {
+}html[data-theme='dark'] .cmd-confirm-card{
   box-shadow: 0 0 0 1px #2a2c31;
 }
 
@@ -9863,12 +9859,25 @@ html[data-theme='dark'] .cmd-confirm-card {
   gap: 2px;
 }
 
-.pc-task-cmd {
+.pc-task-name {
   overflow: hidden;
   font-size: 13px;
+  font-weight: 500;
   line-height: 18px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Lists show a command in at most two lines and never widen their row. */
+.pc-task-cmd {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 18px;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .pc-task-sub {
@@ -9881,6 +9890,7 @@ html[data-theme='dark'] .cmd-confirm-card {
   width: 100%;
   min-width: 0;
   min-height: 64px;
+  resize: none;
   padding: 10px 12px;
   border: 1px solid var(--pc-outline);
   border-radius: 10px;
@@ -9996,7 +10006,8 @@ html[data-theme='dark'] .pc-field textarea {
 }
 
 .cmd-confirm-code {
-  max-height: 120px;
+  /* detail view: five lines at 12px / 1.5, the rest stays reachable by scrolling */
+  max-height: 90px;
   margin: -8px 0 0;
   padding: 10px 12px;
   overflow: auto;

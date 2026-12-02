@@ -1,6 +1,6 @@
 import { httpRequest } from './backend'
 
-export type CommandMode = 'INSTANT' | 'LONG_RUNNING'
+export type CommandMode = 'INSTANT' | 'LONG_RUNNING' | 'INTERACTIVE'
 
 export interface AppCommand {
   id: string
@@ -86,18 +86,18 @@ export async function agentJson<T>(
 }
 
 // POST /api/v1/command/execute — starts a remote command on the agent.
+// INTERACTIVE also carries the desktop owner: the agent picks the visible session
+// when the name is missing and refuses to guess between two equal sessions.
 export async function executeAgentCommand(
   request: AgentRequest,
-  command: Pick<AppCommand, 'command' | 'mode'>,
+  command: Pick<AppCommand, 'command' | 'mode'> & { user?: string },
   requestId?: string,
 ): Promise<CommandResult> {
-  return await agentJson<CommandResult>(
-    request,
-    'POST',
-    '/api/v1/command/execute',
-    { command: command.command, mode: command.mode },
-    requestId,
-  )
+  const body: Record<string, string> = { command: command.command, mode: command.mode }
+  const user = command.user?.trim()
+  if (user)
+    body.user = user
+  return await agentJson<CommandResult>(request, 'POST', '/api/v1/command/execute', body, requestId)
 }
 
 // GET /api/v1/command/status — polls a previously started task.
@@ -167,6 +167,7 @@ export function createUuid(): string {
 // tables:
 //   commands = [
 //     { name = "重启资源管理器", command = "taskkill /f /im explorer.exe", mode = "INSTANT", session = true },
+//     { name = "启动 Orca", command = "C:\\Users\\me\\AppData\\Local\\Programs\\orca\\Orca.exe", mode = "INTERACTIVE" },
 //   ]
 
 export interface RawTomlCommand {
@@ -176,8 +177,11 @@ export interface RawTomlCommand {
   session?: boolean
 }
 
+const knownCommandModes: string[] = ['INSTANT', 'LONG_RUNNING', 'INTERACTIVE']
+
 function normalizeMode(value: unknown): CommandMode {
-  return String(value ?? '').trim().toUpperCase() === 'LONG_RUNNING' ? 'LONG_RUNNING' : 'INSTANT'
+  const text = String(value ?? '').trim().toUpperCase()
+  return knownCommandModes.includes(text) ? text as CommandMode : 'INSTANT'
 }
 
 // Optional per-command flag: bootstrap a user session before running the command.

@@ -31,6 +31,39 @@ it('parses multi-line inline command tables', () => {
   expect(parsed[1].mode).toBe('LONG_RUNNING')
 })
 
+it('keeps the INTERACTIVE desktop mode through parsing and serialization', () => {
+  const parsed = parseCommandsInline('[{ name = "启动 Orca", command = "C:\\\\orca\\Orca.exe", mode = "INTERACTIVE" }]')
+  expect(parsed).toEqual([{ name: '启动 Orca', command: 'C:\\orca\\Orca.exe', mode: 'INTERACTIVE' }])
+  const toml = setDeviceCommandsInToml(
+    '[[device]]\nname = "PC1"\nmac = "AA:BB"\n',
+    'AA:BB',
+    [{ name: 'orca', command: 'C:\\orca\\Orca.exe', mode: 'INTERACTIVE' }],
+  )
+  expect(toml).toContain('mode = "INTERACTIVE"')
+  expect(parseCommandsInline(toml.slice(toml.indexOf('[')))[0].mode).toBe('INTERACTIVE')
+})
+
+it('sends the desktop owner for INTERACTIVE and omits it otherwise', async () => {
+  vi.mocked(httpRequest).mockResolvedValueOnce(ok({ status: 'RUNNING', taskId: 'task-2' }))
+  await executeAgentCommand(
+    { ip: '10.0.0.2', port: 32249, token: 'tk' },
+    { command: 'C:\\orca\\Orca.exe', mode: 'INTERACTIVE', user: ' myuser ' },
+    'req-u',
+  )
+  expect(JSON.parse(vi.mocked(httpRequest).mock.calls[0][0].body!)).toEqual({
+    command: 'C:\\orca\\Orca.exe',
+    mode: 'INTERACTIVE',
+    user: 'myuser',
+  })
+  vi.mocked(httpRequest).mockResolvedValueOnce(ok({ status: 'RUNNING', taskId: 'task-3' }))
+  await executeAgentCommand(
+    { ip: '10.0.0.2', port: 32249, token: 'tk' },
+    { command: 'ping 127.0.0.1', mode: 'INSTANT', user: '  ' },
+    'req-v',
+  )
+  expect(JSON.parse(vi.mocked(httpRequest).mock.calls[1][0].body!)).toEqual({ command: 'ping 127.0.0.1', mode: 'INSTANT' })
+})
+
 it('tolerates hand-written single-backslash paths and unknown modes', () => {
   const parsed = parseCommandsInline('[{ name = "a", command = "run C:\\tools\\x.exe", mode = "weird" }]')
   expect(parsed).toEqual([{ name: 'a', command: 'run C:\\tools\\x.exe', mode: 'INSTANT' }])
