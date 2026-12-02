@@ -1,0 +1,36 @@
+name: Release (Tag) Retry
+
+# 当 tag 触发的 Release (Tag) 因 GitHub 托管 runner 容量问题
+# (macOS "not acquired by Runner of type hosted" / 排队后被平台取消)
+# 而失败时,自动重跑失败的 job,最多自动重试 2 次。
+
+on:
+  workflow_run:
+    workflows: ["Release (Tag)"]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  retry:
+    if: >-
+      github.event.workflow_run.event == 'push' &&
+      (github.event.workflow_run.conclusion == 'failure' ||
+       github.event.workflow_run.conclusion == 'cancelled') &&
+      github.event.workflow_run.run_attempt < 3 &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Re-run failed and cancelled jobs
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const run = context.payload.workflow_run;
+            core.info(
+              `Re-running failed jobs of "${run.name}" (${run.head_branch}, attempt ${run.run_attempt})`
+            );
+            await github.rest.actions.reRunWorkflowFailedJobs({
+              ...context.repo,
+              run_id: run.id,
+            });
