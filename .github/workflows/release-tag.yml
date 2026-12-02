@@ -414,6 +414,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
 
       - name: Download all artifacts
         uses: actions/download-artifact@v5
@@ -454,6 +456,20 @@ jobs:
         run: |
           set -euo pipefail
 
+          # fork 直接 push main、无合并 PR 时，--generate-notes 只会剩一行 "Full Changelog"。
+          # 若不存在预先创建的 Release（推 tag 前手写 notes 的场景不受影响），
+          # 则回退用上一 tag 与本 tag 之间的提交列表生成更新日志。
+          NOTES_ARGS=(--generate-notes)
+          PREV_TAG=$(git describe --tags --abbrev=0 "$VERSION^" 2>/dev/null || true)
+          if [ -n "$PREV_TAG" ] && git log --no-merges --pretty=format:%h "$PREV_TAG..$VERSION" | grep -q .; then
+            {
+              echo "本 Tag 相对 $PREV_TAG 的更新内容："
+              echo
+              git log --no-merges --reverse --pretty=format:'- %s (%h)' "$PREV_TAG..$VERSION"
+            } > release-notes.md
+            NOTES_ARGS=(--notes-file release-notes.md)
+          fi
+
           for attempt in 1 2 3; do
             if gh release view "$VERSION" >/dev/null 2>&1; then
               break
@@ -461,7 +477,7 @@ jobs:
             if gh release create "$VERSION" \
               --verify-tag \
               --title "$VERSION" \
-              --generate-notes; then
+              "${NOTES_ARGS[@]}"; then
               break
             fi
             if [[ "$attempt" -eq 3 ]]; then
