@@ -142,18 +142,19 @@ PC (Windows)
 |------|------|--------|------|--------------|
 | 即时类 | ⚡ | `INSTANT` | `ping -n 4 127.0.0.1`、`ipconfig /all`、`sc query Emby`、`net start Emby` | 自行结束并要回显日志；代理 15 秒强杀整棵进程树，App 每秒轮询、最多 30 秒，结果在 Bottom Sheet 中展示可复制 |
 | 服务类 | 🖥 | `LONG_RUNNING` | `D:\tools\nginx\nginx.exe`、`C:\emby\EmbyServer.exe -nointeractive` | 需要常驻但不需要桌面；以 `DETACHED_PROCESS` / `setsid` 启动，代理与登录会话退出后仍在运行，3 秒宽限期内未退出即视为成功，进程进入后台任务台账可停止 |
-| 应用类（GUI） | 🖥 | **`INSTANT`** | `schtasks /Run /TN WolAgent-Orca` | 图形界面必须落在用户交互会话，代理直接起的窗口不可见。先在电脑上注册一个「只在用户登录时运行」的计划任务，命令只提交任务、秒级返回，窗口归属计划任务引擎因而不会被 15 秒强杀，也不需要 `LONG_RUNNING` |
+| 应用类（GUI） | 🪟 | **`INTERACTIVE`** | `C:\Users\me\AppData\Local\Programs\orca\Orca.exe` | 图形界面必须落在用户交互会话，代理直接起的窗口不可见。代理复制该用户会话的登录令牌并用 `CreateProcessAsUser` 把进程投进桌面会话，环境与双击一致（注册表机器 + 用户 PATH、用户目录、中等完整性级别）；不等 15 秒强杀，整棵命令树进台账（根为 cmd 包装进程）、可在 App 一键停止 |
 
-应用类的计划任务在电脑上创建，两种方式都不需要管理员权限、也不保存密码：
+三条通用规则：
 
-- **任务计划程序（`taskschd.msc`）手动创建**：创建任务 → 名称 `WolAgent-Orca` → 安全选项选「只在用户登录时运行」、不勾「使用最高权限运行」→ 触发器留空（按需运行）→ 操作填 exe 完整路径 → 条件里取消电源相关限制 → 设置里改为不计时长运行、允许并行实例。
-- **脚本一键注册**：`script/register-gui-launcher-task.ps1 -Name Orca -Exe "$env:LOCALAPPDATA\Programs\orca\Orca.exe"`（任务名固定为 `WolAgent-<短名>`，可重复执行）。App「帮助 → 电脑 — 远程命令」给出完整图文步骤与可直接复制的脚本。
+- 「应用」模式的命令就是 exe 完整路径，可带参数；**路径含空格时必须先用英文双引号把可执行文件整体包住**再写参数，否则报 `is not recognized`。
+- 绿色结果代表进程已在该会话中创建并活过最初几秒；退出码 `3` 属正常（单实例程序把请求转交给已运行实例并唤起窗口）。
+- 没有交互会话就没有可投递的桌面，冷启动必须按 **开机 → 在线 → 会话 → 起应用** 的顺序；代理需要 `SeTcbPrivilege` 才能取用户会话令牌，即以默认的 LocalSystem 身份运行（`install.bat` 的 nssm 安装即是），改用普通账户会报 `WTSQueryUserToken` 失败。
 
-判读与边界：
+> **过时方案**：早期用 Windows 计划任务作跳板（注册 `WolAgent-<短名>`，App 端用 `INSTANT` 执行 `schtasks /Run /TN WolAgent-<短名>`）。
+> 该方案已被 `INTERACTIVE` 取代，App 不再提供任何相关入口或提示；研究记录、等价性实测与注册步骤保留在
+> [docs/远程GUI启动.md](docs/远程GUI启动.md) 的「过时方案」一节（含 `taskschd.msc` 手动注册步骤；配套脚本已从仓库移除）。
 
-- App 显示成功只代表 `schtasks` 接受了指令。真实结果在电脑上看 `(Get-ScheduledTaskInfo -TaskName WolAgent-Orca).LastTaskResult`：`0` 为程序正常退出，`3` 常见于单实例程序（如 Orca）把请求转交给已运行实例、窗口已被唤起，属正常。
-- 没有交互会话时任务仍会提交成功但没有窗口，所以冷启动必须按 **开机 → 在线 → 会话 → 起应用** 的顺序。
-- GUI 进程不是代理的子进程，因此**不出现在后台任务台账**，也无法在 App 中停止（`taskkill /IM Orca.exe /F`）。### 状态机
+### 状态机
 
 ```
 在线判定: 能连到电脑代理并返回 200 才算在线（可开机也要求在线）
@@ -216,7 +217,7 @@ rdp_password = "<Windows 登录密码>"
 commands = [
   { name = "Ping", command = "ping -n 4 127.0.0.1", mode = "INSTANT" },                # 即时类
   { name = "Nginx", command = "D:\\tools\\nginx\\nginx.exe", mode = "LONG_RUNNING" },   # 服务类
-  { name = "Orca", command = "schtasks /Run /TN WolAgent-Orca", mode = "INSTANT" },     # 应用类（GUI）
+  { name = "启动 Orca", command = "C:\\\\Users\\\\me\\\\AppData\\\\Local\\\\Programs\\\\orca\\\\Orca.exe", mode = "INTERACTIVE" },  # 应用类（GUI）
 ]
 ```
 
@@ -232,7 +233,7 @@ commands = [
 | `rdp_user` / `rdp_password` | 会话必填 | 「会话」经路由器代理登录桌面使用的凭据 |
 | `commands` | 否 | 该设备的命令列表（内联表数组）；**每台电脑各自一份** |
 
-`commands[].mode` 取 `INSTANT` 或 `LONG_RUNNING`；图形界面程序不直接写自身路径，而是提交计划任务（详见「命令的三种类型」）。
+`commands[].mode` 取 `INSTANT`、`LONG_RUNNING` 或 `INTERACTIVE`；图形界面程序用 `INTERACTIVE`，命令直接写自身 exe 路径（详见「命令的三种类型」与 [docs/远程GUI启动.md](docs/远程GUI启动.md)）。
 
 ### 路由器配置（`routers.toml`，「路由器」页右上角入口）
 
@@ -377,7 +378,7 @@ App 有意允许明文 HTTP 访问局域网地址（`usesCleartextTraffic`），
 | [docs/本地Android构建.md](docs/本地Android构建.md) | Windows/WSL 本地构建 APK 的流程与踩坑 |
 | [docs/CI全平台构建.md](docs/CI全平台构建.md) | Tag 推送触发的全平台构建与 Release 发布 |
 | [docs/电脑性能监测功能.md](docs/电脑性能监测功能.md) | 代理端性能接口与前端图表实现 |
-| [docs/远程GUI启动.md](docs/远程GUI启动.md) | 应用类命令的计划任务方案与实测 |
+| [docs/远程GUI启动.md](docs/远程GUI启动.md) | 应用类命令的会话投递方案（`INTERACTIVE`）、环境等价性实测，以及已过时的计划任务路线存档 |
 | [docs/远程会话创建研究.md](../luci-app-wolplus/docs/远程会话创建研究.md) | 会话创建的方案判决矩阵与根因发现过程 |
 | [docs/从零安装测试.md](../luci-app-wolplus/docs/从零安装测试.md) | 全新安装验收记录（路由器侧组件） |
 

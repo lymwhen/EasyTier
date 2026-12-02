@@ -9,14 +9,20 @@ Detail: see `docs/project.md`（项目详细架构）。构建细节: `docs/本�
 | 载体 | 层次 | 必须覆盖 | 不得出现 |
 |------|------|----------|----------|
 | App「关于」 | 认知层 | 四大模块与各自配置文件、三件套在链路中的位置与作用、配置形态示例、命令三种类型、令牌配对、安全与隐私原则、"先升级再排查" | 详细安装教程、逐按钮操作步骤 |
-| App「帮助」 | 操作层 | 每个模块怎么配怎么点怎么验证、命令示例集、计划任务图形界面手动步骤 + 内嵌脚本、首次运行权限、排错清单 | 组件构建细节、接口协议全表 |
+| App「帮助」 | 操作层 | 每个模块怎么配怎么点怎么验证、命令示例集、首次运行权限、排错清单 | 组件构建细节、接口协议全表、已废弃方案的操作步骤 |
 | 本仓 `README.md` | 客户端视角 | Fork 相对上游的差异、下载、链路与令牌、四模块速览、权限/平台、深入阅读与 Releases 变更说明 | 组件接口字段细节（指向 wolplus README） |
 | `luci-app-wolplus/README(_en).md` | 部署者视角 | **安装步骤的权威位置**、`rapi/v1`/`api/v1` 接口参考、参数与限制、构建、FAQ | App 内 UI 操作说明 |
 
-- **计划任务脚本单一真源**：`script/register-gui-launcher-task.ps1` 通过 Vite `?raw` 内嵌到 `home.vue` 帮助页，
-  禁止把脚本正文复制成第二份；改脚本即改 App 内展示内容。
+- **计划任务路线只存在于文档**：该方案已被 `INTERACTIVE` 取代，App 不再内嵌或提示它（历史上曾用 Vite `?raw` 引入脚本，已移除），
+  配套的 `script/register-gui-launcher-task.ps1` 也已从仓库删除；手动注册步骤只写在 `docs/远程GUI启动.md` 的「过时方案」一节。
 - **命令三种类型必须一致表述**：即时=`INSTANT` 拿日志；服务=`LONG_RUNNING` 脱离代理常驻并进台账；
-  应用类=计划任务 + **`INSTANT`**（GUI 进程属计划任务，不进台账、不能在 App 停止）。
+  应用=`INTERACTIVE`（代理 `WTSQueryUserToken` + `CreateProcessAsUser` 投进用户会话，命令树进台账可一键停止，
+  需 LocalSystem 运行与最新代理）；「计划任务 + `INSTANT`」路线已过时，App 不再提供任何入口或提示，只在文档存档。
+- **命令一律写进临时 .bat 交给 cmd 执行**（即时/服务与 INTERACTIVE 同源），所以引号与批处理规则必须这样表述：只给可执行文件路径加双引号、
+  参数写在引号外（整条包住会被当成一个超长文件名并报 `is not recognized`）；`&` 串联、`|` 管道、`>` 重定向、`^` 转义、字面 `%` 写 `%%`；
+  `%LOCALAPPDATA%` 在 INTERACTIVE 下展开为目标用户目录（可整体加引号），在 INSTANT/LONG_RUNNING 下是服务账户目录，应用路径建议写绝对路径。
+- **命令表单顺序与提示**：名称 → 执行模式 → 创建会话 → 命令；模式与会话各占一个 `.pc-field` 并带小标题，下方用 `.pc-field-hint`
+  （12px / 400 / 副标题色 / opacity .78）给一句话说明，模式说明随选中项切换，应用模式必须带上路径引号要求。
 - **i18n 字典约定**：`home.vue` 中每个键的值必须是 `[英文, 中文]` 两个元素；列表项用 `\n` 分隔写在同一个字符串里，
   写成多个元素会触发 TS2322，误写成 `\\n` 会让 `split('\n')` 失效把多条并成一行。
 
@@ -72,7 +78,7 @@ All project documentation is in `docs/` directory:
 | `docs/本地Android构建.md` | 本地 Windows Android 构建：三步流程、.cargo/config.toml、指纹稳定性 |
 | `docs/CI全平台构建.md` | CI 全平台构建：Tag 推送触发、构建矩阵、Release Draft 发布 |
 | `docs/电脑性能监测功能.md` | PC 硬件性能监控：wol-agent API、前端图表渲染、Agent 部署指南 |
-| `docs/远程GUI启动.md` | 经 Windows 计划任务远程启动带 UI 程序的方案、脚本与实测 |
+| `docs/远程GUI启动.md` | 远程启动带 UI 程序的方案：`INTERACTIVE` 会话投递（现行）与已过时的计划任务路线存档、脚本、环境实测 |
 | `docs/图标制作与替换.md` | App 图标制作规范（发给制图 agent）与 SVG 换装处理流程（tauri icon / 自适应图标 / icon.rgba） |
 
 > ⚠️ **文档同步规则**：每次在 `docs/` 目录下新增、删除或重命名 `.md` 文档，必须同步更新本索引表格。
