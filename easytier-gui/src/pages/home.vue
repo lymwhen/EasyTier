@@ -4179,7 +4179,18 @@ function formatTransferDuration(ms?: number | null): string {
 }
 
 function transferName(payload: RouterTransferPayload | NativeTransferPayload): string {
-  return payload.filename || ('path' in payload ? payload.path.split('/').pop() || payload.path : tt('transferUnknownFile'))
+  if (payload.filename)
+    return payload.filename
+  // Cache-busting queries (e.g. LuCI static assets ship "?h=<hash>") must not leak into the name.
+  const base = 'path' in payload ? payload.path.split('?')[0].split('#')[0].split('/').pop() || '' : ''
+  if (!base)
+    return tt('transferUnknownFile')
+  try {
+    return decodeURIComponent(base)
+  }
+  catch {
+    return base
+  }
 }
 
 function transferAction(direction: 'upload' | 'download'): string {
@@ -4222,10 +4233,14 @@ function handleRouterTransfer(payload: RouterTransferPayload) {
       ? Math.min(100, Math.round((payload.transferred || 0) * 100 / payload.content_length))
       : formatTransferBytes(payload.transferred)
     const numericValue = typeof value === 'number' ? value : state.lastValue
-    if (now - state.lastShownAt < 2000 && numericValue - state.lastValue < 20)
+    // The snackbar replaces itself on every showSnack and replays its enter
+    // animation; refresh at most every 2s, with 4.5s life so the transfer stays
+    // visible between ticks, and always surface the final percentage once.
+    const terminal = typeof value === 'number' && value >= 99 && value > state.lastValue
+    if (now - state.lastShownAt < 2000 && !terminal)
       return
     transferStates.set(key, { ...state, lastShownAt: now, lastValue: numericValue })
-    showSnack(ttx('transferProgress', { action, name, value: typeof value === 'number' ? `${value}%` : value }), 'progress', 3000)
+    showSnack(ttx('transferProgress', { action, name, value: typeof value === 'number' ? `${value}%` : value }), 'progress', 4500)
     return
   }
 

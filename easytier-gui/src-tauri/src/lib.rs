@@ -883,7 +883,6 @@ struct ProxyCtx {
     password: String,
     shared: std::sync::Arc<SharedState>,
     download_cache: std::sync::Mutex<HashMap<String, CachedDownload>>,
-    last_download: std::sync::Mutex<Option<CachedDownload>>,
     download_dir: PathBuf,
 }
 
@@ -893,6 +892,7 @@ struct CachedDownload {
     content_type: Option<String>,
     content_disposition: Option<String>,
     content_length: u64,
+    seq: u64,
 }
 
 impl ProxyState {
@@ -1147,6 +1147,7 @@ async fn cache_download_response(
         content_length,
         Some(status),
         true,
+        None,
     ));
     let mut total = 0_u64;
     loop {
@@ -1176,16 +1177,33 @@ async fn cache_download_response(
         content_type,
         content_disposition,
         content_length: total,
+        seq: DOWNLOAD_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
     };
-    let previous = ctx
-        .download_cache
-        .lock()
-        .unwrap()
-        .insert(cache_key, cached.clone());
-    *ctx.last_download.lock().unwrap() = Some(cached.clone());
-    if let Some(previous) = previous {
+    let evicted: Vec<PathBuf> = {
+        let mut guard = ctx.download_cache.lock().unwrap();
+        let mut evicted = guard
+            .insert(cache_key, cached.clone())
+            .map(|old| vec![old.path])
+            .unwrap_or_default();
+        while guard.len() > DOWNLOAD_CACHE_KEEP {
+            let Some(oldest) = guard
+                .iter()
+                .min_by_key(|(_, entry)| entry.seq)
+                .map(|(key, _)| key.clone())
+            else {
+                break;
+            };
+            if let Some(old) = guard.remove(&oldest) {
+                evicted.push(old.path);
+            }
+        }
+        evicted
+    };
+    if !evicted.is_empty() {
         tokio::spawn(async move {
-            let _ = tokio::fs::remove_file(previous.path).await;
+            for path in evicted {
+                let _ = tokio::fs::remove_file(path).await;
+            }
         });
     }
     cached_download_response(&cached).await
@@ -1206,27 +1224,81 @@ fn rewrite_location(value: &str, router_ip: &str) -> String {
     path
 }
 
-fn is_download_response(resp: &reqwest::Response) -> bool {
-    if header_value(resp.headers(), "content-disposition")
+const DOWNLOAD_CACHE_KEEP: usize = 3;
+static DOWNLOAD_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+// Extensions of resources a page loads as sub-resources. A generic binary type on
+// one of these (uhttpd answers unknown extensions such as .woff2 with
+// application/octet-stream) never means "the user started a download".
+const WEB_ASSET_EXTENSIONS: &[&str] = &[
+    "woff", "woff2", "ttf", "otf", "eot", "js", "mjs", "cjs", "css", "map", "json", "xml", "html",
+    "htm", "svg", "png", "jpg", "jpeg", "gif", "webp", "avif", "bmp", "ico", "txt", "md", "pdf",
+    "mp4", "webm", "ogg", "mp3", "wav", "wasm",
+];
+
+const BINARY_DOWNLOAD_TYPES: &[&str] = &[
+    "application/octet-stream",
+    "application/zip",
+    "application/gzip",
+    "application/x-gzip",
+    "application/x-tar",
+    "application/x-7z-compressed",
+    "application/vnd.android.package-archive",
+];
+
+fn url_path_extension(path: &str) -> Option<String> {
+    let clean = path.split(['?', '#']).next().unwrap_or(path);
+    let name = clean.rsplit('/').next().filter(|n| !n.is_empty())?;
+    let dot = name.rfind('.')?;
+    let ext = &name[dot + 1..];
+    (!ext.is_empty()).then_some(ext.to_ascii_lowercase())
+}
+
+// Browsers decide downloads from the request context, not just the response:
+// sub-resources (font/image/script/fetch...) never become downloads. A missing
+// header (older engines) falls through to the extension check instead.
+fn is_subresource_request(sec_fetch_dest: Option<&str>) -> bool {
+    let Some(dest) = sec_fetch_dest else {
+        return false;
+    };
+    !matches!(
+        dest.trim().to_ascii_lowercase().as_str(),
+        "document" | "frame" | "iframe" | "object"
+    )
+}
+
+fn is_download_response(
+    content_disposition: Option<&str>,
+    content_type: Option<&str>,
+    sec_fetch_dest: Option<&str>,
+    path: &str,
+) -> bool {
+    if content_disposition
         .map(|value| value.to_ascii_lowercase().contains("attachment"))
         .unwrap_or(false)
     {
         return true;
     }
-
-    let content_type = header_value(resp.headers(), "content-type")
+    let main_type = content_type
         .unwrap_or_default()
+        .split(';')
+        .next()
+        .unwrap_or_default()
+        .trim()
         .to_ascii_lowercase();
-    matches!(
-        content_type.split(';').next().unwrap_or_default().trim(),
-        "application/octet-stream"
-            | "application/zip"
-            | "application/gzip"
-            | "application/x-gzip"
-            | "application/x-tar"
-            | "application/x-7z-compressed"
-            | "application/vnd.android.package-archive"
-    )
+    if !BINARY_DOWNLOAD_TYPES.contains(&main_type.as_str()) {
+        return false;
+    }
+    if is_subresource_request(sec_fetch_dest) {
+        return false;
+    }
+    if url_path_extension(path)
+        .map(|ext| WEB_ASSET_EXTENSIONS.contains(&ext.as_str()))
+        .unwrap_or(false)
+    {
+        return false;
+    }
+    true
 }
 
 fn is_upload_request(
@@ -1241,6 +1313,76 @@ fn is_upload_request(
         .map(|value| value.to_ascii_lowercase().contains("multipart/form-data"))
         .unwrap_or(false)
         || length.unwrap_or(0) >= 1024 * 1024
+}
+
+struct UploadWatch {
+    transferred: std::sync::atomic::AtomicU64,
+    terminal: std::sync::atomic::AtomicBool,
+    started_at: std::time::Instant,
+}
+
+impl UploadWatch {
+    fn new() -> Self {
+        Self {
+            transferred: std::sync::atomic::AtomicU64::new(0),
+            terminal: std::sync::atomic::AtomicBool::new(false),
+            started_at: std::time::Instant::now(),
+        }
+    }
+}
+
+// Decide the final upload event when send() returned without a usable response.
+// If every body byte was already delivered the upload itself succeeded — LuCI
+// firmware flashes reboot the device before answering — so report completion
+// instead of a bogus failure. Genuine mid-body failures are already reported by
+// the stream, which raises the terminal flag as it emits.
+fn report_upload_outcome(
+    app: &AppHandle,
+    watch: Option<&std::sync::Arc<UploadWatch>>,
+    path: &str,
+    content_type: Option<String>,
+    content_length: Option<u64>,
+    error: &str,
+) {
+    let Some(watch) = watch else {
+        return;
+    };
+    if watch.terminal.load(std::sync::atomic::Ordering::Relaxed) {
+        return;
+    }
+    let transferred = watch.transferred.load(std::sync::atomic::Ordering::Relaxed);
+    let complete = content_length.is_some_and(|len| len > 0 && transferred >= len);
+    let event = if complete {
+        router_transfer_event(
+            "finished",
+            "upload",
+            path,
+            None,
+            content_type,
+            content_length,
+            transferred,
+            watch.started_at.elapsed().as_millis() as u64,
+            None,
+            None,
+        )
+    } else {
+        router_transfer_event(
+            "failed",
+            "upload",
+            path,
+            None,
+            content_type,
+            content_length,
+            transferred,
+            watch.started_at.elapsed().as_millis() as u64,
+            None,
+            Some(error.to_string()),
+        )
+    };
+    watch
+        .terminal
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    emit_router_transfer(app, event);
 }
 
 fn full_proxy_body(data: Bytes) -> ProxyBody {
@@ -1260,6 +1402,7 @@ fn tracked_transfer_stream<S, E>(
     content_length: Option<u64>,
     status: Option<u16>,
     report: bool,
+    watch: Option<std::sync::Arc<UploadWatch>>,
 ) -> impl futures_util::Stream<Item = Result<Bytes, ProxyBodyError>> + Send + 'static
 where
     S: futures_util::Stream<Item = Result<Bytes, E>> + Send + 'static,
@@ -1301,6 +1444,7 @@ where
             let path = path.clone();
             let filename = filename.clone();
             let content_type = content_type.clone();
+            let watch = watch.clone();
             async move {
                 if done {
                     return None;
@@ -1309,6 +1453,11 @@ where
                 match tokio::time::timeout(TRANSFER_IDLE_TIMEOUT, stream.next()).await {
                     Err(_) => {
                         let error = "Transfer timed out while waiting for more data".to_string();
+                        if let Some(watch) = &watch {
+                            watch
+                                .terminal
+                                .store(true, std::sync::atomic::Ordering::Relaxed);
+                        }
                         if report {
                             emit_router_transfer(
                                 &app,
@@ -1340,6 +1489,11 @@ where
                     }
                     Ok(Some(Ok(bytes))) => {
                         transferred += bytes.len() as u64;
+                        if let Some(watch) = &watch {
+                            watch
+                                .transferred
+                                .store(transferred, std::sync::atomic::Ordering::Relaxed);
+                        }
                         if report
                             && (last_emit.elapsed() >= TRANSFER_PROGRESS_INTERVAL
                                 || transferred.saturating_sub(last_reported)
@@ -1377,6 +1531,11 @@ where
                     }
                     Ok(Some(Err(error))) => {
                         let error: ProxyBodyError = error.into();
+                        if let Some(watch) = &watch {
+                            watch
+                                .terminal
+                                .store(true, std::sync::atomic::Ordering::Relaxed);
+                        }
                         if report {
                             emit_router_transfer(
                                 &app,
@@ -1407,6 +1566,11 @@ where
                         ))
                     }
                     Ok(None) => {
+                        if let Some(watch) = &watch {
+                            watch
+                                .terminal
+                                .store(true, std::sync::atomic::Ordering::Relaxed);
+                        }
                         if report {
                             emit_router_transfer(
                                 &app,
@@ -1591,9 +1755,17 @@ async fn proxy_request(
     };
     let target_url = format!("http://{}{}", ctx.router_ip, path);
     if request_path.starts_with("/__easytier_download__") {
+        // The replay is served once: the full body is already buffered at this
+        // point, so the entry is removed with its file instead of lingering (and
+        // without a stale fallback that could serve the wrong bytes).
         let cached = cached_download_key_from_request(&request_path)
-            .and_then(|cache_key| ctx.download_cache.lock().unwrap().get(&cache_key).cloned())
-            .or_else(|| ctx.last_download.lock().unwrap().clone());
+            .and_then(|cache_key| ctx.download_cache.lock().unwrap().remove(&cache_key));
+        if let Some(entry) = &cached {
+            let path = entry.path.clone();
+            tokio::spawn(async move {
+                let _ = tokio::fs::remove_file(path).await;
+            });
+        }
         return match cached {
             Some(cached) => cached_download_response(&cached)
                 .await
@@ -1604,7 +1776,12 @@ async fn proxy_request(
     let method = req.method().clone();
     let request_content_type = header_value(req.headers(), "content-type");
     let request_length = content_length(req.headers());
+    let sec_fetch_dest = header_value(req.headers(), "sec-fetch-dest");
     let report_upload = is_upload_request(&method, request_content_type.as_deref(), request_length);
+    // Devices such as routers under firmware flash power off before answering;
+    // track delivered body bytes so the response phase can tell that apart from
+    // a genuinely failed upload.
+    let upload_watch = report_upload.then(|| std::sync::Arc::new(UploadWatch::new()));
 
     let cookie = ctx.cookie.lock().await.clone();
     let browser_cookie = upstream_browser_cookie(req.headers());
@@ -1644,6 +1821,7 @@ async fn proxy_request(
             request_length,
             None,
             report_upload,
+            upload_watch.clone(),
         );
         proxy_req = proxy_req.body(reqwest::Body::wrap_stream(body_stream));
     }
@@ -1651,43 +1829,25 @@ async fn proxy_request(
     let resp =
         match tokio::time::timeout(std::time::Duration::from_secs(30), proxy_req.send()).await {
             Err(_) => {
-                if report_upload {
-                    emit_router_transfer(
-                        &ctx.app,
-                        router_transfer_event(
-                            "failed",
-                            "upload",
-                            &path,
-                            None,
-                            request_content_type.clone(),
-                            request_length,
-                            0,
-                            0,
-                            None,
-                            Some("Router request timed out".to_string()),
-                        ),
-                    );
-                }
+                report_upload_outcome(
+                    &ctx.app,
+                    upload_watch.as_ref(),
+                    &path,
+                    request_content_type.clone(),
+                    request_length,
+                    "Router request timed out",
+                );
                 return build_error_response("Router request timed out");
             }
             Ok(Err(e)) => {
-                if report_upload {
-                    emit_router_transfer(
-                        &ctx.app,
-                        router_transfer_event(
-                            "failed",
-                            "upload",
-                            &path,
-                            None,
-                            request_content_type.clone(),
-                            request_length,
-                            0,
-                            0,
-                            None,
-                            Some(e.to_string()),
-                        ),
-                    );
-                }
+                report_upload_outcome(
+                    &ctx.app,
+                    upload_watch.as_ref(),
+                    &path,
+                    request_content_type.clone(),
+                    request_length,
+                    &e.to_string(),
+                );
                 return build_error_response(&e.to_string());
             }
             Ok(Ok(resp)) => resp,
@@ -1726,7 +1886,15 @@ async fn proxy_request(
                 if is_html(&retry_resp) {
                     *ctx.shared.last_path.lock().unwrap() = path.to_string();
                 }
-                return build_proxy_response(retry_resp, &ctx, &router_id, &path, &method).await;
+                return build_proxy_response(
+                    retry_resp,
+                    &ctx,
+                    &router_id,
+                    &path,
+                    &method,
+                    sec_fetch_dest.as_deref(),
+                )
+                .await;
             }
             Err(e) => return build_error_response(&e.to_string()),
         }
@@ -1761,8 +1929,15 @@ async fn proxy_request(
                             .await
                         {
                             Ok(retry_resp) => {
-                                build_proxy_response(retry_resp, &ctx, &router_id, &path, &method)
-                                    .await
+                                build_proxy_response(
+                                    retry_resp,
+                                    &ctx,
+                                    &router_id,
+                                    &path,
+                                    &method,
+                                    sec_fetch_dest.as_deref(),
+                                )
+                                .await
                             }
                             Err(e) => build_error_response(&e.to_string()),
                         };
@@ -1780,7 +1955,15 @@ async fn proxy_request(
         }
     }
 
-    build_proxy_response(resp, &ctx, &router_id, &path, &method).await
+    build_proxy_response(
+        resp,
+        &ctx,
+        &router_id,
+        &path,
+        &method,
+        sec_fetch_dest.as_deref(),
+    )
+    .await
 }
 
 async fn build_proxy_response(
@@ -1789,6 +1972,7 @@ async fn build_proxy_response(
     router_id: &str,
     path: &str,
     method: &reqwest::Method,
+    sec_fetch_dest: Option<&str>,
 ) -> Result<Response<ProxyBody>, hyper::Error> {
     let status =
         StatusCode::from_u16(resp.status().as_u16()).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
@@ -1798,7 +1982,12 @@ async fn build_proxy_response(
     let filename = response_content_disposition
         .as_deref()
         .and_then(content_disposition_filename);
-    let report_download = is_download_response(&resp);
+    let report_download = is_download_response(
+        response_content_disposition.as_deref(),
+        response_content_type.as_deref(),
+        sec_fetch_dest,
+        path,
+    );
 
     let response_is_html = is_html(&resp);
     let headers: Vec<_> = resp
@@ -1828,7 +2017,12 @@ async fn build_proxy_response(
         .map(|(name, value)| (name.clone(), value.clone()))
         .collect();
 
+    // Android webviews cancel the navigation once they hand a download to the
+    // host app and replay it via /__easytier_download__, so the body must be
+    // buffered. Desktop engines keep streaming the very same response into their
+    // own download, so buffering there would only double the disk writes.
     if report_download
+        && cfg!(target_os = "android")
         && method != reqwest::Method::HEAD
         && status != StatusCode::NO_CONTENT
         && status != StatusCode::NOT_MODIFIED
@@ -1881,6 +2075,7 @@ async fn build_proxy_response(
             response_length,
             Some(status.as_u16()),
             report_download,
+            None,
         );
         StreamBody::new(body_stream.map_ok(Frame::data)).boxed_unsync()
     };
@@ -2036,7 +2231,6 @@ async fn luci_proxy_start(
                 password: password.clone(),
                 shared: old.shared.clone(),
                 download_cache: std::sync::Mutex::new(HashMap::new()),
-                last_download: std::sync::Mutex::new(old.last_download.lock().unwrap().clone()),
                 download_dir: old.download_dir.clone(),
             });
             state
@@ -2075,7 +2269,6 @@ async fn luci_proxy_start(
         password,
         shared,
         download_cache: std::sync::Mutex::new(HashMap::new()),
-        last_download: std::sync::Mutex::new(None),
         download_dir: download_dir.clone(),
     });
 
@@ -2605,4 +2798,83 @@ pub fn run_cli() -> std::process::ExitCode {
         .build()
         .unwrap()
         .block_on(async { easytier::core::main().await })
+}
+
+#[cfg(test)]
+mod router_download_tests {
+    use super::*;
+
+    #[test]
+    fn attachment_disposition_is_always_download() {
+        assert!(is_download_response(
+            Some("attachment; filename=\"sysupgrade.bin\""),
+            Some("application/octet-stream"),
+            Some("font"),
+            "/cgi-bin/luci/admin/luci-static/x/y.bin"
+        ));
+    }
+
+    #[test]
+    fn font_served_as_octet_stream_is_not_a_download() {
+        // uhttpd does not know .woff2 and answers with a generic binary type;
+        // Sec-Fetch-Dest marks it as a sub-resource load.
+        assert!(!is_download_response(
+            None,
+            Some("application/octet-stream"),
+            Some("font"),
+            "/cgi-bin/luci/admin/luci-static/resources/jetbrains-mono-latin.woff2?h=b8f01"
+        ));
+    }
+
+    #[test]
+    fn octet_stream_font_without_fetch_metadata_is_not_a_download() {
+        assert!(!is_download_response(
+            None,
+            Some("application/octet-stream"),
+            None,
+            "/luci-static/resources/jetbrains-mono-latin.woff2?h=b8f01"
+        ));
+    }
+
+    #[test]
+    fn fetch_or_xhr_binary_is_not_a_download() {
+        assert!(!is_download_response(
+            None,
+            Some("application/octet-stream"),
+            Some("empty"),
+            "/cgi-bin/luci/rpc/file"
+        ));
+    }
+
+    #[test]
+    fn navigation_to_binary_without_disposition_is_a_download() {
+        assert!(is_download_response(
+            None,
+            Some("application/octet-stream"),
+            Some("document"),
+            "/cgi-bin/luci/admin/system/firmware/sysupgrade.bin"
+        ));
+        assert!(is_download_response(
+            None,
+            Some("application/vnd.android.package-archive"),
+            None,
+            "/files/tool.apk"
+        ));
+    }
+
+    #[test]
+    fn ordinary_types_are_not_downloads() {
+        assert!(!is_download_response(
+            None,
+            Some("text/html; charset=utf-8"),
+            Some("document"),
+            "/cgi-bin/luci/admin/"
+        ));
+        assert!(!is_download_response(
+            None,
+            Some("text/css"),
+            Some("style"),
+            "/luci-static/resources/c/main.css?h=1"
+        ));
+    }
 }
