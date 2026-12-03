@@ -44,7 +44,7 @@ App ── api/v1/command/execute {command:"schtasks /Run /TN WolAgent-Orca", mo
 
 1. 电脑页展开卡片 → 「命令」面板底部「编辑」→ 新建命令
 2. **执行模式选「应用」**，命令栏直接填可执行文件完整路径与参数，例如
-   `C:\Users\myuser\AppData\Local\Programs\orca\Orca.exe`
+   `C:\Users\<用户名>\AppData\Local\Programs\orca\Orca.exe`
 3. 电脑可能无人登录时，勾选右侧「创建会话」；执行时会先建会话再起应用
 4. 设备里配置了 `rdp_user` 时，App 会把它一并传给代理用于挑选会话；未配置时代理选取当前可见会话，
    若多个用户会话状态相同则直接报错并列出候选（不猜）
@@ -69,7 +69,7 @@ App ── api/v1/command/execute {command:"schtasks /Run /TN WolAgent-Orca", mo
 | 代理重启后是否存活 | 存活 | 存活（不挂 job object） |
 
 2026-12-02 真机复核（DESKTOP-EXAMPLE，代理 6,881,280 字节 / `SHA256 2F685B20…820D40EC`）：会话投递得到的 61 个变量与计划任务
-**同名同值**，PATH 均为 37 段且逐条一致，`whoami` 为 `desktop-example\myuser`，工作目录为 `C:\Users\myuser`；
+**同名同值**，PATH 均为 37 段且逐条一致，`whoami` 为 `desktop-example\<用户名>`，工作目录为 `C:\Users\<用户名>`；
 差异只有会话投递**额外带上了** `SESSIONNAME` 与 `CLIENTNAME`。notepad 与 VS Code 均能起窗，并可从「后台任务」停止（停止后进程消失）。
 
 两个真机踩点（都已修进代理，记录以免回退）：
@@ -124,9 +124,9 @@ name = "PC-3070"
 # token / rdp_user / rdp_password 略
 commands = [
   # 现行：直接起应用
-  { name = "启动 Orca", command = "C:\\Users\\myuser\\AppData\\Local\\Programs\\orca\\Orca.exe", mode = "INTERACTIVE" },
+  { name = "启动 Orca", command = "C:\\Users\\<用户名>\\AppData\\Local\\Programs\\orca\\Orca.exe", mode = "INTERACTIVE" },
   # 需要会话时用路由器把用户拉起来（可与应用模式叠加）
-  { name = "启动 VSCode", command = "C:\\Users\\myuser\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe", mode = "INTERACTIVE", session = true },
+  { name = "启动 VSCode", command = "C:\\Users\\<用户名>\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe", mode = "INTERACTIVE", session = true },
   # 旧版代理 / 需要管理员权限
   { name = "启动 Orca（任务）", command = "schtasks /Run /TN WolAgent-Orca", mode = "INSTANT" },
 ]
@@ -153,7 +153,7 @@ commands = [
 3. `schtasks /Run /TN WolAgent-<短名>`，再用 `Get-ScheduledTaskInfo` 看 `LastTaskResult`，并确认桌面出现窗口
 4. 在 App 的 `devices.toml` 里加一条 `INSTANT` 命令
 
-## 10. 本机已注册清单（DESKTOP-EXAMPLE / 用户 myuser）
+## 10. 本机已注册清单（DESKTOP-EXAMPLE / 用户 <用户名>）
 
 | 任务 | 目标程序 | 验证情况 |
 | --- | --- | --- |

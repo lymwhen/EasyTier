@@ -31,8 +31,8 @@ cd D:\projects\projectsAlpha\EasyTier
 - Android SDK：`D:\tools\Android\Sdk`
 - NDK：`27.0.12077973`
 - Rust：`stable-x86_64-pc-windows-gnu`
-- MinGW：`C:\Users\myuser\mingw64\mingw64`
-- Cargo registry：`C:\Users\myuser\.cargo`
+- MinGW：`C:\Users\<用户名>\mingw64\mingw64`
+- Cargo registry：`C:\Users\<用户名>\.cargo`
 
 如果 GNU Android target 缺失，脚本会通过 `rsproxy.cn` 自动安装。脚本最后会完成 APK 签名验证、前端资源哈希校验、Native 库哈希校验并输出 SHA-256。
 
@@ -387,8 +387,8 @@ Cargo 必须使用 GNU toolchain，不能使用默认的 MSVC toolchain，因为
 $env:CC_aarch64_linux_android = "$env:NDK_HOME\toolchains\llvm\prebuilt\windows-x86_64\bin\aarch64-linux-android24-clang.cmd"
 $env:AR_aarch64_linux_android = "$env:NDK_HOME\toolchains\llvm\prebuilt\windows-x86_64\bin\llvm-ar.exe"
 $env:CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER = $env:CC_aarch64_linux_android
-$env:LIBCLANG_PATH = 'C:\Users\myuser\llvm-dll'
-$env:PROTOC = 'C:\Users\myuser\protoc\bin\protoc.exe'
+$env:LIBCLANG_PATH = 'C:\Users\<用户名>\llvm-dll'
+$env:PROTOC = 'C:\Users\<用户名>\protoc\bin\protoc.exe'
 $env:GIT_CEILING_DIRECTORIES = 'D:\projects\projectsAlpha\EasyTier'
 
 rustup run stable-x86_64-pc-windows-gnu cargo build `
@@ -467,9 +467,9 @@ Cargo 增量编译依赖"指纹"(fingerprint) 稳定。以下措施保证指纹�
 |------|------|------|
 | Rust 宿主 toolchain | `stable-x86_64-pc-windows-gnu` | 替代 MSVC，提供宿主构建脚本链接器 |
 | Android target | `aarch64-linux-android` | GNU toolchain 的 Android 标准库 |
-| MinGW-w64 | `C:\Users\myuser\mingw64\mingw64` | GCC/ld 宿主链接器 |
-| LLVM/libclang | `C:\Users\myuser\llvm-dll`（`libclang.dll`） | kcp-sys bindgen |
-| protoc | `C:\Users\myuser\protoc\bin\protoc.exe` | prost-wkt-types |
+| MinGW-w64 | `C:\Users\<用户名>\mingw64\mingw64` | GCC/ld 宿主链接器 |
+| LLVM/libclang | `C:\Users\<用户名>\llvm-dll`（`libclang.dll`） | kcp-sys bindgen |
+| protoc | `C:\Users\<用户名>\protoc\bin\protoc.exe` | prost-wkt-types |
 | pnpm | `corepack pnpm@9.12.1` | 前端包管理，避免 pnpm 版本漂移 |
 | JDK 17 | `D:\tools\Java\jdk-17.0.12` | Android Gradle |
 | Android SDK | `D:\tools\Android\Sdk` | Android 编译 |
@@ -483,7 +483,7 @@ Cargo 增量编译依赖"指纹"(fingerprint) 稳定。以下措施保证指纹�
 |------|------|------|
 | `link.exe` 找不到 | 默认 Rust 是 MSVC toolchain，但本机没有 VS Build Tools | 使用 `stable-x86_64-pc-windows-gnu`；脚本自动切换 |
 | Rustup 下载 Android target 卡住且 `.partial` 为 0 字节 | 官方源连接异常 | 设置 `RUSTUP_DIST_SERVER=https://rsproxy.cn`；脚本自动使用 |
-| Gradle 报 Tauri 子工程 “No matching variant / No variants exist” | `tauri.settings.gradle` 残留 `/home/myuser`、`/mnt/d` WSL 路径 | 运行 Windows 脚本，自动从 `Cargo.lock` 重建为 `C:/...`、`D:/...` |
+| Gradle 报 Tauri 子工程 “No matching variant / No variants exist” | `tauri.settings.gradle` 残留 `/home/<用户名>`、`/mnt/d` WSL 路径 | 运行 Windows 脚本，自动从 `Cargo.lock` 重建为 `C:/...`、`D:/...` |
 | Windows 下 Rollup 缺 `@rollup/rollup-win32-x64-msvc` | `node_modules` 被 WSL/Linux 安装覆盖 | 不要跨系统共用 `node_modules`，执行 `-InstallDeps` 重新安装 |
 | WSL 下 Rollup 缺 `@rollup/rollup-linux-x64-gnu` | `node_modules` 被 Windows 安装覆盖 | 在对应平台重新安装依赖，或优先使用目标平台的一键脚本 |
 | 仅改前端却全量重编 | git-version proc-macro 追踪 `.git/index` mtime | 保持 `GIT_CEILING_DIRECTORIES=仓库根目录`；Windows 脚本已设置 |

@@ -212,7 +212,7 @@ interface = "br-lan"
 router_ip = "192.168.2.1"
 agent_port = 32249
 token = "<wol-agent 令牌>"
-rdp_user = "myuser"
+rdp_user = "<Windows 用户名>"
 rdp_password = "<Windows 登录密码>"
 commands = [
   { name = "Ping", command = "ping -n 4 127.0.0.1", mode = "INSTANT" },                # 即时类
