@@ -1059,7 +1059,8 @@ refreshLuciIframe (JS)
 **为何首次加载不触发**：`startLuciProxy` 使用硬编码 `/cgi-bin/luci/admin/`（始终是合法 HTML 页面），不依赖 `last_path`。
 
 **教训**：
-- HTTP 代理的路径追踪必须区分页面导航和资源请求，仅靠 URL 模式不可靠（不同 Web 应用的路径规范不同），响应 `Content-Type` 是更通用的判断依据
+- HTTP 代理的路径追踪必须区分页面导航和资源请求，仅靠 URL 模式不可靠（不同 Web 应用的路径规范不同），响应 `Content-Type` 是比 URL 模式更通用的判断依据
+- 但单看响应 `Content-Type` 仍不够：LuCI 旧式日志接口（如 PassWall 的 `get_log`）对后台 XHR 轮询同样返回 `text/html`，会污染 `last_path`，导致刷新按钮把 iframe 定位到裸日志文本、页面外框与样式全部丢失；必须再用请求侧浏览器自动附加的 `Sec-Fetch-Dest`/`Sec-Fetch-Mode`（以及 `X-Requested-With`）把页面导航限定为 iframe/document 加载
 - 刷新类操作应先隐藏当前内容（显示加载态），等新资源就绪后再展示，避免残留旧 URL 指向已销毁的代理
 - Rust 侧 proxy 生命周期管理应与 JS 侧的显式控制（`luciProxyStop` → `luciProxyStart`）保持一致的双向确认模式
 
@@ -1079,6 +1080,7 @@ refreshLuciIframe (JS)
 - 路由器身份使用稳定 `router_id`，每个上下文独立保存登录 Cookie、LAN/ET 客户端、`last_path` 和下载缓存。
 - 刷新、切换网络路径或重连时复用同一个本地 Listener，避免 WebView origin 随机变化。
 - 上传、下载按 500ms 或 1MiB 发出 `router-transfer` 进度事件，并在开始、完成、失败时发出终态事件。
+- multipart 请求不再一律视为上传：代理先嗅探请求体前 64KiB，仅当确实存在非空 `filename=` 文件部分（含 `filename*=` 扩展形式）才上报上传，未选文件的保存并应用表单不再触发上传 Toast；嗅探到的文件名会用作上传事件名称。
 - 非幂等上传失败后不自动重试；登录过期导致的上传需要用户重新提交。
 
 **Android**

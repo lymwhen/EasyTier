@@ -1794,7 +1794,7 @@ const actionConfirm = reactive({
 })
 
 function askConfirm(opts: {
-  iconKind: 'bolt' | 'dns' | 'power' | 'session'
+  iconKind: 'bolt' | 'dns' | 'power' | 'session' | 'trash'
   title: string
   subtitle?: string
   code?: string
@@ -2035,7 +2035,7 @@ async function runAgentCommand(w: SortedWolDevice, command: AppCommand) {
         }
       }
     }
-    const dwell = ok ? 1000 : 300
+    const dwell = ok ? 900 : 200
     setTimeout(() => {
       if (execFlow.visible && execFlow.pane === 'progress')
         setExecPane('result')
@@ -2432,15 +2432,123 @@ function stepCmdPage(w: SortedWolDevice, dir: number) {
 }
 
 // Drag-to-reorder for the manager list (pointer events: mouse + touch).
+// While dragging, the row follows the finger semi-transparently, a same-size
+// dashed Material-style placeholder stays at its original slot, and an
+// accent drop line lights up at the target (clamped so it remains visible
+// above the first row). Dwelling on either side of the pager bar for
+// MGR_PAGER_DWELL_MS page-turns under the finger (repeating while held), so
+// a command can be dropped onto another page.
+const MGR_PAGER_DWELL_MS = 1000
 const mgrDrag = reactive({
   active: false,
   index: -1,
+  page: -1,
   overIndex: -1,
   moved: false,
   dy: 0,
+  dropTop: null as number | null,
+  hotPager: '' as '' | 'prev' | 'next',
+  phTop: 0,
+  phHeight: 0,
 })
 let mgrDragStartY = 0
+let mgrDragLastY = 0
+let mgrDragTimer: ReturnType<typeof setTimeout> | null = null
 let suppressMgrClick = false
+
+function clearMgrDragTimer() {
+  if (mgrDragTimer !== null) {
+    clearTimeout(mgrDragTimer)
+    mgrDragTimer = null
+  }
+}
+
+// The row follows the finger only while it is on the page it started from.
+function mgrLifted(i: number) {
+  return mgrDrag.active && mgrDrag.index === i && mgrDrag.page === mgrPageIndex()
+}
+
+// Original-slot ghost box, same size as the source row, kept in place while
+// the row itself travels with the finger.
+function mgrPlaceholder() {
+  return mgrDrag.active && mgrDrag.moved && mgrDrag.page === mgrPageIndex()
+}
+
+// Which pager direction the pointer dwells on. The arrows themselves are
+// small, so the hit area is the whole pager band: the left arrow and
+// everything left of the centre count as prev, the right arrow and
+// everything right of it as next; the lit button follows the side.
+function mgrPagerHotAt(x: number, y: number): '' | 'prev' | 'next' {
+  if (mgrPages().length < 2)
+    return ''
+  const wrap = document.querySelector<HTMLElement>('.pc-mgr-pager')
+  if (!wrap)
+    return ''
+  const r = wrap.getBoundingClientRect()
+  if (y < r.top - 4 || y > r.bottom + 6)
+    return ''
+  const prev = wrap.querySelector<HTMLElement>('[data-mgr-dir="-1"]')
+  const next = wrap.querySelector<HTMLElement>('[data-mgr-dir="1"]')
+  if (!prev || !next)
+    return ''
+  const mid = (prev.getBoundingClientRect().right + next.getBoundingClientRect().left) / 2
+  return x < mid ? 'prev' : 'next'
+}
+
+// Place the drop line at slot counted among the visible rows excluding the source.
+function setMgrDropTarget(items: HTMLElement[], slot: number, listRect: DOMRect) {
+  const samePage = mgrPageIndex() === mgrDrag.page
+  const rows = items.filter((_, i) => !(samePage && i === mgrDrag.index))
+  const clamped = Math.min(Math.max(slot, 0), rows.length)
+  mgrDrag.overIndex = clamped
+  if (!rows.length) {
+    mgrDrag.dropTop = 0
+    return
+  }
+  if (clamped < rows.length) {
+    const r = rows[clamped]!.getBoundingClientRect()
+    // Keep the line fully visible above the first row (negative tops would be
+    // clipped by the sheet body's scroll viewport).
+    mgrDrag.dropTop = Math.max(r.top - listRect.top - 2, 2)
+  }
+  else {
+    const r = rows[rows.length - 1]!.getBoundingClientRect()
+    mgrDrag.dropTop = r.bottom - listRect.top + 2
+  }
+}
+
+function computeMgrDropFromY(clientY: number) {
+  const listEl = document.querySelector('.pc-manager-list')
+  if (!listEl)
+    return
+  const items = Array.from(listEl.querySelectorAll('.pc-manager-item')) as HTMLElement[]
+  const samePage = mgrPageIndex() === mgrDrag.page
+  let before = 0
+  items.forEach((el, i) => {
+    if (samePage && i === mgrDrag.index)
+      return
+    const r = el.getBoundingClientRect()
+    if (clientY > r.top + r.height / 2)
+      before++
+  })
+  setMgrDropTarget(items, before, listEl.getBoundingClientRect())
+}
+
+// Page-turn under a dwelling finger, then re-anchor the indicator on the
+// new page and keep turning while the pointer stays on the same arrow.
+function mgrDragTurn(dir: number) {
+  if (!mgrDrag.active)
+    return
+  stepMgrPage(dir)
+  mgrDrag.moved = true
+  nextTick(() => {
+    if (mgrDrag.active)
+      computeMgrDropFromY(mgrDragLastY)
+  })
+  clearMgrDragTimer()
+  if ((dir < 0 && mgrDrag.hotPager === 'prev') || (dir > 0 && mgrDrag.hotPager === 'next'))
+    mgrDragTimer = setTimeout(() => mgrDragTurn(dir), MGR_PAGER_DWELL_MS)
+}
 
 function startMgrDrag(index: number, event: PointerEvent) {
   const target = event.currentTarget as HTMLElement | null
@@ -2452,11 +2560,18 @@ function startMgrDrag(index: number, event: PointerEvent) {
     return
   mgrDrag.active = true
   mgrDrag.index = index
+  mgrDrag.page = mgrPageIndex()
   mgrDrag.overIndex = index
   mgrDrag.moved = false
   mgrDrag.dy = 0
+  mgrDrag.dropTop = null
+  mgrDrag.hotPager = ''
   mgrDragStartY = event.clientY
-  items[index]!.style.willChange = 'transform'
+  mgrDragLastY = event.clientY
+  const listRect = listEl.getBoundingClientRect()
+  const rowRect = items[index]!.getBoundingClientRect()
+  mgrDrag.phTop = rowRect.top - listRect.top
+  mgrDrag.phHeight = rowRect.height
   window.addEventListener('pointermove', onMgrDragMove)
   window.addEventListener('pointerup', endMgrDrag)
   window.addEventListener('pointercancel', endMgrDrag)
@@ -2469,54 +2584,70 @@ function onMgrDragMove(event: PointerEvent) {
   if (Math.abs(dy) > 3)
     mgrDrag.moved = true
   mgrDrag.dy = dy
-  const listEl = document.querySelector('.pc-manager-list')
-  if (!listEl)
+  mgrDragLastY = event.clientY
+  const hot = mgrPagerHotAt(event.clientX, event.clientY)
+  if (hot !== mgrDrag.hotPager) {
+    mgrDrag.hotPager = hot
+    clearMgrDragTimer()
+    if (hot) {
+      // While dwelling on an arrow the in-page drop line is meaningless.
+      mgrDrag.overIndex = -1
+      mgrDrag.dropTop = null
+      mgrDragTimer = setTimeout(() => mgrDragTurn(hot === 'prev' ? -1 : 1), MGR_PAGER_DWELL_MS)
+    }
+    else if (mgrDrag.moved) {
+      // Left the arrow before the dwell elapsed: resume line tracking.
+      computeMgrDropFromY(event.clientY)
+    }
+  }
+  if (hot)
     return
-  const items = Array.from(listEl.querySelectorAll('.pc-manager-item')) as HTMLElement[]
-  let before = 0
-  items.forEach((el, i) => {
-    if (i === mgrDrag.index)
-      return
-    const r = el.getBoundingClientRect()
-    if (event.clientY > r.top + r.height / 2)
-      before++
-  })
-  mgrDrag.overIndex = before
+  computeMgrDropFromY(event.clientY)
 }
 
 function endMgrDrag() {
+  clearMgrDragTimer()
   window.removeEventListener('pointermove', onMgrDragMove)
   window.removeEventListener('pointerup', endMgrDrag)
   window.removeEventListener('pointercancel', endMgrDrag)
   if (!mgrDrag.active)
     return
-  const moved = mgrDrag.moved && mgrDrag.overIndex !== -1 && mgrDrag.overIndex !== mgrDrag.index
-  const from = mgrDrag.index
-  const to = mgrDrag.overIndex
-  const el = document.querySelectorAll('.pc-manager-item')[from] as HTMLElement | undefined
-  if (el) {
-    el.style.willChange = ''
-    el.style.transform = ''
-  }
+  const fromLocal = mgrDrag.index
+  const toLocal = mgrDrag.overIndex
+  const fromPage = mgrDrag.page
+  const toPage = mgrPageIndex()
+  const samePage = toPage === fromPage
+  const moved = mgrDrag.moved && toLocal !== -1 && !(samePage && toLocal === fromLocal)
   mgrDrag.active = false
   mgrDrag.index = -1
+  mgrDrag.page = -1
   mgrDrag.overIndex = -1
   mgrDrag.dy = 0
-  if (moved) {
-    suppressMgrClick = true
-    setTimeout(() => { suppressMgrClick = false }, 350)
-    const device = managerDevice.value
-    if (device?.mac) {
-      const base = mgrPageIndex() * CMD_PAGE_SIZE
-      const list = toRawCommandList([...(device.commands ?? [])])
-      const [item] = list.splice(from + base, 1)
-      if (item) {
-        list.splice(to + base, 0, item)
-        commitManagerCommands(list)
-        showSnack(locale.value === 'cn' ? '已调整命令顺序' : 'Command order updated')
-      }
-    }
-  }
+  mgrDrag.dropTop = null
+  mgrDrag.hotPager = ''
+  mgrDrag.phHeight = 0
+  if (!moved)
+    return
+  suppressMgrClick = true
+  setTimeout(() => {
+    suppressMgrClick = false
+  }, 350)
+  const device = managerDevice.value
+  if (!device?.mac)
+    return
+  const list = toRawCommandList([...(device.commands ?? [])])
+  const fromGlobal = fromPage * CMD_PAGE_SIZE + fromLocal
+  let insertGlobal = toPage * CMD_PAGE_SIZE + toLocal
+  // Removing the source shifts every later slot down by one; slots on a
+  // previous page are unaffected.
+  if (!samePage && toPage > fromPage)
+    insertGlobal -= 1
+  const [item] = list.splice(fromGlobal, 1)
+  if (!item)
+    return
+  list.splice(Math.min(insertGlobal, list.length), 0, item)
+  commitManagerCommands(list)
+  showSnack(locale.value === 'cn' ? '已调整命令顺序' : 'Command order updated')
 }
 
 function openCommandManager(w: SortedWolDevice) {
@@ -2559,14 +2690,30 @@ function submitManagerCommand() {
 }
 
 function deleteManagerCommand(index: number) {
-  const list = managerCommands.value
-    .filter((_, idx) => idx !== index)
-    .map(item => ({ name: item.name, command: item.command, mode: item.mode, session: item.session }))
-  if (commandManager.editingIndex === index)
-    resetManagerForm()
-  else if (commandManager.editingIndex > index)
-    commandManager.editingIndex -= 1
-  commitManagerCommands(list)
+  const target = managerCommands.value[index]
+  if (!target)
+    return
+  // 抽屉式二次确认，复用全局 askConfirm 底部弹层
+  askConfirm({
+    iconKind: 'trash',
+    danger: true,
+    title: locale.value === 'cn' ? `删除命令「${target.name}」？` : `Delete "${target.name}"?`,
+    subtitle: locale.value === 'cn'
+      ? '仅从该设备的命令列表移除，不影响电脑上的任何程序。'
+      : 'Removes the entry from the command list of this device; nothing on the PC is affected.',
+    code: target.command,
+    okText: tt('delete'),
+    onOk: () => {
+      const list = managerCommands.value
+        .filter((_, idx) => idx !== index)
+        .map(item => ({ name: item.name, command: item.command, mode: item.mode, session: item.session }))
+      if (commandManager.editingIndex === index)
+        resetManagerForm()
+      else if (commandManager.editingIndex > index)
+        commandManager.editingIndex -= 1
+      commitManagerCommands(list)
+    },
+  })
 }
 
 // ==================== Background tasks ledger ====================
@@ -3446,7 +3593,7 @@ const HELP_DOC: HelpDocTab[] = [
       {
         id: 'pc_manage',
         title: ['Command list', '命令清单管理'],
-        sub: ['Add, edit, reorder, page through', '增删改 · 拖动排序 · 分页'],
+        sub: ['Add, edit, reorder, hold arrows to move across pages', '增删改 · 拖动排序 · 悬停箭头跨页'],
         items: [
           { l: ['Entry', '入口'], t: ['Expand the card, then the manage-commands button at the bottom.', '展开卡片后，点底部的「管理命令」。'] },
           { l: ['Per device', '按设备'], t: ['Each machine keeps its own list, so services and paths never mix between PCs.', '每台电脑各自维护一份清单，服务名与路径不会在设备之间串用。'] },
@@ -5546,11 +5693,23 @@ onUnmounted(() => {
           </div>
           <div v-else class="pc-manager-list">
             <div
+              v-if="mgrPlaceholder()"
+              class="pc-mgr-placeholder"
+              :style="{ top: `${mgrDrag.phTop}px`, height: `${mgrDrag.phHeight}px` }"
+              aria-hidden="true"
+            />
+            <div
+              v-if="mgrDrag.active && mgrDrag.dropTop !== null"
+              class="pc-mgr-drop-line"
+              :style="{ top: `${mgrDrag.dropTop}px` }"
+              aria-hidden="true"
+            />
+            <div
               v-for="(row, i) in mgrPageItems"
               :key="row.cmd.id || row.idx"
               class="pc-manager-item"
-              :class="{ 'pc-manager-item-edit': commandManager.editingIndex === row.idx, 'pc-mgr-lift': mgrDrag.active && mgrDrag.index === i }"
-              :style="mgrDrag.active && mgrDrag.index === i ? { transform: `translateY(${mgrDrag.dy}px)` } : null"
+              :class="{ 'pc-manager-item-edit': commandManager.editingIndex === row.idx, 'pc-mgr-lift': mgrLifted(i) }"
+              :style="mgrLifted(i) ? { transform: `translateY(${mgrDrag.dy}px)` } : null"
               role="button"
               tabindex="0"
               @click="startEditCommand(row.cmd, row.idx)"
@@ -5574,12 +5733,12 @@ onUnmounted(() => {
             </div>
           </div>
 
-          <div v-if="mgrPages().length > 1" class="pc-cmd-pager">
-            <button class="pc-pager-btn sl" type="button" :aria-label="locale === 'cn' ? '上一页' : 'Previous page'" @click.stop="stepMgrPage(-1)">
+          <div v-if="mgrPages().length > 1" class="pc-cmd-pager pc-mgr-pager">
+            <button class="pc-pager-btn sl" :class="{ 'pc-pager-btn-hot': mgrDrag.active && mgrDrag.hotPager === 'prev' }" type="button" data-mgr-dir="-1" :aria-label="locale === 'cn' ? '上一页' : 'Previous page'" @click.stop="stepMgrPage(-1)">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
             </button>
             <span class="pc-pager-text mono">{{ mgrPageIndex() + 1 }} / {{ mgrPages().length }}</span>
-            <button class="pc-pager-btn sl" type="button" :aria-label="locale === 'cn' ? '下一页' : 'Next page'" @click.stop="stepMgrPage(1)">
+            <button class="pc-pager-btn sl" :class="{ 'pc-pager-btn-hot': mgrDrag.active && mgrDrag.hotPager === 'next' }" type="button" data-mgr-dir="1" :aria-label="locale === 'cn' ? '下一页' : 'Next page'" @click.stop="stepMgrPage(1)">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
             </button>
           </div>
@@ -5618,15 +5777,15 @@ onUnmounted(() => {
           </div>
 
           <div class="pc-field">
-            <span>{{ locale === 'cn' ? '创建会话' : 'Session' }}</span>
+            <span>{{ locale === 'cn' ? '用户会话' : 'User session' }}</span>
             <div class="pc-mode-row">
               <label class="pc-session-check" :class="{ on: commandManager.session }">
                 <input v-model="commandManager.session" type="checkbox">
                 <span class="pc-session-box" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg></span>
-                <span>{{ locale === 'cn' ? '执行前建会话' : 'Create session first' }}</span>
+                <span>{{ locale === 'cn' ? '需要用户会话' : 'Requires user session' }}</span>
               </label>
             </div>
-            <div class="pc-field-hint">{{ locale === 'cn' ? '执行这条命令前先确保该用户已有桌面会话：已有则跳过，没有则由路由器静默登录创建一个。' : 'Before running this command, make sure that user has a desktop session: skipped when one exists, otherwise the router signs in silently to create one.' }}</div>
+            <div class="pc-field-hint">{{ locale === 'cn' ? '如果用户需要启动带界面的应用，通常需要用户会话。' : 'Launching an app with a window usually needs a user session.' }}</div>
           </div>
 
           <label class="pc-field">
@@ -5719,6 +5878,7 @@ onUnmounted(() => {
           <svg v-if="actionConfirm.iconKind === 'power'" width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><path d="M13 3h-2v10h2V3zm4.83 2.17-1.42 1.42C17.99 7.86 19 9.81 19 12c0 3.87-3.13 7-7 7s-7-3.13-7-7c0-2.19 1.01-4.14 2.58-5.42L6.17 5.17C4.23 6.82 3 9.26 3 12c0 4.97 4.03 9 9 9s9-4.03 9-9c0-2.74-1.23-5.18-3.17-6.83z" /></svg>
           <svg v-else-if="actionConfirm.iconKind === 'dns'" width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><path d="M7.5 6q-.625 0-1.062.438T6 7.5t.438 1.063T7.5 9t1.063-.437T9 7.5t-.437-1.062T7.5 6m0 10q-.625 0-1.062.438T6 17.5t.438 1.063T7.5 19t1.063-.437T9 17.5t-.437-1.062T7.5 16M4 3h16q.425 0 .713.288T21 4v7q0 .425-.288.713T20 12H4q-.425 0-.712-.288T3 11V4q0-.425.288-.712T4 3m0 10h16q.425 0 .713.288T21 14v7q0 .425-.288.713T20 22H4q-.425 0-.712-.288T3 21v-7q0-.425.288-.712T4 13" /></svg>
           <svg v-else-if="actionConfirm.iconKind === 'session'" width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><path d="M13 21q-.425 0-.712-.288T12 20t.288-.712T13 19h6V5h-6q-.425 0-.712-.288T12 4t.288-.712T13 3h6q.825 0 1.413.588T21 5v14q0 .825-.587 1.413T19 21zm-1.825-8H4q-.425 0-.712-.288T3 12t.288-.712T4 11h7.175L9.3 9.125q-.275-.275-.275-.675t.275-.7t.7-.313t.725.288L14.3 11.3q.3.3.3.7t-.3.7l-3.575 3.575q-.3.3-.712.288T9.3 16.25q-.275-.3-.262-.712t.287-.688z" /></svg>
+          <svg v-else-if="actionConfirm.iconKind === 'trash'" width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" /></svg>
           <svg v-else width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><path d="M9 15H5.9q-.6 0-.888-.537t.063-1.038l7.475-10.75q.25-.35.65-.487t.825.012t.625.525t.15.8L14 10h3.875q.65 0 .913.575t-.163 1.075L10.4 21.5q-.275.325-.675.425t-.775-.075t-.587-.537t-.163-.788z" /></svg>
         </span>
         <h3 class="cmd-confirm-title">
@@ -8566,12 +8726,70 @@ html[data-theme='dark'] .pc-card {
   touch-action: none;
 }
 
+/* 跟手悬浮的拖动行（半透明） */
 .pc-mgr-lift {
   position: relative;
   z-index: 3;
-  opacity: 0.94;
+  opacity: 0.5;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
   background: var(--pc-card-bg);
+  will-change: transform;
+}
+
+/* 拖动中原位置的占位框：与原始行等高，M3 虚线描边风格 */
+.pc-mgr-placeholder {
+  position: absolute;
+  left: 0;
+  right: 0;
+  box-sizing: border-box;
+  z-index: 1;
+  border: 2px dashed color-mix(in srgb, var(--accent) 45%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  pointer-events: none;
+}
+
+/* 拖动时目标槽位亮起的插入指示线 */
+.pc-mgr-drop-line {
+  position: absolute;
+  left: 30px;
+  right: 8px;
+  height: 3px;
+  margin-top: -1.5px;
+  border-radius: 999px;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+  pointer-events: none;
+  z-index: 4;
+  transition: top 120ms ease;
+}
+
+.pc-mgr-drop-line::before {
+  content: '';
+  position: absolute;
+  left: -5px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  transform: translateY(-50%);
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* 拖动中悬停在翻页箭头上的亮起态 */
+.pc-pager-btn {
+  transition:
+    transform 150ms ease,
+    background 150ms ease,
+    box-shadow 150ms ease,
+    color 150ms ease;
+}
+
+.pc-pager-btn-hot {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 2px var(--accent);
+  color: var(--accent);
+  transform: scale(1.12);
 }
 
 /* 名称与 IP 上下两行（在线状态改为左侧图标着色，无边框） */
@@ -9189,6 +9407,7 @@ html[data-theme='dark'] .pc-field select {
 }
 
 .pc-manager-list {
+  position: relative;
   display: grid;
   gap: 4px;
   margin-left: 0;
