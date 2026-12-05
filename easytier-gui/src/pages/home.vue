@@ -1,44 +1,28 @@
-    <CHelpSheet />
-    <CAboutSheet />
 <script setup lang="ts">
 import { listen } from '@tauri-apps/api/event'
 import { type } from '@tauri-apps/plugin-os'
-import { I18nUtils } from 'easytier-frontend-lib'
-import pkg from '~/../package.json'
 import { initRpcConnection } from '~/composables/backend'
-import { setShowAboutDlg, setShowHelpDlg } from '~/composables/c_common_help_doc'
 import { setI18nLocale, tt } from '~/composables/c_common_i18n'
 import { handleRouterTransfer, onNativeTransferEvent, type RouterTransferPayload } from '~/composables/c_common_transfer'
-import { showSnack, snackTimer } from '~/composables/c_global_snack'
-import { activeTab, defaultTab, setDefaultTab, setShowDebug, settingsIconStyle, showDebug, switchTab, type Tab } from '~/composables/c_global_tabs'
-import { buildDetail, confirmDeleteNet, connectBounce, costCls, costLabel, doConnectWithBounce, doDisconnect, formatBytes, formatXLabel, getWolPathType, loadNetworks, natLabel, netConnecting, netDiscovering, netExpanded, netIfaceIpv4, netIfaceIpv6, netIndex, netInstId, netLoading, netName, netPeerInlineIp, netPeers, netPeerTitle, netPeerVersion, netRunning, netSelfIp, netSelfNat, netServers, netTrafficSpeed, networks, onDocClick, openAddNet, openNetEditor, peerKey, peerPrefixes, peerProtocols, qualityText, refreshNet, setShowSwitchMenu, showSwitchMenu, sortedPeers, sortedServers, startNetPeriod, stopNetPeriod, switchToNet, TRAFFIC_DOWN_COLOR, TRAFFIC_MAX_POINTS, TRAFFIC_UP_COLOR, trafficChartMax, trafficChartSeries, trafficHistory } from '~/composables/c_net_tab'
-import { cancelDeviceLongPress, canRunComputerCommands, canWakeDevice, checkAllWolStatus, checkingWol, clearWolIntent, collapseDevicePanel, cpuChartSeries, cpuCores, cpuModel, curCpuPct, curDiskSpeed, curGpuPct, curMemPct, curNetSpeed, devicePanel, diskChartMax, diskChartSeries, diskFillColor, diskList, dkTotalPct, doShutdown, doWake, fetchStats, formatChartMemory, formatChartPercent, formatSpeedBps, formatSystemUptime, getWolEffectiveState, getWolPhaseLabel, gpuChartSeries, gpuModel, hasGPU, historyStartLabel, isWolBusyState, loadWolConfig, memGBChartSeries, memLabel, memTotal, memUsed, moveDeviceLongPress, netChartMax, netChartSeries, netList, onDeviceHeadClick, onPcBodyTransitionEnd, openCommandsPanel, openWolEditorFn, pcHeadMode, sessionBusy, setPcBodyRef, sortedWol, startDeviceLongPress, startWolLoop, STATS_MAX_POINTS, statsError, statsHistory, statsLoading, statsTimer, stopWolLoop, toggleDevicePanel, wolDebug, wolDevices, wolIntents, wolOnlineCount, wolOnlineRouterCount, wolRouterIps } from '~/composables/c_pc_devices'
-import { canCreateSession, doCreateSession } from '~/composables/c_pc_session_flow'
-import { currentLuciRouter, loadLuciConfig, luciIdx, luciIframeKey, luciIframeSrc, luciRouters, onLuciDocClick, openLuciEditorFn, proxyUrl, refreshLuciIframe, setShowLuciMenu, showLuciMenu, startLuciProxy, stopLuciProxyFn, switchLuciRouter } from '~/composables/c_router_tab'
+import { snackTimer } from '~/composables/c_global_snack'
+import { activeTab, switchTab } from '~/composables/c_global_tabs'
+import { loadNetworks, netInstId, onDocClick, refreshNet, startNetPeriod, stopNetPeriod } from '~/composables/c_net_tab'
+import { cancelDeviceLongPress, clearWolIntent, loadWolConfig, startWolLoop, statsTimer, stopWolLoop, wolIntents } from '~/composables/c_pc_devices'
+import { loadLuciConfig, luciIdx, luciRouters, onLuciDocClick, startLuciProxy, stopLuciProxyFn } from '~/composables/c_router_tab'
 import { bootstrapAndroidStorageKeepLocal } from '~/composables/c_global_android_compat'
 import { onSheetEsc } from '~/composables/c_global_sheets'
-import { applyStoredTheme as applyTheme, setThemeMode, themeMode } from '~/composables/c_global_theme'
+import { applyStoredTheme as applyTheme } from '~/composables/c_global_theme'
 import { listenGlobalEvents } from '~/composables/event'
 import { initMobileVpnService } from '~/composables/mobile_vpn'
-import { confirmRunCommand, stopActiveExecution } from '~/composables/c_pc_exec_flow'
-import { cmdPageIndex, cmdPagesOf, curCommands, openCommandManager, stepCmdPage } from '~/composables/c_pc_command_manager'
-import { closeTasksSheet, openTasksSheet } from '~/composables/c_pc_tasks'
-import { doExport, openImportDlg } from '~/composables/c_global_config_io'
+import { stopActiveExecution } from '~/composables/c_pc_exec_flow'
+import { closeTasksSheet } from '~/composables/c_pc_tasks'
 
-const router = useRouter()
 const { locale } = useI18n()
 
 // --- snackbar ---
 
 // --- i18n：字典与 tt/ttx 位于 ~/composables/c_common_i18n ---
 watch(locale, v => setI18nLocale(String(v)), { immediate: true })
-
-async function toggleLang() {
-  const next = locale.value === 'cn' ? 'en' : 'cn'
-  await I18nUtils.loadLanguageAsync(next)
-  locale.value = next
-  showSnack(next === 'cn' ? tt('chinese') : tt('english'))
-}
 
 // ==================== WOL Tab ====================
 
@@ -104,999 +88,16 @@ onUnmounted(() => {
 <template>
   <div class="md-app">
     <!-- ==================== WOL Tab ==================== -->
-    <div v-show="activeTab === 'wol'" class="md-page pc-page" :class="{ 'page-active': activeTab === 'wol' }">
-      <header class="md-hdr">
-        <span class="md-hdr-title">{{ tt('pcManagement') }}</span>
-        <div class="flex-1" />
-        <button class="md-settings-btn md-settings-btn-white" @click="openWolEditorFn">
-          <svg width="18" height="18" viewBox="0 0 1024 1024" fill="currentColor"><path d="M714.965 128l-85.333 85.333H213.333v597.334h597.334V394.368L896 309.035v544.298A42.667 42.667 0 0 1 853.333 896H170.667A42.667 42.667 0 0 1 128 853.333V170.667A42.667 42.667 0 0 1 170.667 128h544.298z m159.062-38.4l60.373 60.416-392.192 392.192-60.245 0.128-0.086-60.459L874.027 89.6z" /></svg>
-          {{ locale === 'cn' ? '编辑' : 'Edit' }}
-        </button>
-      </header>
-      <div v-if="showDebug && wolDebug && sortedWol.length" class="px-4 py-1 text-xs opacity-60" style="color:var(--md-secondary);font-family:monospace;word-break:break-all;position:absolute;top:calc(var(--safe-top) + 56px);left:0;right:0;z-index:5">
-        {{ wolDebug }}
-      </div>
-      <div class="md-scroll-view">
-        <div class="md-scroll-content" :class="{ 'pc-content-center': !sortedWol.length }">
-          <!-- WOL Hero Card -->
-          <div v-if="sortedWol.length" class="md-card md-hero md-hero-purple">
-            <div class="md-hero-head">
-              <div class="flex-1 min-w-0">
-                <div class="md-hero-title">
-                  {{ tt('wolDevices') }}
-                </div>
-                <div class="md-hero-text">
-                  {{ tt('wolDesc') }}
-                </div>
-              </div>
-              <button class="md-settings-btn md-settings-btn-green" @click="checkAllWolStatus">
-                <svg class="md-refresh-icon" :class="{ 'animate-spin': checkingWol }" width="18" height="18" viewBox="0 0 1024 1024" fill="currentColor"><path d="M128 170.666667l92.330667 92.330666A382.378667 382.378667 0 0 1 512 128c211.754667 0 384 172.288 384 384h-85.333333c0-164.693333-134.016-298.666667-298.666667-298.666667a297.557333 297.557333 0 0 0-231.125333 110.208L384 426.666667H128V170.666667z m768 682.666666v-256h-256l103.125333 103.125334A297.514667 297.514667 0 0 1 512 810.666667c-164.650667 0-298.666667-134.016-298.666667-298.666667H128c0 211.754667 172.245333 384 384 384a382.378667 382.378667 0 0 0 291.669333-134.997333L896 853.333333z" /></svg>
-                {{ locale === 'cn' ? '刷新' : 'Refresh' }}
-              </button>
-            </div>
-            <div class="md-hero-metrics">
-              <div class="md-hero-metric">
-                <div class="md-hero-mv">
-                  {{ wolOnlineCount }} / {{ sortedWol.length }}
-                </div>
-                <div class="md-hero-ml">
-                  {{ tt('pcs') }}
-                </div>
-              </div>
-              <div class="md-hero-metric">
-                <div class="md-hero-mv">
-                  {{ wolRouterIps.length ? `${wolOnlineRouterCount} / ${wolRouterIps.length}` : '--' }}
-                </div>
-                <div class="md-hero-ml">
-                  {{ locale === 'cn' ? '路由器' : 'Router' }}
-                </div>
-              </div>
-              <div class="md-hero-metric">
-                <div class="md-hero-mv">
-                  {{ getWolPathType() === 'tunnel' ? (locale === 'cn' ? '组网' : 'Network') : (locale === 'cn' ? '局域网' : 'LAN') }}
-                </div>
-                <div class="md-hero-ml">
-                  {{ tt('channel') }}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div v-if="!sortedWol.length" class="pc-empty-state">
-            <div class="md-empty">
-              <div class="md-empty-ico" aria-hidden="true">
-                <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="14" rx="3" /><path d="M7 9h10" /><path d="M7 13h6" /></svg>
-              </div>
-              <div class="md-empty-text">
-                {{ tt('emptyWol') }}
-              </div>
-            </div>
-          </div>
-          <div v-if="sortedWol.length" class="pc-list-head">
-            <h2>{{ locale === 'cn' ? `设备 (${sortedWol.length})` : `Devices (${sortedWol.length})` }}</h2>
-          </div>
-
-          <div
-            v-for="(w, i) in sortedWol"
-            :key="w.deviceId"
-            class="pc-card"
-            :style="{ '--pc-i': i }"
-            :class="{
-              'pc-card-open': !!devicePanel[w.deviceId],
-              'pc-card-dim': getWolEffectiveState(w) === 'routerOffline',
-            }"
-          >
-            <article>
-              <div
-                class="pc-head sl"
-                @click="onDeviceHeadClick(w)"
-                @contextmenu.prevent="openCommandsPanel(w)"
-                @pointerdown="startDeviceLongPress($event, w)"
-                @pointermove="moveDeviceLongPress($event)"
-                @pointercancel="cancelDeviceLongPress"
-                @pointerup="cancelDeviceLongPress"
-              >
-                <div
-                  class="pc-avatar"
-                  :class="{ 'pc-avatar-online': getWolEffectiveState(w) === 'online' }"
-                  :aria-label="getWolEffectiveState(w) === 'online' ? (locale === 'cn' ? '在线' : 'Online') : undefined"
-                  :aria-hidden="getWolEffectiveState(w) === 'online' ? undefined : true"
-                >
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M21 2H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h7v2H8v2h8v-2h-2v-2h7c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H3V4h18v12z" /></svg>
-                </div>
-                <div class="pc-title">
-                  <h3 class="pc-name" :title="w.name">
-                    {{ w.name }}
-                  </h3>
-                  <div class="pc-meta">
-                    <span class="pc-ip mono">{{ w.ip || tt('noIpConfigured') }}</span>
-                    <span v-if="w.status.os" class="pc-os">{{ w.status.os }}</span>
-                  </div>
-                </div>
-                <div class="pc-side">
-                  <div
-                    v-if="pcHeadMode(w) === 'online'"
-                    class="pc-seg"
-                    role="group"
-                    :aria-label="locale === 'cn' ? `${w.name} 的面板` : `Panels for ${w.name}`"
-                  >
-                    <button
-                      class="pc-seg-btn sl"
-                      type="button"
-                      :class="{ 'pc-seg-on': devicePanel[w.deviceId] === 'stats' }"
-                      :aria-pressed="devicePanel[w.deviceId] === 'stats'"
-                      :title="tt('panelStats')"
-                      @click.stop="toggleDevicePanel(w, 'stats')"
-                    >
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10" /><line x1="12" y1="20" x2="12" y2="4" /><line x1="6" y1="20" x2="6" y2="14" /></svg>
-                      <span class="pc-seg-label">{{ tt('panelStats') }}</span>
-                    </button>
-                    <button
-                      class="pc-seg-btn sl"
-                      type="button"
-                      :class="{ 'pc-seg-on': devicePanel[w.deviceId] === 'commands' }"
-                      :aria-pressed="devicePanel[w.deviceId] === 'commands'"
-                      :title="tt('panelCommands')"
-                      @click.stop="toggleDevicePanel(w, 'commands')"
-                    >
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5" /><line x1="12" y1="19" x2="20" y2="19" /></svg>
-                      <span class="pc-seg-label">{{ tt('panelCommands') }}</span>
-                    </button>
-                    <button
-                      class="pc-seg-btn sl pc-seg-shut"
-                      type="button"
-                      :title="tt('shutdown')"
-                      :aria-label="`${tt('shutdown')}：${w.name}`"
-                      @click.stop="doShutdown(w)"
-                    >
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.36 6.64a9 9 0 1 1-12.73 0" /><line x1="12" y1="2" x2="12" y2="12" /></svg>
-                      <span class="pc-seg-label">{{ tt('powerOff') }}</span>
-                    </button>
-                  </div>
-                  <div v-else-if="pcHeadMode(w) === 'wake'" class="pc-seg">
-                    <button
-                      class="pc-seg-btn sl pc-seg-wake"
-                      type="button"
-                      :title="tt('wake')"
-                      :aria-label="`${tt('wake')}：${w.name}`"
-                      @click.stop="doWake(w)"
-                    >
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3c3.87 0 7 3.13 7 7 0 2.42-1.22 4.55-3.08 5.81l-1.15-1.64A4.79 4.79 0 0 0 16 10a4 4 0 1 0-8 0c0 1.29.59 2.44 1.51 3.2l-1.27 1.55A6.98 6.98 0 0 1 5 10c0-3.87 3.13-7 7-7m0 6h2l-3 8v-5H9z" /></svg>
-                      <span class="pc-seg-label">{{ tt('powerOn') }}</span>
-                    </button>
-                  </div>
-                  <span
-                    v-else
-                    class="pc-status"
-                    :class="`pc-status-${getWolEffectiveState(w)}`"
-                    role="status"
-                  >
-                    <span class="pc-status-dot" />
-                    <span>{{ getWolPhaseLabel(w) }}</span>
-                  </span>
-                </div>
-              </div>
-
-              <div
-                :ref="(el) => setPcBodyRef(w.deviceId, el)"
-                class="pc-body"
-                :class="{ 'pc-body-open': !!devicePanel[w.deviceId] }"
-                :data-pc-body="w.deviceId"
-                :inert="!devicePanel[w.deviceId]"
-                @transitionend="onPcBodyTransitionEnd"
-              >
-                <div class="pc-body-inner">
-                  <div v-if="devicePanel[w.deviceId] === 'commands'" class="pc-cmd-panel">
-                    <div class="pc-cmd-head">
-                      {{ locale === 'cn' ? `在 ${w.name} 上执行` : `Run on ${w.name}` }}
-                    </div>
-                    <div v-if="!canRunComputerCommands(w)" class="pc-cmd-note">
-                      {{ locale === 'cn' ? '设备未在线，暂不能执行命令' : 'Device is offline, commands unavailable' }}
-                    </div>
-                    <div v-if="!(w.commands || []).length" class="pc-cmd-note">
-                      {{ locale === 'cn' ? '还没有自定义命令' : 'No custom commands yet' }}
-                    </div>
-                    <button
-                      v-for="(command, cIdx) in curCommands(w)"
-                      :key="command.id || `${w.deviceId}-${cmdPageIndex(w)}-${cIdx}`"
-                      class="pc-cmd-row sl"
-                      type="button"
-                      :disabled="!canRunComputerCommands(w)"
-                      :title="command.command"
-                      @click="confirmRunCommand(w, command)"
-                    >
-                      <span class="pc-cmd-icon" aria-hidden="true">
-                        <svg v-if="command.mode === 'LONG_RUNNING'" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7.5 6q-.625 0-1.062.438T6 7.5t.438 1.063T7.5 9t1.063-.437T9 7.5t-.437-1.062T7.5 6m0 10q-.625 0-1.062.438T6 17.5t.438 1.063T7.5 19t1.063-.437T9 17.5t-.437-1.062T7.5 16M4 3h16q.425 0 .713.288T21 4v7q0 .425-.288.713T20 12H4q-.425 0-.712-.288T3 11V4q0-.425.288-.712T4 3m0 10h16q.425 0 .713.288T21 14v7q0 .425-.288.713T20 22H4q-.425 0-.712-.288T3 21v-7q0-.425.288-.712T4 13" /></svg>
-                        <svg v-else-if="command.mode === 'INTERACTIVE'" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M21 2H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h7l-1 2H7v2h10v-2h-2l-1-2h7c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2m0 14H3V4h18v12" /></svg>
-                        <svg v-else width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M9 15H5.9q-.6 0-.888-.537t.063-1.038l7.475-10.75q.25-.35.65-.487t.825.012t.625.525t.15.8L14 10h3.875q.65 0 .913.575t-.163 1.075L10.4 21.5q-.275.325-.675.425t-.775-.075t-.587-.537t-.163-.788z" /></svg>
-                      </span>
-                      <span class="pc-cmd-text">
-                        <span class="pc-cmd-name">{{ command.name }}</span>
-                        <small class="mono">{{ command.command }}</small>
-                      </span>
-                    </button>
-                    <div v-if="cmdPagesOf(w).length > 1" class="pc-cmd-pager">
-                      <button class="pc-pager-btn sl" type="button" :aria-label="locale === 'cn' ? '上一页' : 'Previous page'" @click.stop="stepCmdPage(w, -1)">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
-                      </button>
-                      <span class="pc-pager-text mono">{{ cmdPageIndex(w) + 1 }} / {{ cmdPagesOf(w).length }}</span>
-                      <button class="pc-pager-btn sl" type="button" :aria-label="locale === 'cn' ? '下一页' : 'Next page'" @click.stop="stepCmdPage(w, 1)">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
-                      </button>
-                    </div>
-                    <div class="pc-cmd-foot">
-                      <div class="pc-seg pc-foot-seg" role="group" :aria-label="locale === 'cn' ? `${w.name} 的任务` : `Tasks on ${w.name}`">
-                        <button
-                          class="pc-seg-btn sl"
-                          type="button"
-                          :disabled="!canCreateSession(w) || sessionBusy[w.deviceId]"
-                          :title="tt('panelSession')"
-                          @click.stop="doCreateSession(w)"
-                        >
-                          <svg v-if="!sessionBusy[w.deviceId]" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="8.5" cy="7" r="4" /><line x1="20" y1="8" x2="20" y2="14" /><line x1="23" y1="11" x2="17" y2="11" /></svg>
-                          <svg v-else class="pc-seg-spin" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 4V2A10 10 0 0 0 2 12h2a8 8 0 0 1 8-8z" /></svg>
-                          <span class="pc-seg-label">{{ tt('panelSession') }}</span>
-                        </button>
-                        <button class="pc-seg-btn sl" type="button" :title="tt('tasksLedger')" @click.stop="openTasksSheet(w)">
-                          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 21q-.825 0-1.412-.587T3 19V5q0-.825.588-1.412T5 3h4.2q.325-.9 1.088-1.45T12 1t1.713.55T14.8 3H19q.825 0 1.413.588T21 5v14q0 .825-.587 1.413T19 21zm3-4h5q.425 0 .713-.288T14 16t-.288-.712T13 15H8q-.425 0-.712.288T7 16t.288.713T8 17m0-4h8q.425 0 .713-.288T17 12t-.288-.712T16 11H8q-.425 0-.712.288T7 12t.288.713T8 13m0-4h8q.425 0 .713-.288T17 8t-.288-.712T16 7H8q-.425 0-.712.288T7 8t.288.713T8 9m4.538-4.962q.212-.213.212-.538t-.213-.537T12 2.75t-.537.213t-.213.537t.213.538t.537.212t.538-.213" /></svg>
-                          <span class="pc-seg-label">{{ locale === 'cn' ? '后台' : tt('tasksLedger') }}</span>
-                        </button>
-                        <button class="pc-seg-btn sl" type="button" :title="tt('manageCommands')" @click.stop="openCommandManager(w)">
-                          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 21q-.425 0-.712-.288T3 20v-2.425q0-.4.15-.763t.425-.637L16.2 3.575q.3-.275.663-.425t.762-.15t.775.15t.65.45L20.425 5q.3.275.437.65T21 6.4q0 .4-.138.763t-.437.662l-12.6 12.6q-.275.275-.638.425t-.762.15zM17.6 7.8L19 6.4L17.6 5l-1.4 1.4z" /></svg>
-                          <span class="pc-seg-label">{{ locale === 'cn' ? '编辑' : tt('manageCommands') }}</span>
-                        </button>
-                        <button class="pc-seg-btn sl pc-collapse-btn" type="button" :title="locale === 'cn' ? '收起' : 'Collapse'" :aria-label="locale === 'cn' ? '收起' : 'Collapse'" @click.stop="collapseDevicePanel(w)">
-                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6" /></svg>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                  <div v-else-if="devicePanel[w.deviceId] === 'stats'" class="pc-panel">
-                    <div class="pc-info">
-                      <span>{{ locale === 'cn' ? '系统' : 'System' }} <b>{{ w.status.os || '--' }}</b></span>
-                      <span>{{ locale === 'cn' ? '已运行' : 'Uptime' }} <b>{{ formatSystemUptime(w.status.systemUptimeSecs) }}</b></span>
-                      <span v-if="showDebug">{{ tt('macLabel') }} <b class="mono">{{ w.mac }}</b></span>
-                    </div>
-
-                    <div v-if="getWolEffectiveState(w) !== 'online'" class="pc-offline-state">
-                      <svg v-if="isWolBusyState(w)" class="pc-busy-spinner" width="36" height="36" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 4V2A10 10 0 0 0 2 12h2a8 8 0 0 1 8-8z" /></svg>
-                      <svg v-else width="40" height="40" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 2H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h7v2H8v2h8v-2h-2v-2h7c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H3V4h18v12zM8.7 13.3 11 11 8.7 8.7l1.4-1.4L12.4 9.6l2.3-2.3 1.4 1.4-2.3 2.3 2.3 2.3-1.4 1.4-2.3-2.3-2.3 2.3z" /></svg>
-                      <p>{{ getWolPhaseLabel(w) }}</p>
-                      <button v-if="canWakeDevice(w)" class="pc-tonal-btn pc-power-on" type="button" @click="doWake(w)">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z" /></svg>
-                        {{ tt('wake') }}
-                      </button>
-                    </div>
-
-                    <div v-else-if="statsLoading[w.deviceId] && !statsHistory[w.deviceId]?.length" class="pc-loading-state">
-                      <i class="pi pi-spin pi-spinner" />
-                      <span>{{ tt('loadingStats') }}</span>
-                    </div>
-
-                    <div v-else-if="statsError[w.deviceId] && !statsHistory[w.deviceId]?.length" class="pc-error-state">
-                      <p>{{ statsError[w.deviceId] }}</p>
-                      <button class="pc-tonal-btn" type="button" @click="fetchStats(w.deviceId, w.ip, w.agent_port || 32249, w.token?.trim() || '')">
-                        {{ tt('retry') }}
-                      </button>
-                    </div>
-
-                    <div v-else class="pc-metrics">
-                      <div v-if="statsError[w.deviceId]" class="pc-inline-error">
-                        <span>{{ statsError[w.deviceId] }}</span>
-                        <button class="pc-tonal-btn" type="button" @click="fetchStats(w.deviceId, w.ip, w.agent_port || 32249, w.token?.trim() || '')">
-                          {{ tt('retry') }}
-                        </button>
-                      </div>
-                      <section class="pc-metric">
-                        <div class="pc-metric-head">
-                          <span class="pc-metric-icon" aria-hidden="true">
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M15 9H9v6h6V9zm-2 4h-2v-2h2v2zm8-2V9h-2V7c0-1.1-.9-2-2-2h-2V3h-2v2H9V3H7v2H5c-1.1 0-2 .9-2 2v2H1v2h2v2H1v2h2v2c0 1.1.9 2 2 2h2v-2h2v2h2v-2h2v2h2c1.1 0 2-.9 2-2v-2h2v-2h-2v-2h2zm-4 6H7V7h10v10z" /></svg>
-                          </span>
-                          <div class="pc-metric-name">
-                            <div class="pc-metric-label">
-                              CPU
-                            </div>
-                            <div class="pc-metric-spec" :title="cpuModel(w.deviceId)">
-                              {{ cpuModel(w.deviceId) }}<template v-if="cpuCores(w.deviceId)">
-                                · {{ cpuCores(w.deviceId) }} {{ locale === 'cn' ? '核' : 'cores' }}
-                              </template>
-                            </div>
-                          </div>
-                          <div class="pc-metric-value">
-                            {{ curCpuPct(w.deviceId).toFixed(0) }}<small>%</small>
-                          </div>
-                        </div>
-                        <CComputerChart
-                          :series="cpuChartSeries(w.deviceId)"
-                          :max="100"
-                          :name="locale === 'cn' ? 'CPU 使用率' : 'CPU usage'"
-                          :format="formatChartPercent"
-                          :area="true"
-                          :x-start-label="historyStartLabel(w.deviceId)"
-                          :sample-interval-secs="5"
-                          :capacity="STATS_MAX_POINTS"
-                          :locale="locale"
-                        />
-                      </section>
-
-                      <section v-if="hasGPU(w.deviceId)" class="pc-metric">
-                        <div class="pc-metric-head">
-                          <span class="pc-metric-icon" aria-hidden="true">
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M22 9V7h-2V5c0-1.1-.9-2-2-2H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-2h2v-2h-2v-2h2v-2h-2V9h2zm-4 10H4V5h14v14zM6 13h5v4H6v-4zm6-6h4v3h-4V7zM6 7h5v5H6V7zm6 4h4v6h-4v-6z" /></svg>
-                          </span>
-                          <div class="pc-metric-name">
-                            <div class="pc-metric-label">
-                              GPU
-                            </div>
-                            <div class="pc-metric-spec" :title="gpuModel(w.deviceId)">
-                              {{ gpuModel(w.deviceId) }}
-                            </div>
-                          </div>
-                          <div class="pc-metric-value">
-                            {{ curGpuPct(w.deviceId).toFixed(0) }}<small>%</small>
-                          </div>
-                        </div>
-                        <CComputerChart
-                          :series="gpuChartSeries(w.deviceId)"
-                          :max="100"
-                          :name="locale === 'cn' ? 'GPU 使用率' : 'GPU usage'"
-                          :format="formatChartPercent"
-                          :area="true"
-                          :x-start-label="historyStartLabel(w.deviceId)"
-                          :sample-interval-secs="5"
-                          :capacity="STATS_MAX_POINTS"
-                          :locale="locale"
-                        />
-                      </section>
-
-                      <section class="pc-metric">
-                        <div class="pc-metric-head">
-                          <span class="pc-metric-icon" aria-hidden="true">
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M3 7h18c.55 0 1 .45 1 1v8c0 .55-.45 1-1 1h-1v2h-2v-2h-3v2h-2v-2H8v2H6v-2H3c-.55 0-1-.45-1-1V8c0-.55.45-1 1-1zm1 2v6h16V9H4zm2 1h2v4H6v-4zm4 0h2v4h-2v-4zm4 0h2v4h-2v-4z" /></svg>
-                          </span>
-                          <div class="pc-metric-name">
-                            <div class="pc-metric-label">
-                              {{ tt('memoryUsage') }}
-                            </div>
-                            <div class="pc-metric-spec" :title="memLabel(w.deviceId)">
-                              {{ memLabel(w.deviceId) }}
-                            </div>
-                          </div>
-                          <div class="pc-metric-value">
-                            {{ curMemPct(w.deviceId).toFixed(0) }}<small>%</small>
-                          </div>
-                        </div>
-                        <div class="pc-metric-sub">
-                          <span>{{ locale === 'cn' ? '已用' : 'Used' }} <b>{{ memUsed(w.deviceId) }}G / {{ memTotal(w.deviceId) }}G</b></span>
-                          <span>{{ locale === 'cn' ? '可用' : 'Available' }} <b>{{ Math.max(0, Number(memTotal(w.deviceId)) - Number(memUsed(w.deviceId))).toFixed(1) }}G</b></span>
-                        </div>
-                        <CComputerChart
-                          :series="memGBChartSeries(w.deviceId)"
-                          :max="Math.max(0.1, Number(memTotal(w.deviceId)) || 1)"
-                          :name="locale === 'cn' ? '内存占用' : 'Memory usage'"
-                          :format="formatChartMemory"
-                          :area="true"
-                          :x-start-label="historyStartLabel(w.deviceId)"
-                          :sample-interval-secs="5"
-                          :capacity="STATS_MAX_POINTS"
-                          :locale="locale"
-                        />
-                      </section>
-
-                      <section v-for="dk in diskList(w.deviceId)" :key="`disk-${dk.name}`" class="pc-metric">
-                        <div class="pc-metric-head">
-                          <span class="pc-metric-icon" aria-hidden="true">
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M20 3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H4V5h16v14zM6 7h5v5H6V7zm6 0h6v2h-6V7zm0 4h6v2h-6v-2z" /></svg>
-                          </span>
-                          <div class="pc-metric-name">
-                            <div class="pc-metric-label">
-                              {{ tt('disk') }}
-                            </div>
-                            <div class="pc-metric-spec" :title="dk.model || dk.name">
-                              {{ dk.model || dk.name }}
-                            </div>
-                          </div>
-                          <div class="pc-metric-value">
-                            {{ dkTotalPct(w.deviceId, dk) }}<small>%</small>
-                          </div>
-                        </div>
-                        <div class="pc-metric-sub pc-disk-sub">
-                          <span>{{ dk.used }}GB / {{ dk.total }}GB</span>
-                          <span class="pc-usage-bar"><i :style="{ width: `${dkTotalPct(w.deviceId, dk)}%` }" /></span>
-                          <span class="pc-key" style="--pc-key: var(--pc-series-1)">{{ locale === 'cn' ? '读取' : 'Read' }} <b>{{ formatSpeedBps(curDiskSpeed(w.deviceId, dk.name).r) }}</b></span>
-                          <span class="pc-key" style="--pc-key: var(--pc-series-2)">{{ locale === 'cn' ? '写入' : 'Write' }} <b>{{ formatSpeedBps(curDiskSpeed(w.deviceId, dk.name).w) }}</b></span>
-                        </div>
-                        <CComputerChart
-                          :series="diskChartSeries(w.deviceId, dk.name)"
-                          :max="diskChartMax(w.deviceId, dk.name)"
-                          :name="locale === 'cn' ? '硬盘读写速度' : 'Disk throughput'"
-                          :format="formatSpeedBps"
-                          :x-start-label="historyStartLabel(w.deviceId)"
-                          :sample-interval-secs="5"
-                          :capacity="STATS_MAX_POINTS"
-                          :locale="locale"
-                        />
-                        <div v-if="dk.parts?.length" class="pc-partitions">
-                          <div v-for="part in dk.parts" :key="part.name" class="pc-partition">
-                            <span>{{ part.name }}</span>
-                            <span class="pc-usage-bar"><i :style="{ width: `${part.pct}%`, background: diskFillColor(part.pct) }" /></span>
-                            <span>{{ part.used }}GB / {{ part.total }}GB</span>
-                          </div>
-                        </div>
-                      </section>
-
-                      <section v-for="nc in netList(w.deviceId)" :key="`net-${nc.name}`" class="pc-metric">
-                        <div class="pc-metric-head">
-                          <span class="pc-metric-icon" aria-hidden="true">
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z" /></svg>
-                          </span>
-                          <div class="pc-metric-name">
-                            <div class="pc-metric-label">
-                              {{ locale === 'cn' ? '网络' : 'Network' }}
-                            </div>
-                            <div class="pc-metric-spec" :title="nc.desc">
-                              {{ nc.desc }}
-                            </div>
-                          </div>
-                          <div class="pc-metric-value">
-                            {{ formatSpeedBps(curNetSpeed(w.deviceId, nc.name).r) }}
-                          </div>
-                        </div>
-                        <div class="pc-metric-sub">
-                          <span class="pc-key" style="--pc-key: var(--pc-series-1)">{{ locale === 'cn' ? '下行' : 'Down' }} <b>{{ formatSpeedBps(curNetSpeed(w.deviceId, nc.name).r) }}</b></span>
-                          <span class="pc-key" style="--pc-key: var(--pc-series-2)">{{ locale === 'cn' ? '上行' : 'Up' }} <b>{{ formatSpeedBps(curNetSpeed(w.deviceId, nc.name).s) }}</b></span>
-                        </div>
-                        <CComputerChart
-                          :series="netChartSeries(w.deviceId, nc.name)"
-                          :max="netChartMax(w.deviceId, nc.name)"
-                          :name="locale === 'cn' ? '网络流量' : 'Network traffic'"
-                          :format="formatSpeedBps"
-                          :x-start-label="historyStartLabel(w.deviceId)"
-                          :sample-interval-secs="5"
-                          :capacity="STATS_MAX_POINTS"
-                          :locale="locale"
-                        />
-                      </section>
-                    </div>
-
-                    <div v-if="showDebug" class="pc-debug-info">
-                      {{ w.mac }} · {{ w.router_ip }} · {{ w.interface || 'br-lan' }} · {{ w.agent_port || 32249 }}
-                    </div>
-                    <div class="pc-collapse-row">
-                      <button class="pc-tonal-btn" type="button" @click="collapseDevicePanel(w)">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6" /></svg>
-                        <span>{{ locale === 'cn' ? '收起' : 'Collapse' }}</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </article>
-          </div>
-        </div>
-      </div>
-    </div>
+    <CPcTab />
 
     <!-- ==================== Network Tab ==================== -->
-    <div v-show="activeTab === 'net'" class="md-page md-page-bg" :class="{ 'page-active': activeTab === 'net' }">
-      <header class="md-hdr">
-        <template v-if="netRunning">
-          <span class="md-hdr-title">{{ locale === 'cn' ? '组网' : 'Network' }}</span>
-          <div class="flex-1" />
-          <button class="md-settings-btn md-settings-btn-red" @click="doDisconnect">
-            <svg width="18" height="18" viewBox="0 0 1024 1024" fill="currentColor"><path d="M797.248 111.936a210.944 210.944 0 0 1 114.816 114.816c10.624 25.728 16 53.312 15.936 81.216a210.624 210.624 0 0 1-61.888 150.016L744.32 580.48a11.264 11.264 0 0 1-8.256 3.328 11.2 11.2 0 0 1-8.256-3.328l-56.768-56.768a11.264 11.264 0 0 1-3.392-8.32 11.264 11.264 0 0 1 3.392-8.192l122.24-122.24a109.12 109.12 0 0 0-118.848-177.792 108.288 108.288 0 0 0-35.392 23.68L517.12 353.088a11.392 11.392 0 0 1-8.256 3.328 11.52 11.52 0 0 1-8.256-3.328l-56.768-56.832a11.456 11.456 0 0 1 0-16.128l122.176-122.24a210.88 210.88 0 0 1 150.016-61.888c27.84-0.128 55.488 5.312 81.28 15.936zM299.584 217.664a31.04 31.04 0 0 0-44.224 0l-36.224 36.096a31.168 31.168 0 0 0-6.784 34.24 31.36 31.36 0 0 0 6.784 10.24l488.384 488.32a30.976 30.976 0 0 0 34.24 6.848 30.912 30.912 0 0 0 10.176-6.848l36.16-36.16a31.36 31.36 0 0 0 0-44.416l-488.512-488.32z m224 451.136a11.2 11.2 0 0 0-8.32-3.392 11.328 11.328 0 0 0-8.192 3.392l-122.24 122.24a108.352 108.352 0 0 1-76.992 31.808 108.16 108.16 0 0 1-77.12-31.872 109.184 109.184 0 0 1 0-154.176l122.688-122.048a11.392 11.392 0 0 0 3.328-8.32 11.52 11.52 0 0 0-3.328-8.192L296.576 441.6a11.52 11.52 0 0 0-8.256-3.328 11.392 11.392 0 0 0-8.192 3.328l-122.24 122.24a210.752 210.752 0 0 0-61.888 150.016 210.496 210.496 0 0 0 61.888 150.016 210.368 210.368 0 0 0 150.016 61.888 210.752 210.752 0 0 0 150.08-61.888l122.176-122.24a11.52 11.52 0 0 0 0-16.192l-56.576-56.704z" /></svg>
-            {{ tt('disconnect') }}
-          </button>
-        </template>
-        <template v-else>
-          <div class="flex-1 flex items-center gap-2 min-w-0">
-            <span class="md-hdr-title truncate">{{ netName() }}</span>
-            <span v-if="netConnecting" class="md-dot md-dot-on flex-shrink-0 ml-2 animate-pulse" />
-            <span v-if="netConnecting" class="md-connected-text">{{ tt('connecting') }}</span>
-          </div>
-          <button class="md-hdr-btn md-hdr-btn-glass" :title="tt('editConfig')" @click="openNetEditor">
-            <svg width="20" height="20" viewBox="0 0 1024 1024" fill="currentColor"><path d="M714.965 128l-85.333 85.333H213.333v597.334h597.334V394.368L896 309.035v544.298A42.667 42.667 0 0 1 853.333 896H170.667A42.667 42.667 0 0 1 128 853.333V170.667A42.667 42.667 0 0 1 170.667 128h544.298z m159.062-38.4l60.373 60.416-392.192 392.192-60.245 0.128-0.086-60.459L874.027 89.6z" /></svg>
-          </button>
-          <div style="position:relative">
-            <button class="md-hdr-btn md-hdr-btn-glass md-switch-btn" :title="tt('switchNetwork')" @click.stop="setShowSwitchMenu(!showSwitchMenu)">
-              <svg width="20" height="20" viewBox="0 0 1024 1024" fill="currentColor"><path d="M900.4 424.87c19.47 0 37.03-11.73 44.49-29.73 7.46-17.98 3.33-38.7-10.43-52.48L713.97 122.19c-7.3-7.3-19.12-7.3-26.42 0l-41.69 41.69c-7.3 7.3-7.3 19.13 0 26.42l138.28 138.27H86.32c-10.19 0-18.46 8.26-18.46 18.46v59.39c0 10.19 8.26 18.46 18.46 18.46H900.4zM937.65 598.72H123.8c-19.47 0-37.03 11.73-44.49 29.73-7.46 17.98-3.33 38.7 10.43 52.48l220.49 220.48c7.3 7.3 19.12 7.3 26.42 0l41.69-41.69c7.3-7.3 7.3-19.13 0-26.42L240.06 695.02h697.59c10.32 0 18.68-8.37 18.68-18.68v-58.93c0-10.32-8.36-18.69-18.68-18.69z" /></svg>
-            </button>
-            <div v-if="showSwitchMenu" class="md-switch-menu" @click.stop>
-              <div class="md-sw-accent" @click="openAddNet">
-                <span class="md-sw-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" /></svg></span>
-                <span class="md-sw-label">{{ tt('addNetwork') }}</span>
-              </div>
-              <template v-if="networks.length">
-                <div class="md-sw-divider" />
-                <div class="md-sw-list">
-                  <div v-for="(n, i) in networks" :key="n.config.instance_id" class="md-sw-item" :class="{ 'md-sw-item-on': i === netIndex }" @click="switchToNet(i)">
-                    <span class="md-sw-ico" aria-hidden="true">
-                      <svg v-if="i === netIndex" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" /></svg>
-                    </span>
-                    <span class="md-sw-label">{{ (n.config as any).instance_name || n.config.network_name || tt('unnamed') }}</span>
-                    <button class="md-sw-del" :title="tt('delete')" @click.stop="confirmDeleteNet(i, $event)">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41l5.59 5.59L5 17.59 6.41 19l5.59-5.59L17.59 19 19 17.59 13.41 12z" /></svg>
-                    </button>
-                  </div>
-                </div>
-              </template>
-            </div>
-          </div>
-        </template>
-      </header>
-
-      <!-- No networks configured -->
-      <div v-if="!networks.length && !netRunning && !netConnecting" class="md-scroll-view" style="display:flex;align-items:center;justify-content:center">
-        <div class="md-empty">
-          <div class="md-empty-ico" aria-hidden="true">
-            <svg width="44" height="44" viewBox="-4 -4 32 32" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z" /><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65" /><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65" /></svg>
-          </div>
-          <div class="md-empty-text">
-            {{ tt('emptyNet') }}
-          </div>
-        </div>
-      </div>
-
-      <!-- Connect button (disconnected / connecting) -->
-      <div v-if="(networks.length && !netRunning && !netConnecting) || (netConnecting && !netRunning)" class="md-scroll-view" style="display:flex;align-items:center;justify-content:center">
-        <button class="md-connect-btn" :class="{ 'md-connect-btn-bounce': connectBounce, 'md-connect-btn-loading': netConnecting && !netRunning }" :disabled="netConnecting" @click="doConnectWithBounce">
-          <div class="md-connect-ico">
-            <svg class="md-connect-icon" :class="{ 'ico-hidden': netConnecting }" width="32" height="32" viewBox="0 0 1024 1024" fill="currentColor"><path d="M594.6 716.6a10.68 10.68 0 0 0-15 0l-154.9 154.9c-71.75 71.67-192.79 79.35-272 0-79.35-79.35-71.67-200.25 0-272l154.9-154.9a10.68 10.68 0 0 0 0-15.07l-53.02-53.1a10.68 10.68 0 0 0-15.07 0L84.62 531.41a288.23 288.23 0 0 0 0 407.96 288.3 288.3 0 0 0 407.96 0l154.9-154.9a10.68 10.68 0 0 0 0-15.07l-52.8-52.8z m344.84-631.97a288.16 288.16 0 0 0-407.96 0l-155.05 154.9a10.68 10.68 0 0 0 0 15.07l52.95 52.95a10.68 10.68 0 0 0 15 0l154.97-154.98c71.67-71.67 192.79-79.28 271.92 0 79.35 79.35 71.75 200.32 0 272.07L716.37 579.46a10.68 10.68 0 0 0 0 15.07l53.1 53.02a10.68 10.68 0 0 0 15.07 0l154.9-154.9a288.67 288.67 0 0 0 0-408.1zM642.8 325.82a10.68 10.68 0 0 0-15.07 0L325.75 627.66a10.68 10.68 0 0 0 0 15.07l52.8 52.8a10.68 10.68 0 0 0 15.07 0l301.84-301.9a10.68 10.68 0 0 0 0-15.07l-52.66-52.73z" /></svg>
-            <svg class="animate-spin" :class="{ 'ico-hidden': !netConnecting }" width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><path d="M12 4V2A10 10 0 0 0 2 12h2a8 8 0 0 1 8-8z" /></svg>
-          </div>
-          <span>{{ netConnecting ? tt('connecting') : tt('connect') }}</span>
-        </button>
-      </div>
-
-      <!-- Connected -->
-      <template v-if="netRunning">
-        <div class="md-scroll-view">
-          <div class="md-scroll-content">
-            <!-- Network Hero Card (integrates connection info + green accent) -->
-            <div class="md-card md-hero md-hero-connected">
-              <div class="md-hero-head">
-                <div class="flex-1 min-w-0">
-                  <div class="md-hero-title">
-                    {{ netName() }}
-                  </div>
-                  <div class="md-hero-conn-info">
-                    <span class="md-hero-ip">{{ netSelfIp || '...' }}</span>
-                  </div>
-                </div>
-                <div class="md-hero-head-right">
-                  <span v-if="natLabel(netSelfNat).text" class="md-chip md-chip-nat" :class="natLabel(netSelfNat).cls">{{ natLabel(netSelfNat).text }}</span>
-                  <span class="md-status-pill"><span class="md-status-dot" />{{ tt('connected') }}</span>
-                </div>
-              </div>
-              <div v-if="showDebug && (netIfaceIpv4.length || netIfaceIpv6.length)" class="md-hero-iface">
-                <div v-for="ip in netIfaceIpv4" :key="`v4-${ip}`" class="md-hero-iface-row">
-                  {{ ip }}
-                </div>
-                <div v-for="ip in netIfaceIpv6" :key="`v6-${ip}`" class="md-hero-iface-row">
-                  {{ ip }}
-                </div>
-              </div>
-              <div class="md-hero-metrics">
-                <div class="md-hero-metric">
-                  <div class="md-hero-mv">
-                    {{ netPeers.length }}
-                  </div>
-                  <div class="md-hero-ml">
-                    {{ locale === 'cn' ? '节点' : 'Peers' }}
-                  </div>
-                </div>
-                <div class="md-hero-metric">
-                  <div class="md-hero-mv">
-                    {{ netServers.length }}
-                  </div>
-                  <div class="md-hero-ml">
-                    {{ locale === 'cn' ? '服务器' : 'Servers' }}
-                  </div>
-                </div>
-                <div class="md-hero-metric">
-                  <div class="md-hero-mv">
-                    {{ netTrafficSpeed.totalBytes ? formatBytes(netTrafficSpeed.totalBytes) : '--' }}
-                  </div>
-                  <div class="md-hero-ml">
-                    {{ locale === 'cn' ? '流量' : 'Traffic' }}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Traffic Chart -->
-            <div v-if="trafficHistory.length" class="md-card md-traffic-card">
-              <div class="md-traffic-hdr">
-                <div class="md-traffic-total">
-                  <span class="md-traffic-label" :style="{ color: TRAFFIC_UP_COLOR }">&#8593; {{ netTrafficSpeed.upTotal }}</span>
-                  <span class="md-traffic-label" :style="{ color: TRAFFIC_DOWN_COLOR }">&#8595; {{ netTrafficSpeed.downTotal }}</span>
-                </div>
-                <div class="md-traffic-current">
-                  <span class="md-traffic-label" :style="{ color: TRAFFIC_UP_COLOR }">&#8593; {{ netTrafficSpeed.up || '--' }}</span>
-                  <span class="md-traffic-label" :style="{ color: TRAFFIC_DOWN_COLOR }">&#8595; {{ netTrafficSpeed.down || '--' }}</span>
-                </div>
-              </div>
-              <CComputerChart
-                :series="trafficChartSeries()"
-                :max="trafficChartMax()"
-                :name="locale === 'cn' ? '组网流量' : 'Network traffic'"
-                :format="formatSpeedBps"
-                :area="false"
-                :x-start-label="formatXLabel(trafficHistory.length, 0)"
-                :sample-interval-secs="3"
-                :capacity="TRAFFIC_MAX_POINTS"
-                :locale="locale"
-              />
-            </div>
-
-            <!-- Network Devices -->
-            <div v-if="netPeers.length" class="md-section">
-              <div class="md-sec-hdr">
-                <span class="md-sec-title">{{ tt('networkDevices') }} ({{ netPeers.length }})</span>
-              </div>
-              <article
-                v-for="(p, pi) in sortedPeers"
-                :key="peerKey(p)"
-                class="net-peer-card"
-                :class="{ 'net-peer-card-open': netExpanded[peerKey(p)] }"
-                :style="{ '--card-i': pi + 2 }"
-                role="button"
-                tabindex="0"
-                :aria-expanded="!!netExpanded[peerKey(p)]"
-                @click="netExpanded[peerKey(p)] = !netExpanded[peerKey(p)]"
-                @keydown.enter.prevent="netExpanded[peerKey(p)] = !netExpanded[peerKey(p)]"
-                @keydown.space.prevent="netExpanded[peerKey(p)] = !netExpanded[peerKey(p)]"
-              >
-                <div class="net-peer-main">
-                  <div class="net-peer-avatar" aria-hidden="true">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21l3.5-4.36c-.9-.56-1.94-.9-3.5-.9s-2.6.34-3.5.9L12 21zm0-8c1.8 0 3.4.72 4.6 1.88l1.4-1.76C16.9 11.9 14.6 11 12 11s-4.9.9-6 2.12l1.4 1.76C8.6 13.72 10.2 13 12 13zm0-5c3.03 0 5.78 1.21 7.78 3.17l1.42-1.76C18.22 7.22 15.32 6 12 6S5.78 7.22 2.8 9.41l1.42 1.76C6.22 9.21 8.97 8 12 8z" /></svg>
-                  </div>
-                  <div class="net-peer-body">
-                    <div class="net-peer-row">
-                      <div class="net-peer-title">
-                        <span class="net-peer-name" :title="netPeerTitle(p, false)">{{ netPeerTitle(p, false) }}</span>
-                        <template v-if="netPeerInlineIp(p)">
-                          <span class="net-peer-dot" aria-hidden="true">·</span>
-                          <span class="net-peer-ip mono">{{ netPeerInlineIp(p) }}</span>
-                        </template>
-                      </div>
-                      <span v-if="buildDetail(p).lat" class="net-peer-ping">{{ qualityText(buildDetail(p).lat, buildDetail(p).loss) }}</span>
-                      <span v-else class="net-peer-ping net-peer-ping-muted">--</span>
-                    </div>
-                    <div class="net-peer-row net-peer-row-bottom">
-                      <div class="net-peer-left">
-                        <span v-if="natLabel(p.route?.stun_info).text" class="md-chip md-chip-nat" :class="natLabel(p.route?.stun_info).cls">{{ natLabel(p.route?.stun_info).text }}</span>
-                        <span v-for="px in peerPrefixes(p)" :key="px" class="md-chip md-chip-prefix">{{ px }}</span>
-                        <span v-if="peerProtocols(p)" class="md-chip md-chip-proto">{{ peerProtocols(p) }}</span>
-                      </div>
-                      <span class="md-rt" :class="costCls(p.route?.cost)">{{ costLabel(p.route?.cost) }}</span>
-                    </div>
-                  </div>
-                </div>
-                <div class="net-peer-expand" :inert="!netExpanded[peerKey(p)]">
-                  <div class="net-peer-expand-inner">
-                    <div class="net-peer-info">
-                      <span v-if="buildDetail(p).up" class="net-flow-up">&#8593; <b class="mono">{{ buildDetail(p).up }}</b></span>
-                      <span v-if="buildDetail(p).down" class="net-flow-down">&#8595; <b class="mono">{{ buildDetail(p).down }}</b></span>
-                      <span>{{ tt('version') }} <b class="mono">{{ netPeerVersion(p) }}</b></span>
-                    </div>
-                  </div>
-                </div>
-              </article>
-            </div>
-
-            <!-- Servers -->
-            <div v-if="netServers.length" class="md-section">
-              <div class="md-sec-hdr">
-                <span class="md-sec-title">{{ tt('servers') }} ({{ netServers.length }})</span>
-              </div>
-              <article
-                v-for="(p, si) in sortedServers"
-                :key="peerKey(p)"
-                class="net-peer-card net-peer-card-server"
-                :class="{ 'net-peer-card-open': netExpanded[peerKey(p)] }"
-                :style="{ '--card-i': si + 2 }"
-                role="button"
-                tabindex="0"
-                :aria-expanded="!!netExpanded[peerKey(p)]"
-                @click="netExpanded[peerKey(p)] = !netExpanded[peerKey(p)]"
-                @keydown.enter.prevent="netExpanded[peerKey(p)] = !netExpanded[peerKey(p)]"
-                @keydown.space.prevent="netExpanded[peerKey(p)] = !netExpanded[peerKey(p)]"
-              >
-                <div class="net-peer-main">
-                  <div class="net-peer-avatar" aria-hidden="true">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M7.5 6q-.625 0-1.062.438T6 7.5t.438 1.063T7.5 9t1.063-.437T9 7.5t-.437-1.062T7.5 6m0 10q-.625 0-1.062.438T6 17.5t.438 1.063T7.5 19t1.063-.437T9 17.5t-.437-1.062T7.5 16M4 3h16q.425 0 .713.288T21 4v7q0 .425-.288.713T20 12H4q-.425 0-.712-.288T3 11V4q0-.425.288-.712T4 3m0 10h16q.425 0 .713.288T21 14v7q0 .425-.288.713T20 22H4q-.425 0-.712-.288T3 21v-7q0-.425.288-.712T4 13" /></svg>
-                  </div>
-                  <div class="net-peer-body">
-                    <div class="net-peer-row">
-                      <span class="net-peer-name" :title="netPeerTitle(p, true)">{{ netPeerTitle(p, true) }}</span>
-                      <span v-if="buildDetail(p).lat" class="net-peer-ping">{{ qualityText(buildDetail(p).lat, buildDetail(p).loss) }}</span>
-                      <span v-else class="net-peer-ping net-peer-ping-muted">--</span>
-                    </div>
-                    <div class="net-peer-row net-peer-row-bottom">
-                      <div class="net-peer-left">
-                        <span v-if="natLabel(p.route?.stun_info).text" class="md-chip md-chip-nat" :class="natLabel(p.route?.stun_info).cls">{{ natLabel(p.route?.stun_info).text }}</span>
-                        <span v-for="px in peerPrefixes(p)" :key="px" class="md-chip md-chip-prefix">{{ px }}</span>
-                        <span v-if="peerProtocols(p)" class="md-chip md-chip-proto">{{ peerProtocols(p) }}</span>
-                      </div>
-                      <span class="md-rt" :class="costCls(p.route?.cost)">{{ costLabel(p.route?.cost) }}</span>
-                    </div>
-                  </div>
-                </div>
-                <div class="net-peer-expand" :inert="!netExpanded[peerKey(p)]">
-                  <div class="net-peer-expand-inner">
-                    <div class="net-peer-info">
-                      <span v-if="buildDetail(p).up" class="net-flow-up">&#8593; <b class="mono">{{ buildDetail(p).up }}</b></span>
-                      <span v-if="buildDetail(p).down" class="net-flow-down">&#8595; <b class="mono">{{ buildDetail(p).down }}</b></span>
-                      <span>{{ tt('version') }} <b class="mono">{{ netPeerVersion(p) }}</b></span>
-                    </div>
-                  </div>
-                </div>
-              </article>
-            </div>
-
-            <div v-if="!netPeers.length && !netServers.length" class="flex flex-col items-center justify-center py-12 gap-3 opacity-50">
-              <template v-if="netDiscovering || netLoading">
-                <i class="pi pi-spin pi-spinner text-xl md-text-muted" /><div class="text-base md-text-muted">
-                  {{ tt('discoveringPeers') }}
-                </div>
-              </template>
-              <template v-else>
-                <div class="text-base md-text-muted">
-                  {{ tt('noPeersConnected') }}
-                </div>
-              </template>
-            </div>
-          </div>
-        </div>
-      </template>
-    </div>
+    <CNetworkTab />
 
     <!-- ==================== Router Tab ==================== -->
-    <div v-show="activeTab === 'luci'" class="md-page md-page-bg" :class="{ 'page-active': activeTab === 'luci' }">
-      <header class="md-hdr">
-        <span class="md-hdr-title">{{ currentLuciRouter?.ip || tt('routers') }}</span>
-        <span v-if="currentLuciRouter && getWolPathType() === 'tunnel'" class="md-chip">{{ tt('etLan') }}</span>
-        <span v-else-if="currentLuciRouter && getWolPathType() === 'lan'" class="md-chip">{{ tt('lanDirect') }}</span>
-        <div class="flex-1" />
-        <button v-if="proxyUrl" class="md-hdr-btn md-hdr-btn-glass" :title="tt('refresh')" @click="refreshLuciIframe">
-          <svg width="20" height="20" viewBox="0 0 1024 1024" fill="currentColor"><path d="M128 170.666667l92.330667 92.330666A382.378667 382.378667 0 0 1 512 128c211.754667 0 384 172.288 384 384h-85.333333c0-164.693333-134.016-298.666667-298.666667-298.666667a297.557333 297.557333 0 0 0-231.125333 110.208L384 426.666667H128V170.666667z m768 682.666666v-256h-256l103.125333 103.125334A297.514667 297.514667 0 0 1 512 810.666667c-164.650667 0-298.666667-134.016-298.666667-298.666667H128c0 211.754667 172.245333 384 384 384a382.378667 382.378667 0 0 0 291.669333-134.997333L896 853.333333z" /></svg>
-        </button>
-        <div style="position:relative">
-          <button class="md-hdr-btn md-hdr-btn-glass md-switch-btn" :title="tt('switchRouter')" @click.stop="setShowLuciMenu(!showLuciMenu)">
-            <svg width="20" height="20" viewBox="0 0 1024 1024" fill="currentColor"><path d="M900.4 424.87c19.47 0 37.03-11.73 44.49-29.73 7.46-17.98 3.33-38.7-10.43-52.48L713.97 122.19c-7.3-7.3-19.12-7.3-26.42 0l-41.69 41.69c-7.3 7.3-7.3 19.13 0 26.42l138.28 138.27H86.32c-10.19 0-18.46 8.26-18.46 18.46v59.39c0 10.19 8.26 18.46 18.46 18.46H900.4zM937.65 598.72H123.8c-19.47 0-37.03 11.73-44.49 29.73-7.46 17.98-3.33 38.7 10.43 52.48l220.49 220.48c7.3 7.3 19.12 7.3 26.42 0l41.69-41.69c7.3-7.3 7.3-19.13 0-26.42L240.06 695.02h697.59c10.32 0 18.68-8.37 18.68-18.68v-58.93c0-10.32-8.36-18.69-18.68-18.69z" /></svg>
-          </button>
-          <div v-if="showLuciMenu" class="md-switch-menu" @click.stop>
-            <div class="md-sw-accent" @click="openLuciEditorFn">
-              <span class="md-sw-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34a.9959.9959 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" /></svg></span>
-              <span class="md-sw-label">{{ tt('editRouter') }}</span>
-            </div>
-            <template v-if="luciRouters.length">
-              <div class="md-sw-divider" />
-              <div class="md-sw-list">
-                <div v-for="(r, i) in luciRouters" :key="r.ip" class="md-sw-item" :class="{ 'md-sw-item-on': i === luciIdx }" @click="switchLuciRouter(i)">
-                  <span class="md-sw-ico" aria-hidden="true">
-                    <svg v-if="i === luciIdx" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" /></svg>
-                  </span>
-                  <span class="md-sw-label">{{ r.name || r.ip }}</span>
-                  <span v-if="r.name" class="md-sw-sub mono">{{ r.ip }}</span>
-                </div>
-              </div>
-            </template>
-          </div>
-        </div>
-      </header>
-      <div class="md-iframe-area">
-        <div v-if="!luciRouters.length" class="md-empty">
-          <div class="md-empty-ico" aria-hidden="true">
-            <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8" /><path d="m15.2 8.8-1.7 4.7-4.7 1.7 1.7-4.7 4.7-1.7Z" /></svg>
-          </div>
-          <div class="md-empty-text">
-            {{ tt('emptyRouter') }}
-          </div>
-        </div>
-        <iframe v-else-if="luciIframeSrc" :key="luciIframeKey" :src="luciIframeSrc" class="luci-iframe" />
-        <div v-else class="flex flex-col items-center justify-center h-full gap-3">
-          <svg class="animate-spin" width="32" height="32" viewBox="0 0 24 24" fill="var(--muted)"><path d="M12 4V2A10 10 0 0 0 2 12h2a8 8 0 0 1 8-8z" /></svg>
-          <div class="text-base md-text-muted">
-            {{ tt('connectingRouter') }}
-          </div>
-        </div>
-      </div>
-    </div>
+    <CRouterTab />
 
     <!-- ==================== Settings Tab ==================== -->
-    <div v-show="activeTab === 'settings'" class="md-page md-page-bg" :class="{ 'page-active': activeTab === 'settings' }">
-      <header class="md-hdr">
-        <span class="md-hdr-title">{{ tt('settings') }}</span>
-        <div class="flex-1" />
-        <div style="width:36px" />
-      </header>
-      <div class="md-scroll-view">
-        <div class="md-scroll-content">
-          <!-- Settings Hero Card -->
-          <div class="md-card md-hero md-hero-blue">
-            <div class="md-hero-head">
-              <div class="flex-1 min-w-0">
-                <div class="md-hero-title">
-                  EasyTier
-                </div>
-                <div class="md-hero-text">
-                  {{ locale === 'cn' ? '异地组网和远程设备管理' : 'Virtual networking & remote device management' }}
-                </div>
-              </div>
-              <button class="md-settings-btn md-settings-btn-primary" style="white-space:nowrap" @click="setShowAboutDlg(true)">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" /></svg>
-                v{{ pkg.version }}
-              </button>
-            </div>
-            <div class="md-hero-metrics">
-              <div class="md-hero-metric">
-                <div class="md-hero-mv">
-                  {{ wolDevices.length }}
-                </div>
-                <div class="md-hero-ml">
-                  {{ locale === 'cn' ? '电脑' : 'PCs' }}
-                </div>
-              </div>
-              <div class="md-hero-metric">
-                <div class="md-hero-mv">
-                  {{ luciRouters.length }}
-                </div>
-                <div class="md-hero-ml">
-                  {{ locale === 'cn' ? '路由器' : 'Routers' }}
-                </div>
-              </div>
-              <div class="md-hero-metric">
-                <div class="md-hero-mv">
-                  {{ networks.length }}
-                </div>
-                <div class="md-hero-ml">
-                  {{ locale === 'cn' ? '网络' : 'Networks' }}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="md-card md-settings-card">
-            <div class="md-row">
-              <div class="md-symbol" :style="settingsIconStyle('home')">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><polyline points="9 22 9 12 15 12 15 22" /></svg>
-              </div>
-              <div class="flex-1">
-                <div class="md-name">
-                  {{ tt('defaultHome') }}
-                </div>
-                <div class="md-sub">
-                  {{ tt('defaultHomeDesc') }}
-                </div>
-              </div>
-              <select class="md-select" :value="defaultTab" @change="setDefaultTab(($event.target as HTMLSelectElement).value as Tab)" @click.stop>
-                <option value="wol">
-                  {{ tt('wolTab') }}
-                </option>
-                <option value="luci">
-                  {{ tt('luciTab') }}
-                </option>
-                <option value="net">
-                  {{ tt('netTab') }}
-                </option>
-              </select>
-            </div>
-          </div>
-          <div class="md-card md-settings-card">
-            <div class="md-row">
-              <div class="md-symbol" :style="settingsIconStyle('theme')">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5" /><line x1="12" y1="1" x2="12" y2="3" /><line x1="12" y1="21" x2="12" y2="23" /><line x1="4.22" y1="4.22" x2="5.64" y2="5.64" /><line x1="18.36" y1="18.36" x2="19.78" y2="19.78" /><line x1="1" y1="12" x2="3" y2="12" /><line x1="21" y1="12" x2="23" y2="12" /><line x1="4.22" y1="19.78" x2="5.64" y2="18.36" /><line x1="18.36" y1="5.64" x2="19.78" y2="4.22" /></svg>
-              </div>
-              <div class="flex-1">
-                <div class="md-name">
-                  {{ tt('theme') }}
-                </div>
-                <div class="md-sub">
-                  {{ tt('themeDesc') }}
-                </div>
-              </div>
-              <select class="md-select" :value="themeMode" @change="setThemeMode(($event.target as HTMLSelectElement).value)" @click.stop>
-                <option value="auto">
-                  {{ tt('themeAuto') }}
-                </option>
-                <option value="light">
-                  {{ tt('themeLight') }}
-                </option>
-                <option value="dark">
-                  {{ tt('themeDark') }}
-                </option>
-              </select>
-            </div>
-          </div>
-          <div class="md-card md-settings-card" @click="toggleLang">
-            <div class="md-row">
-              <div class="md-symbol" :style="settingsIconStyle('lang')">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><path d="M2 12h20" /><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" /></svg>
-              </div>
-              <div class="flex-1">
-                <div class="md-name">
-                  {{ tt('language') }}
-                </div>
-                <div class="md-sub">
-                  {{ tt('languageDesc') }}
-                </div>
-              </div>
-              <span class="md-label-stack"><b>{{ locale === 'cn' ? '中文' : 'English' }}</b><span>{{ locale === 'cn' ? 'Chinese' : '英文' }}</span></span>
-            </div>
-          </div>
-          <div class="md-card md-settings-card" @click="setShowDebug(!showDebug)">
-            <div class="md-row">
-              <div class="md-symbol" :style="settingsIconStyle('debug')">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6" /><polyline points="8 6 2 12 8 18" /></svg>
-              </div>
-              <div class="flex-1">
-                <div class="md-name">
-                  {{ tt('debug') }}
-                </div>
-                <div class="md-sub">
-                  {{ tt('debugDesc') }}
-                </div>
-              </div>
-              <span class="md-toggle" :class="{ 'md-toggle-on': showDebug }" />
-            </div>
-          </div>
-          <div v-if="showDebug" class="md-card md-settings-card" @click="router.push('/')">
-            <div class="md-row">
-              <div class="md-symbol" :style="settingsIconStyle('advanced')">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>
-              </div>
-              <div class="flex-1">
-                <div class="md-name">
-                  {{ tt('advancedSettings') }}
-                </div>
-                <div class="md-sub">
-                  {{ tt('advancedSettingsDesc') }}
-                </div>
-              </div>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.5"><path d="M9 18l6-6-6-6" /></svg>
-            </div>
-          </div>
-          <div class="md-card md-settings-card">
-            <div class="md-row">
-              <div class="md-symbol" :style="settingsIconStyle('config')">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
-              </div>
-              <div class="flex-1">
-                <div class="md-name">
-                  {{ tt('oneClickConfig') }}
-                </div>
-                <div class="md-sub">
-                  {{ tt('oneClickConfigDesc') }}
-                </div>
-              </div>
-              <button class="md-settings-btn md-settings-btn-export" @click.stop="doExport">
-                {{ tt('exportLabel') }}
-              </button>
-              <button class="md-settings-btn md-settings-btn-primary" @click.stop="openImportDlg">
-                {{ tt('importLabel') }}
-              </button>
-            </div>
-          </div>
-          <div class="md-card md-settings-card" @click="setShowHelpDlg(true)">
-            <div class="md-row">
-              <div class="md-symbol" :style="settingsIconStyle('help')">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><line x1="12" y1="17" x2="12.01" y2="17" /></svg>
-              </div>
-              <div class="flex-1">
-                <div class="md-name">
-                  {{ tt('help') }}
-                </div>
-                <div class="md-sub">
-                  {{ tt('helpDesc') }}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+    <CSettingsTab />
 
     <!-- ==================== Bottom Tab Bar ==================== -->
     <nav class="md-tabs" aria-label="Tab bar">
@@ -1119,6 +120,8 @@ onUnmounted(() => {
     </nav>
 
     <!-- ==================== Dialogs ==================== -->
+    <CHelpSheet />
+    <CAboutSheet />
     <CDeviceEditorSheet />
 
     <CNetworkEditorSheet />
@@ -2075,1855 +1078,1858 @@ html[data-theme='dark'] .md-hero-metric {
   padding: 2px 4px 10px;
 }
 
-</style>
-
-<style scoped>
+/* ============================================================
+ * 样式全量全局化（A4 收尾决策）：视图拆分为 components/c/* 后，
+ * scoped 无法覆盖子组件 DOM；本文件类名统一 md-/pc-/net-/exec-/cmd-/sheet-
+ * 前缀，已核查上游 index.vue / easytier-frontend-lib 无同名类（仅 .flex-1
+ * 与 tailwind 工具类语义一致）。新增样式请写本块或组件自带 style。
+ * ============================================================ */
 /* ===== Glass Header ===== */
 .md-hdr {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 12px 0 16px;
-  height: calc(var(--safe-top) + 56px);
-  padding-top: var(--safe-top);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.36), rgba(238, 246, 255, 0.14)), var(--panel);
-  border-bottom: 1px solid rgba(38, 56, 82, 0.075);
-  backdrop-filter: saturate(260%) contrast(1.12) blur(22px);
-  -webkit-backdrop-filter: saturate(260%) contrast(1.12) blur(22px);
-  box-shadow:
-    0 8px 20px rgba(40, 60, 90, 0.055),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.2);
-  z-index: 10;
+position: absolute;
+top: 0;
+left: 0;
+right: 0;
+display: flex;
+align-items: center;
+gap: 8px;
+padding: 0 12px 0 16px;
+height: calc(var(--safe-top) + 56px);
+padding-top: var(--safe-top);
+background: linear-gradient(180deg, rgba(255, 255, 255, 0.36), rgba(238, 246, 255, 0.14)), var(--panel);
+border-bottom: 1px solid rgba(38, 56, 82, 0.075);
+backdrop-filter: saturate(260%) contrast(1.12) blur(22px);
+-webkit-backdrop-filter: saturate(260%) contrast(1.12) blur(22px);
+box-shadow:
+  0 8px 20px rgba(40, 60, 90, 0.055),
+  inset 0 -1px 0 rgba(255, 255, 255, 0.2);
+z-index: 10;
 }
 .md-hdr::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  background: linear-gradient(180deg, #fcfcfc 0%, transparent 34%);
-  opacity: 1;
-  pointer-events: none;
+content: '';
+position: absolute;
+inset: 0;
+z-index: 0;
+background: linear-gradient(180deg, #fcfcfc 0%, transparent 34%);
+opacity: 1;
+pointer-events: none;
 }
 .md-hdr > * {
-  position: relative;
-  z-index: 1;
+position: relative;
+z-index: 1;
 }
 .md-hdr-title {
-  /* bigger but lighter; the bar height is fixed so this cannot grow it */
-  font-size: 1.375rem;
-  font-weight: 400;
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  letter-spacing: -0.01em;
-  margin-left: 2px;
+/* bigger but lighter; the bar height is fixed so this cannot grow it */
+font-size: 1.375rem;
+font-weight: 400;
+min-width: 0;
+white-space: nowrap;
+overflow: hidden;
+text-overflow: ellipsis;
+letter-spacing: -0.01em;
+margin-left: 2px;
 }
 .md-connected-text {
-  font-size: 0.78rem;
-  color: var(--green);
-  font-weight: 600;
-  white-space: nowrap;
+font-size: 0.78rem;
+color: var(--green);
+font-weight: 600;
+white-space: nowrap;
 }
 .md-hdr-btn {
-  display: inline-grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  flex: none;
-  padding: 0;
-  border: none;
-  border-radius: 20px;
-  background: transparent;
-  color: var(--n3-on-surface-var);
-  cursor: pointer;
-  transition:
-    transform 120ms ease,
-    background-color 180ms ease,
-    color 180ms ease;
+display: inline-grid;
+place-items: center;
+width: 40px;
+height: 40px;
+flex: none;
+padding: 0;
+border: none;
+border-radius: 20px;
+background: transparent;
+color: var(--n3-on-surface-var);
+cursor: pointer;
+transition:
+  transform 120ms ease,
+  background-color 180ms ease,
+  color 180ms ease;
 }
 .md-hdr-btn:hover:not(:disabled) {
-  transform: scale(1.04);
+transform: scale(1.04);
 }
 .md-hdr-btn:active:not(:disabled) {
-  transform: scale(0.94);
-  background: color-mix(in srgb, currentColor 10%, transparent);
+transform: scale(0.94);
+background: color-mix(in srgb, currentColor 10%, transparent);
 }
 .md-hdr-btn-glass {
-  background: transparent;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-  box-shadow: none;
+background: transparent;
+backdrop-filter: none;
+-webkit-backdrop-filter: none;
+box-shadow: none;
 }
 .md-hdr-btn-glass:active:not(:disabled) {
-  background: color-mix(in srgb, currentColor 12%, transparent);
-  transform: scale(0.94);
+background: color-mix(in srgb, currentColor 12%, transparent);
+transform: scale(0.94);
 }
 
 /* Scroll view */
 .md-scroll-view {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
-  overscroll-behavior: auto;
-  scrollbar-width: none;
+position: absolute;
+top: 0;
+bottom: 0;
+left: 0;
+right: 0;
+overflow-y: auto;
+-webkit-overflow-scrolling: touch;
+overscroll-behavior: auto;
+scrollbar-width: none;
 }
 .md-scroll-view::-webkit-scrollbar {
-  display: none;
+display: none;
 }
 .md-scroll-content {
-  padding: calc(var(--safe-top) + 66px) 12px calc(var(--safe-bottom) + 88px);
+padding: calc(var(--safe-top) + 66px) 12px calc(var(--safe-bottom) + 88px);
 }
 /* For Router tab iframe area */
 .md-iframe-area {
-  position: absolute;
-  top: calc(var(--safe-top) + 56px);
-  bottom: calc(var(--safe-bottom) + 76px);
-  left: 0;
-  right: 0;
+position: absolute;
+top: calc(var(--safe-top) + 56px);
+bottom: calc(var(--safe-bottom) + 76px);
+left: 0;
+right: 0;
 }
 /* Connection info is now integrated into the hero card (no separate bar) */
 .md-hero-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
+display: flex;
+align-items: flex-start;
+justify-content: space-between;
+gap: 12px;
 }
 /* Connected hero card: green-tinted accent */
 .md-hero-connected {
-  background: linear-gradient(135deg, var(--n3-hero-green-a), var(--n3-hero-green-b)) !important;
+background: linear-gradient(135deg, var(--n3-hero-green-a), var(--n3-hero-green-b)) !important;
 }
 .md-status-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 12px;
-  border-radius: 8px;
-  background: var(--n3-good-container);
-  color: var(--n3-on-good-container);
-  font-size: 13px;
-  font-weight: 500;
-  flex-shrink: 0;
+display: inline-flex;
+align-items: center;
+gap: 6px;
+height: 32px;
+padding: 0 12px;
+border-radius: 8px;
+background: var(--n3-good-container);
+color: var(--n3-on-good-container);
+font-size: 13px;
+font-weight: 500;
+flex-shrink: 0;
 }
 .md-status-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: currentColor;
+width: 8px;
+height: 8px;
+border-radius: 50%;
+background: currentColor;
 }
 .md-hero-head-right {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
+display: inline-flex;
+align-items: center;
+gap: 6px;
+flex-shrink: 0;
 }
 .md-hero-conn-info {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px 10px;
-  margin-top: 4px;
+display: flex;
+align-items: center;
+flex-wrap: wrap;
+gap: 6px 10px;
+margin-top: 4px;
 }
 .md-hero-iface {
-  margin-top: 10px;
+margin-top: 10px;
 }
 .md-hero-iface-row {
-  font-size: 0.72rem;
-  color: var(--muted);
-  line-height: 1.6;
-  word-break: break-all;
+font-size: 0.72rem;
+color: var(--muted);
+line-height: 1.6;
+word-break: break-all;
 }
 .md-hero-ip {
-  font-size: 14px;
-  font-weight: 400;
-  color: var(--n3-on-surface-var);
-  font-variant-numeric: tabular-nums;
+font-size: 14px;
+font-weight: 400;
+color: var(--n3-on-surface-var);
+font-variant-numeric: tabular-nums;
 }
 
 /* Chips */
 .md-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 12px;
-  border-radius: 8px;
-  background: var(--n3-primary-container);
-  color: var(--n3-on-primary-container);
-  font-size: 13px;
-  font-weight: 500;
-  white-space: nowrap;
+display: inline-flex;
+align-items: center;
+gap: 6px;
+height: 32px;
+padding: 0 12px;
+border-radius: 8px;
+background: var(--n3-primary-container);
+color: var(--n3-on-primary-container);
+font-size: 13px;
+font-weight: 500;
+white-space: nowrap;
 }
 
 /* NAT colors (chip with semantic colors) */
 .md-nat-g {
-  background: var(--n3-good-container);
-  color: var(--n3-on-good-container);
+background: var(--n3-good-container);
+color: var(--n3-on-good-container);
 }
 .md-nat-b {
-  background: var(--n3-primary-container);
-  color: var(--n3-on-primary-container);
+background: var(--n3-primary-container);
+color: var(--n3-on-primary-container);
 }
 .md-nat-o {
-  background: var(--n3-tertiary-container);
-  color: var(--n3-on-tertiary-container);
+background: var(--n3-tertiary-container);
+color: var(--n3-on-tertiary-container);
 }
 
 .md-connect-btn {
-  position: relative;
-  overflow: visible;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  padding: 30px 44px;
-  border: none;
-  border-radius: 26px;
-  min-width: 140px;
-  background: var(--accent);
-  color: #fff;
-  font-size: 1.05rem;
-  font-weight: 700;
-  cursor: pointer;
-  box-shadow: var(--md-shadow);
-  transition:
-    background 0.4s ease,
-    color 0.4s ease,
-    box-shadow 0.4s ease,
-    transform 0.15s ease;
+position: relative;
+overflow: visible;
+display: flex;
+flex-direction: column;
+align-items: center;
+gap: 10px;
+padding: 30px 44px;
+border: none;
+border-radius: 26px;
+min-width: 140px;
+background: var(--accent);
+color: #fff;
+font-size: 1.05rem;
+font-weight: 700;
+cursor: pointer;
+box-shadow: var(--md-shadow);
+transition:
+  background 0.4s ease,
+  color 0.4s ease,
+  box-shadow 0.4s ease,
+  transform 0.15s ease;
 }
 .md-connect-ico {
-  position: relative;
-  width: 32px;
-  height: 32px;
-  flex-shrink: 0;
+position: relative;
+width: 32px;
+height: 32px;
+flex-shrink: 0;
 }
 .md-connect-ico svg {
-  position: absolute;
-  inset: 0;
-  transition: opacity 0.3s ease;
+position: absolute;
+inset: 0;
+transition: opacity 0.3s ease;
 }
 .ico-hidden {
-  opacity: 0;
-  pointer-events: none;
+opacity: 0;
+pointer-events: none;
 }
 .md-connect-btn-bounce {
-  animation: connect-bounce 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards !important;
+animation: connect-bounce 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards !important;
 }
 @keyframes connect-bounce {
-  0% {
-    transform: scale(1) !important;
-  }
-  35% {
-    transform: scale(0.88);
-  }
-  100% {
-    transform: scale(1);
-  }
+0% {
+  transform: scale(1) !important;
+}
+35% {
+  transform: scale(0.88);
+}
+100% {
+  transform: scale(1);
+}
 }
 .md-connect-btn-loading {
-  background: color-mix(in srgb, var(--accent) 60%, rgba(0, 0, 0, 0.25));
-  color: #fff;
-  cursor: not-allowed;
-  box-shadow: none;
+background: color-mix(in srgb, var(--accent) 60%, rgba(0, 0, 0, 0.25));
+color: #fff;
+cursor: not-allowed;
+box-shadow: none;
 }
 .md-connect-btn-loading::before,
 .md-connect-btn-loading::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  animation: connect-ripple 1.6s cubic-bezier(0, 0.6, 0.4, 1) infinite;
+content: '';
+position: absolute;
+inset: 0;
+border-radius: inherit;
+pointer-events: none;
+animation: connect-ripple 1.6s cubic-bezier(0, 0.6, 0.4, 1) infinite;
 }
 .md-connect-btn-loading::before {
-  background: color-mix(in srgb, var(--accent) 45%, transparent);
-  transform: scale(1);
-  opacity: 0;
+background: color-mix(in srgb, var(--accent) 45%, transparent);
+transform: scale(1);
+opacity: 0;
 }
 .md-connect-btn-loading::after {
-  background: color-mix(in srgb, var(--accent) 45%, transparent);
-  transform: scale(1);
-  opacity: 0;
-  animation-delay: 0.55s;
+background: color-mix(in srgb, var(--accent) 45%, transparent);
+transform: scale(1);
+opacity: 0;
+animation-delay: 0.55s;
 }
 html[data-theme='dark'] .md-connect-btn {
-  background: var(--n3-primary-container);
-  color: var(--n3-on-primary-container);
-  box-shadow: var(--md-shadow);
+background: var(--n3-primary-container);
+color: var(--n3-on-primary-container);
+box-shadow: var(--md-shadow);
 }
 html[data-theme='dark'] .md-connect-btn-loading {
-  background: color-mix(in srgb, var(--n3-primary-container) 65%, rgba(0, 0, 0, 0.35));
-  color: var(--n3-on-primary-container);
-  box-shadow: none;
+background: color-mix(in srgb, var(--n3-primary-container) 65%, rgba(0, 0, 0, 0.35));
+color: var(--n3-on-primary-container);
+box-shadow: none;
 }
 html[data-theme='dark'] .md-connect-btn-loading::before,
 html[data-theme='dark'] .md-connect-btn-loading::after {
-  background: color-mix(in srgb, var(--n3-primary-container) 60%, transparent);
+background: color-mix(in srgb, var(--n3-primary-container) 60%, transparent);
 }
 html[data-theme='dark'] .md-connect-btn-loading svg {
-  color: color-mix(in srgb, var(--n3-on-primary-container) 85%, transparent);
+color: color-mix(in srgb, var(--n3-on-primary-container) 85%, transparent);
 }
 .md-connect-btn-loading svg {
-  color: rgba(255, 255, 255, 0.8);
+color: rgba(255, 255, 255, 0.8);
 }
 .md-connect-btn-loading:active {
-  transform: none;
+transform: none;
 }
 @keyframes connect-ripple {
-  0% {
-    transform: scale(1);
-    opacity: 0.45;
-  }
-  100% {
-    transform: scale(1.25);
-    opacity: 0;
-  }
+0% {
+  transform: scale(1);
+  opacity: 0.45;
+}
+100% {
+  transform: scale(1.25);
+  opacity: 0;
+}
 }
 
 /* Section */
 .md-section {
-  margin-bottom: 4px;
+margin-bottom: 4px;
 }
 .md-sec-hdr {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 2px 8px 12px;
+display: flex;
+align-items: center;
+gap: 8px;
+padding: 2px 8px 12px;
 }
 .md-sec-title {
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--pc-primary);
-  letter-spacing: 0.1px;
-  flex: 1;
+font-size: 14px;
+font-weight: 500;
+color: var(--pc-primary);
+letter-spacing: 0.1px;
+flex: 1;
 }
 
 /* Card */
 .md-card {
-  background: var(--panel-strong);
-  border-radius: var(--md-radius);
-  box-shadow: var(--md-shadow);
-  margin-bottom: 10px;
-  cursor: pointer;
-  transition:
-    opacity 0.3s,
-    box-shadow 0.3s,
-    transform 0.3s;
+background: var(--panel-strong);
+border-radius: var(--md-radius);
+box-shadow: var(--md-shadow);
+margin-bottom: 10px;
+cursor: pointer;
+transition:
+  opacity 0.3s,
+  box-shadow 0.3s,
+  transform 0.3s;
 }
 html[data-theme='dark'] .md-card {
-  box-shadow: var(--md-shadow);
+box-shadow: var(--md-shadow);
 }
 .md-card-dim {
-  opacity: 0.55;
+opacity: 0.55;
 }
 .md-card-item {
-  margin-bottom: 10px;
+margin-bottom: 10px;
 }
 .md-settings-card {
-  margin-bottom: 10px;
+margin-bottom: 10px;
 }
 .md-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 16px;
+display: flex;
+align-items: center;
+gap: 12px;
+padding: 14px 16px;
 }
 .md-row-top {
-  padding-bottom: 1px;
-  align-items: center;
+padding-bottom: 1px;
+align-items: center;
 }
 .md-row-bot {
-  padding-top: 1px;
-  align-items: flex-end;
+padding-top: 1px;
+align-items: flex-end;
 }
 .md-name {
-  font-size: 0.9rem;
-  font-weight: 760;
+font-size: 0.9rem;
+font-weight: 760;
 }
 .md-sub {
-  font-size: 0.76rem;
-  color: var(--muted);
-  margin-top: 2px;
-  line-height: 1.3;
+font-size: 0.76rem;
+color: var(--muted);
+margin-top: 2px;
+line-height: 1.3;
 }
 .md-chevron {
-  width: 18px;
-  height: 18px;
-  opacity: 0.45;
-  transition: transform 0.2s;
-  flex-shrink: 0;
-  color: var(--muted);
+width: 18px;
+height: 18px;
+opacity: 0.45;
+transition: transform 0.2s;
+flex-shrink: 0;
+color: var(--muted);
 }
 .md-chevron-open {
-  transform: rotate(180deg);
+transform: rotate(180deg);
 }
 .md-extra {
-  margin: 0;
-  padding: 8px 16px 12px;
-  font-size: 0.76rem;
-  color: var(--muted);
-  line-height: 1.6;
-  border-top: 1px solid var(--line);
+margin: 0;
+padding: 8px 16px 12px;
+font-size: 0.76rem;
+color: var(--muted);
+line-height: 1.6;
+border-top: 1px solid var(--line);
 }
 
 /* Dot */
 .md-dot {
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  flex-shrink: 0;
+width: 11px;
+height: 11px;
+border-radius: 50%;
+flex-shrink: 0;
 }
 .md-dot-on {
-  background: var(--green);
+background: var(--green);
 }
 .md-dot-off {
-  background: rgba(127, 127, 127, 0.35);
+background: rgba(127, 127, 127, 0.35);
 }
 .md-dot-ph {
-  animation: md-pulse 1s infinite;
+animation: md-pulse 1s infinite;
 }
 .md-dot-waking {
-  background: #ff9f0a;
+background: #ff9f0a;
 }
 .md-dot-shutting {
-  background: #ef5350;
+background: #ef5350;
 }
 @keyframes md-pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.3;
-  }
+0%,
+100% {
+  opacity: 1;
+}
+50% {
+  opacity: 0.3;
+}
 }
 @keyframes pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.4;
-  }
+0%,
+100% {
+  opacity: 1;
+}
+50% {
+  opacity: 0.4;
+}
 }
 .animate-pulse {
-  animation: pulse 1.5s ease-in-out infinite;
+animation: pulse 1.5s ease-in-out infinite;
 }
 
 /* Route tag (chip with semantic colors) */
 .md-rt {
-  display: inline-flex;
-  align-items: center;
-  height: 28px;
-  padding: 0 10px;
-  border-radius: 8px;
-  font-size: 12px;
-  font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0;
-  flex-shrink: 0;
+display: inline-flex;
+align-items: center;
+height: 28px;
+padding: 0 10px;
+border-radius: 8px;
+font-size: 12px;
+font-weight: 500;
+text-transform: uppercase;
+letter-spacing: 0;
+flex-shrink: 0;
 }
 .md-rt-l {
-  background: var(--n3-primary-container);
-  color: var(--n3-on-primary-container);
+background: var(--n3-primary-container);
+color: var(--n3-on-primary-container);
 }
 .md-rt-p {
-  background: var(--n3-good-container);
-  color: var(--n3-on-good-container);
+background: var(--n3-good-container);
+color: var(--n3-on-good-container);
 }
 .md-rt-r {
-  background: var(--n3-secondary-container);
-  color: var(--n3-on-secondary-container);
+background: var(--n3-secondary-container);
+color: var(--n3-on-secondary-container);
 }
 
 /* Switch menu — mirrors the PC-page expanded elements (pc-card + pc-cmd-row) */
 @keyframes md-sw-in {
-  from {
-    opacity: 0;
-    transform: translateY(-6px) scale(0.94);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
+from {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.94);
+}
+to {
+  opacity: 1;
+  transform: none;
+}
 }
 .md-switch-menu {
-  position: absolute;
-  right: 0;
-  top: 48px;
-  z-index: 200;
-  min-width: 224px;
-  max-width: 300px;
-  padding: 10px;
-  border: 0;
-  border-radius: 24px;
-  background: var(--pc-card-bg);
-  color: var(--pc-on-surface);
-  box-shadow: var(--md-shadow);
-  transform-origin: top right;
-  animation: md-sw-in 180ms cubic-bezier(0.2, 0, 0, 1);
+position: absolute;
+right: 0;
+top: 48px;
+z-index: 200;
+min-width: 224px;
+max-width: 300px;
+padding: 10px;
+border: 0;
+border-radius: 24px;
+background: var(--pc-card-bg);
+color: var(--pc-on-surface);
+box-shadow: var(--md-shadow);
+transform-origin: top right;
+animation: md-sw-in 180ms cubic-bezier(0.2, 0, 0, 1);
 }
 .md-sw-list {
-  max-height: 264px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
+max-height: 264px;
+overflow-y: auto;
+overscroll-behavior: contain;
+scrollbar-width: thin;
 }
 .md-sw-item,
 .md-sw-accent {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 11px 12px;
-  border: 0;
-  border-radius: 14px;
-  background: var(--pc-child-bg);
-  color: var(--pc-on-surface);
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  white-space: nowrap;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-tap-highlight-color: transparent;
-  transition:
-    background-color 0.16s ease,
-    color 0.16s ease;
+display: flex;
+align-items: center;
+gap: 10px;
+padding: 11px 12px;
+border: 0;
+border-radius: 14px;
+background: var(--pc-child-bg);
+color: var(--pc-on-surface);
+font-size: 14px;
+font-weight: 500;
+cursor: pointer;
+white-space: nowrap;
+user-select: none;
+-webkit-user-select: none;
+-webkit-tap-highlight-color: transparent;
+transition:
+  background-color 0.16s ease,
+  color 0.16s ease;
 }
 .md-sw-item + .md-sw-item {
-  margin-top: 8px;
+margin-top: 8px;
 }
 .md-sw-accent {
-  color: var(--pc-primary);
+color: var(--pc-primary);
 }
 .md-sw-item:hover,
 .md-sw-accent:hover {
-  background: var(--pc-surface-high);
+background: var(--pc-surface-high);
 }
 .md-sw-item:active,
 .md-sw-accent:active {
-  background: var(--pc-surface-highest);
+background: var(--pc-surface-highest);
 }
 .md-sw-item-on,
 .md-sw-item-on:hover,
 .md-sw-item-on:active {
-  background: var(--pc-primary-container);
-  color: var(--pc-on-primary-container);
+background: var(--pc-primary-container);
+color: var(--pc-on-primary-container);
 }
 .md-sw-ico {
-  flex: none;
-  width: 20px;
-  height: 20px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+flex: none;
+width: 20px;
+height: 20px;
+display: inline-flex;
+align-items: center;
+justify-content: center;
 }
 .md-sw-ico svg {
-  display: block;
+display: block;
 }
 .md-sw-label {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+flex: 1;
+min-width: 0;
+overflow: hidden;
+text-overflow: ellipsis;
 }
 .md-sw-sub {
-  flex: none;
-  font-size: 11px;
-  font-weight: 400;
-  color: var(--pc-on-surface-var);
-  opacity: 0.62;
+flex: none;
+font-size: 11px;
+font-weight: 400;
+color: var(--pc-on-surface-var);
+opacity: 0.62;
 }
 .md-sw-item-on .md-sw-sub {
-  color: inherit;
-  opacity: 0.75;
+color: inherit;
+opacity: 0.75;
 }
 .md-sw-divider {
-  height: 1px;
-  border: 0;
-  background: var(--pc-surface-highest);
-  margin: 8px 4px;
+height: 1px;
+border: 0;
+background: var(--pc-surface-highest);
+margin: 8px 4px;
 }
 .md-sw-del {
-  flex: none;
-  width: 32px;
-  height: 32px;
-  border: none;
-  border-radius: 10px;
-  background: transparent;
-  cursor: pointer;
-  color: var(--pc-on-surface-var);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
-  pointer-events: none;
-  -webkit-tap-highlight-color: transparent;
-  transition:
-    opacity 0.16s ease,
-    background-color 0.16s ease,
-    color 0.16s ease;
+flex: none;
+width: 32px;
+height: 32px;
+border: none;
+border-radius: 10px;
+background: transparent;
+cursor: pointer;
+color: var(--pc-on-surface-var);
+display: flex;
+align-items: center;
+justify-content: center;
+opacity: 0;
+pointer-events: none;
+-webkit-tap-highlight-color: transparent;
+transition:
+  opacity 0.16s ease,
+  background-color 0.16s ease,
+  color 0.16s ease;
 }
 .md-sw-item:hover .md-sw-del {
-  opacity: 1;
-  pointer-events: auto;
+opacity: 1;
+pointer-events: auto;
 }
 .md-sw-del:hover {
-  background: var(--pc-surface-high);
-  color: var(--pc-error);
-  opacity: 1;
-  pointer-events: auto;
+background: var(--pc-surface-high);
+color: var(--pc-error);
+opacity: 1;
+pointer-events: auto;
 }
 .md-sw-del:active {
-  background: rgba(186, 26, 26, 0.14);
-  color: var(--pc-error);
+background: rgba(186, 26, 26, 0.14);
+color: var(--pc-error);
+opacity: 1;
+pointer-events: auto;
+}
+@media (hover: none) {
+.md-sw-del {
   opacity: 1;
   pointer-events: auto;
 }
-@media (hover: none) {
-  .md-sw-del {
-    opacity: 1;
-    pointer-events: auto;
-  }
 }
 
 .md-about-ver {
-  font-size: 0.75rem;
-  font-weight: 400;
-  color: var(--muted);
-  margin-left: 8px;
+font-size: 0.75rem;
+font-weight: 400;
+color: var(--muted);
+margin-left: 8px;
 }
 
 /* Toggle switch */
 .md-toggle {
-  width: 48px;
-  height: 28px;
-  border-radius: 999px;
-  background: var(--n3-surface-container-high);
-  border: 2px solid var(--pc-outline);
-  box-sizing: border-box;
-  flex-shrink: 0;
-  position: relative;
-  cursor: pointer;
-  transition:
-    background 0.2s,
-    border-color 0.2s;
+width: 48px;
+height: 28px;
+border-radius: 999px;
+background: var(--n3-surface-container-high);
+border: 2px solid var(--pc-outline);
+box-sizing: border-box;
+flex-shrink: 0;
+position: relative;
+cursor: pointer;
+transition:
+  background 0.2s,
+  border-color 0.2s;
 }
 .md-toggle::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 4px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: var(--pc-outline);
-  transform: translateY(-50%);
-  transition:
-    left 0.25s cubic-bezier(0.2, 0, 0, 1),
-    width 0.25s cubic-bezier(0.2, 0, 0, 1),
-    height 0.25s cubic-bezier(0.2, 0, 0, 1),
-    background-color 0.2s;
+content: '';
+position: absolute;
+top: 50%;
+left: 4px;
+width: 16px;
+height: 16px;
+border-radius: 50%;
+background: var(--pc-outline);
+transform: translateY(-50%);
+transition:
+  left 0.25s cubic-bezier(0.2, 0, 0, 1),
+  width 0.25s cubic-bezier(0.2, 0, 0, 1),
+  height 0.25s cubic-bezier(0.2, 0, 0, 1),
+  background-color 0.2s;
 }
 .md-toggle-on {
-  background: var(--accent);
-  border-color: var(--accent);
+background: var(--accent);
+border-color: var(--accent);
 }
 .md-toggle-on::after {
-  left: 20px;
-  width: 22px;
-  height: 22px;
-  background: #fff;
+left: 20px;
+width: 22px;
+height: 22px;
+background: #fff;
 }
 html[data-theme='dark'] .md-toggle-on::after {
-  background: #0d1117;
+background: #0d1117;
 }
 
 /* Select dropdown — matches button style */
 .md-select {
-  height: 34px;
-  padding: 0 26px 0 12px;
-  border: none;
-  border-radius: 17px;
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  line-height: 34px;
-  background-color: var(--n3-secondary-container);
-  color: var(--n3-on-secondary-container);
-  flex-shrink: 0;
-  appearance: none;
-  -webkit-appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24'%3E%3Cpath d='M7 10l5 5 5-5z' fill='%236f716f'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 8px center;
-  background-size: 9px 9px;
-  transition:
-    transform 160ms ease,
-    background-color 160ms ease;
+height: 34px;
+padding: 0 26px 0 12px;
+border: none;
+border-radius: 17px;
+font-size: 13px;
+font-weight: 500;
+cursor: pointer;
+line-height: 34px;
+background-color: var(--n3-secondary-container);
+color: var(--n3-on-secondary-container);
+flex-shrink: 0;
+appearance: none;
+-webkit-appearance: none;
+background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24'%3E%3Cpath d='M7 10l5 5 5-5z' fill='%236f716f'/%3E%3C/svg%3E");
+background-repeat: no-repeat;
+background-position: right 8px center;
+background-size: 9px 9px;
+transition:
+  transform 160ms ease,
+  background-color 160ms ease;
 }
 .md-select::-webkit-calendar-picker-indicator {
-  opacity: 0;
-  width: 0;
-  height: 0;
+opacity: 0;
+width: 0;
+height: 0;
 }
 .md-select:active {
-  transform: scale(0.95);
-  background-color: var(--n3-surface-container-high);
+transform: scale(0.95);
+background-color: var(--n3-surface-container-high);
 }
 .md-select:focus {
-  outline: none;
+outline: none;
 }
 
 /* ===== Bottom Navigation ===== */
 .md-tabs {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: calc(var(--safe-bottom) + 76px);
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  padding: 6px 16px calc(var(--safe-bottom) + 8px);
-  overflow: hidden;
-  background:
-    linear-gradient(180deg, rgba(252, 255, 255, 0.075), rgba(222, 244, 255, 0.018)), rgba(246, 252, 255, 0.04);
-  backdrop-filter: brightness(1.045) saturate(520%) contrast(1.03) blur(14px);
-  -webkit-backdrop-filter: brightness(1.045) saturate(520%) contrast(1.03) blur(14px);
-  border-top: 1px solid rgba(38, 56, 82, 0.07);
-  box-shadow:
-    0 -5px 16px rgba(36, 52, 76, 0.038),
-    inset 0 1px 0 rgba(255, 255, 255, 0.14);
-  z-index: 10;
+position: absolute;
+bottom: 0;
+left: 0;
+right: 0;
+height: calc(var(--safe-bottom) + 76px);
+display: grid;
+grid-template-columns: repeat(4, 1fr);
+padding: 6px 16px calc(var(--safe-bottom) + 8px);
+overflow: hidden;
+background:
+  linear-gradient(180deg, rgba(252, 255, 255, 0.075), rgba(222, 244, 255, 0.018)), rgba(246, 252, 255, 0.04);
+backdrop-filter: brightness(1.045) saturate(520%) contrast(1.03) blur(14px);
+-webkit-backdrop-filter: brightness(1.045) saturate(520%) contrast(1.03) blur(14px);
+border-top: 1px solid rgba(38, 56, 82, 0.07);
+box-shadow:
+  0 -5px 16px rgba(36, 52, 76, 0.038),
+  inset 0 1px 0 rgba(255, 255, 255, 0.14);
+z-index: 10;
 }
 .md-tabs::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  background:
-    linear-gradient(180deg, transparent 66%, rgba(252, 252, 252, 0.96) 100%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(211, 239, 255, 0.015));
-  pointer-events: none;
+content: '';
+position: absolute;
+inset: 0;
+z-index: 0;
+background:
+  linear-gradient(180deg, transparent 66%, rgba(252, 252, 252, 0.96) 100%),
+  linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(211, 239, 255, 0.015));
+pointer-events: none;
 }
 .md-tabs > * {
-  position: relative;
-  z-index: 1;
+position: relative;
+z-index: 1;
 }
 html[data-theme='dark'] .md-tabs {
-  background: linear-gradient(180deg, rgba(10, 10, 10, 0.1), rgba(0, 0, 0, 0.02)), rgba(0, 0, 0, 0.06);
-  border-top-color: rgba(255, 255, 255, 0.085);
-  box-shadow:
-    0 -5px 16px rgba(0, 0, 0, 0.34),
-    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+background: linear-gradient(180deg, rgba(10, 10, 10, 0.1), rgba(0, 0, 0, 0.02)), rgba(0, 0, 0, 0.06);
+border-top-color: rgba(255, 255, 255, 0.085);
+box-shadow:
+  0 -5px 16px rgba(0, 0, 0, 0.34),
+  inset 0 1px 0 rgba(255, 255, 255, 0.07);
 }
 html[data-theme='dark'] .md-tabs::before {
-  background:
-    linear-gradient(180deg, transparent 66%, #000 100%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0.008));
+background:
+  linear-gradient(180deg, transparent 66%, #000 100%),
+  linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0.008));
 }
 .md-tab {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 4px;
-  min-width: 0;
-  padding: 4px 0;
-  border-radius: 0;
-  background: transparent;
-  border: none;
-  color: var(--n3-on-surface-var);
-  cursor: pointer;
-  font-size: 12px;
-  font-weight: 500;
-  transition:
-    color 180ms ease,
-    transform 120ms ease;
+display: flex;
+flex-direction: column;
+align-items: center;
+justify-content: flex-start;
+gap: 4px;
+min-width: 0;
+padding: 4px 0;
+border-radius: 0;
+background: transparent;
+border: none;
+color: var(--n3-on-surface-var);
+cursor: pointer;
+font-size: 12px;
+font-weight: 500;
+transition:
+  color 180ms ease,
+  transform 120ms ease;
 }
 .md-tab:active {
-  transform: scale(0.96);
+transform: scale(0.96);
 }
 .md-tab-active {
-  color: var(--n3-primary);
-  background: transparent;
-  box-shadow: none;
+color: var(--n3-primary);
+background: transparent;
+box-shadow: none;
 }
 .md-tab-icon {
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 32px;
-  border-radius: 16px;
-  transition:
-    background-color 180ms ease,
-    color 180ms ease;
+display: grid;
+place-items: center;
+width: 56px;
+height: 32px;
+border-radius: 16px;
+transition:
+  background-color 180ms ease,
+  color 180ms ease;
 }
 .md-tab-active .md-tab-icon {
-  background: var(--n3-primary-container);
-  color: var(--n3-on-primary-container);
+background: var(--n3-primary-container);
+color: var(--n3-on-primary-container);
 }
 .md-tab-icon svg {
-  width: 22px;
-  height: 22px;
+width: 22px;
+height: 22px;
 }
 .md-tab-label {
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 500;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
+font-size: 12px;
+line-height: 16px;
+font-weight: 500;
+white-space: nowrap;
+overflow: hidden;
+text-overflow: ellipsis;
+max-width: 100%;
 }
 
 @keyframes spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
+from {
+  transform: rotate(0deg);
+}
+to {
+  transform: rotate(360deg);
+}
 }
 .animate-spin {
-  animation: spin 1s linear infinite;
+animation: spin 1s linear infinite;
 }
 
 /* Snackbar */
 .md-snackbar {
-  position: fixed;
-  bottom: calc(var(--safe-bottom) + 80px);
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 10px 18px;
-  border-radius: 999px;
-  font-size: 0.84rem;
-  font-weight: 600;
-  background: var(--ink);
-  color: var(--bg);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
-  z-index: 999;
-  animation: md-snack-in 0.25s ease-out;
-  width: max-content;
-  max-width: min(88vw, 560px);
+position: fixed;
+bottom: calc(var(--safe-bottom) + 80px);
+left: 50%;
+transform: translateX(-50%);
+display: flex;
+align-items: center;
+gap: 9px;
+padding: 10px 18px;
+border-radius: 999px;
+font-size: 0.84rem;
+font-weight: 600;
+background: var(--ink);
+color: var(--bg);
+box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
+z-index: 999;
+animation: md-snack-in 0.25s ease-out;
+width: max-content;
+max-width: min(88vw, 560px);
 }
 .md-snack-message {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+min-width: 0;
+overflow: hidden;
+text-overflow: ellipsis;
+white-space: nowrap;
 }
 .md-snack-indicator {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  flex: 0 0 auto;
-  background: currentColor;
-  opacity: 0.82;
+width: 8px;
+height: 8px;
+border-radius: 50%;
+flex: 0 0 auto;
+background: currentColor;
+opacity: 0.82;
 }
 .md-snack-progress .md-snack-indicator {
-  animation: md-snack-pulse 1.1s ease-in-out infinite;
+animation: md-snack-pulse 1.1s ease-in-out infinite;
 }
 .md-snack-success {
-  background: #18794e;
-  color: #fff;
+background: #18794e;
+color: #fff;
 }
 .md-snack-error {
-  background: #b3261e;
-  color: #fff;
+background: #b3261e;
+color: #fff;
 }
 .md-snack-info,
 .md-snack-progress {
-  background: var(--ink);
-  color: var(--bg);
+background: var(--ink);
+color: var(--bg);
 }
 @keyframes md-snack-pulse {
-  0%,
-  100% {
-    transform: scale(0.8);
-    opacity: 0.55;
-  }
-  50% {
-    transform: scale(1.2);
-    opacity: 1;
-  }
+0%,
+100% {
+  transform: scale(0.8);
+  opacity: 0.55;
+}
+50% {
+  transform: scale(1.2);
+  opacity: 1;
+}
 }
 @keyframes md-snack-in {
-  from {
-    opacity: 0;
-    transform: translateX(-50%) translateY(12px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0);
-  }
+from {
+  opacity: 0;
+  transform: translateX(-50%) translateY(12px);
+}
+to {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
 }
 
 /* Traffic speed chart */
 .md-traffic-card {
-  --panel: var(--panel-strong);
-  --muted: var(--n3-on-surface-var);
-  padding: 16px;
-  margin-top: 6px;
-  margin-bottom: 16px;
-  cursor: default;
+--panel: var(--panel-strong);
+--muted: var(--n3-on-surface-var);
+padding: 16px;
+margin-top: 6px;
+margin-bottom: 16px;
+cursor: default;
 }
 /* Dark mode: list-style cards share the network list item surface */
 html[data-theme='dark'] .md-settings-card,
 html[data-theme='dark'] .md-traffic-card {
-  background: var(--n3-surface);
+background: var(--n3-surface);
 }
 .md-traffic-hdr {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  font-size: 12px;
-  font-weight: 600;
-  margin-bottom: 6px;
+display: flex;
+align-items: center;
+justify-content: space-between;
+gap: 12px;
+font-size: 12px;
+font-weight: 600;
+margin-bottom: 6px;
 }
 .md-traffic-label {
-  display: inline-flex;
-  align-items: center;
-  margin: 0;
-  white-space: nowrap;
+display: inline-flex;
+align-items: center;
+margin: 0;
+white-space: nowrap;
 }
 .md-traffic-total,
 .md-traffic-current {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 12px;
-  font-weight: 600;
-  flex-shrink: 0;
+display: flex;
+align-items: center;
+gap: 12px;
+font-size: 12px;
+font-weight: 600;
+flex-shrink: 0;
 }
 .md-traffic-total {
-  text-align: left;
+text-align: left;
 }
 .md-traffic-current {
-  justify-content: flex-end;
+justify-content: flex-end;
 }
 .md-traffic-up-sub {
-  color: var(--green);
-  font-size: 0.7rem;
+color: var(--green);
+font-size: 0.7rem;
 }
 .md-traffic-down-sub {
-  color: var(--accent);
-  font-size: 0.7rem;
+color: var(--accent);
+font-size: 0.7rem;
 }
 
 /* Network peer / server cards: n3 list layout, no hover state. */
 .net-peer-card {
-  margin-bottom: 12px;
-  overflow: hidden;
-  border: 0;
-  border-radius: 24px;
-  background: var(--n3-surface);
-  box-shadow: var(--md-shadow);
-  cursor: pointer;
-  transition:
-    background-color 0.3s,
-    border-color 0.3s,
-    box-shadow 0.3s;
+margin-bottom: 12px;
+overflow: hidden;
+border: 0;
+border-radius: 24px;
+background: var(--n3-surface);
+box-shadow: var(--md-shadow);
+cursor: pointer;
+transition:
+  background-color 0.3s,
+  border-color 0.3s,
+  box-shadow 0.3s;
 }
 .net-peer-card:focus-visible {
-  outline: 2px solid var(--n3-primary);
-  outline-offset: 2px;
+outline: 2px solid var(--n3-primary);
+outline-offset: 2px;
 }
 .net-peer-main {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
+display: flex;
+align-items: center;
+gap: 12px;
+padding: 12px 14px;
 }
 .net-peer-avatar {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  flex: none;
-  border-radius: 12px;
-  background: var(--n3-secondary-container);
-  color: var(--n3-on-secondary-container);
+display: grid;
+place-items: center;
+width: 40px;
+height: 40px;
+flex: none;
+border-radius: 12px;
+background: var(--n3-secondary-container);
+color: var(--n3-on-secondary-container);
 }
 .net-peer-body {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
+display: flex;
+flex: 1;
+flex-direction: column;
+gap: 4px;
+min-width: 0;
 }
 .net-peer-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-width: 0;
+display: flex;
+align-items: center;
+justify-content: space-between;
+gap: 12px;
+min-width: 0;
 }
 .net-peer-row-bottom {
-  align-items: center;
+align-items: center;
 }
 .net-peer-title {
-  display: flex;
-  align-items: baseline;
-  gap: 4px;
-  flex: 1;
-  min-width: 0;
+display: flex;
+align-items: baseline;
+gap: 4px;
+flex: 1;
+min-width: 0;
 }
 .net-peer-dot {
-  flex: none;
-  color: var(--n3-on-surface-var);
-  font-size: 12px;
-  line-height: 16px;
-  opacity: 0.6;
+flex: none;
+color: var(--n3-on-surface-var);
+font-size: 12px;
+line-height: 16px;
+opacity: 0.6;
 }
 .net-peer-name {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  font-size: 15px;
-  line-height: 22px;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+flex: 0 1 auto;
+min-width: 0;
+overflow: hidden;
+font-size: 15px;
+line-height: 22px;
+font-weight: 500;
+text-overflow: ellipsis;
+white-space: nowrap;
 }
 .net-peer-ping {
-  flex: none;
-  color: var(--n3-primary);
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+flex: none;
+color: var(--n3-primary);
+font-size: 12px;
+line-height: 16px;
+font-weight: 500;
+font-variant-numeric: tabular-nums;
+white-space: nowrap;
 }
 .net-peer-ping-muted {
-  color: var(--n3-on-surface-var);
+color: var(--n3-on-surface-var);
 }
 .net-peer-ip {
-  flex: none;
-  color: var(--n3-on-surface-var);
-  font-size: 12px;
-  line-height: 16px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+flex: none;
+color: var(--n3-on-surface-var);
+font-size: 12px;
+line-height: 16px;
+font-variant-numeric: tabular-nums;
+white-space: nowrap;
 }
 .net-peer-left {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 1;
-  min-width: 0;
+display: flex;
+align-items: center;
+gap: 8px;
+flex: 1;
+min-width: 0;
 }
 .net-peer-left .md-chip {
-  height: 24px;
-  padding: 0 8px;
-  font-size: 11px;
+height: 24px;
+padding: 0 8px;
+font-size: 11px;
 }
 .net-peer-left .md-chip-proto {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+min-width: 0;
+overflow: hidden;
+text-overflow: ellipsis;
 }
 
 .net-peer-left .md-chip-prefix {
-  background: #eaddff;
-  color: #21005d;
+background: #eaddff;
+color: #21005d;
 }
 html[data-theme='dark'] .net-peer-left .md-chip-prefix {
-  background: #4d3b78;
-  color: #eaddff;
+background: #4d3b78;
+color: #eaddff;
 }
 .net-peer-row-bottom > .md-rt {
-  height: 24px;
-  padding: 0 8px;
-  font-size: 11px;
+height: 24px;
+padding: 0 8px;
+font-size: 11px;
 }
 .net-peer-expand {
-  display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows 0.4s cubic-bezier(0.2, 0, 0, 1);
+display: grid;
+grid-template-rows: 0fr;
+transition: grid-template-rows 0.4s cubic-bezier(0.2, 0, 0, 1);
 }
 .net-peer-card-open .net-peer-expand {
-  grid-template-rows: 1fr;
+grid-template-rows: 1fr;
 }
 .net-peer-expand-inner {
-  min-height: 0;
-  overflow: hidden;
+min-height: 0;
+overflow: hidden;
 }
 .net-peer-info {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 0 14px 12px;
-  padding-top: 10px;
-  border-top: 1px solid var(--n3-outline-variant);
-  opacity: 0;
-  transform: translateY(-4px);
-  transition:
-    opacity 0.25s ease,
-    transform 0.35s cubic-bezier(0.2, 0, 0, 1);
+display: flex;
+flex-wrap: wrap;
+gap: 8px;
+margin: 0 14px 12px;
+padding-top: 10px;
+border-top: 1px solid var(--n3-outline-variant);
+opacity: 0;
+transform: translateY(-4px);
+transition:
+  opacity 0.25s ease,
+  transform 0.35s cubic-bezier(0.2, 0, 0, 1);
 }
 .net-peer-card-open .net-peer-info {
-  opacity: 1;
-  transform: none;
+opacity: 1;
+transform: none;
 }
 .net-peer-info span {
-  display: inline-flex;
-  align-items: center;
-  min-width: 0;
-  height: 28px;
-  padding: 0 12px;
-  border-radius: 8px;
-  background: var(--n3-secondary-container);
-  color: var(--n3-on-surface-var);
-  font-size: 12px;
+display: inline-flex;
+align-items: center;
+min-width: 0;
+height: 28px;
+padding: 0 12px;
+border-radius: 8px;
+background: var(--n3-secondary-container);
+color: var(--n3-on-surface-var);
+font-size: 12px;
 }
 .net-peer-info b {
-  max-width: 100%;
-  margin-left: 6px;
-  overflow: hidden;
-  color: var(--ink);
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+max-width: 100%;
+margin-left: 6px;
+overflow: hidden;
+color: var(--ink);
+font-weight: 500;
+text-overflow: ellipsis;
+white-space: nowrap;
 }
 
 .net-peer-info .net-flow-up {
-  background: var(--n3-good-container);
+background: var(--n3-good-container);
 }
 .net-peer-info .net-flow-down {
-  background: var(--n3-primary-container);
+background: var(--n3-primary-container);
 }
 /* Parent-child hierarchy: parent remains primary, children form an indented tree workspace */
 .md-device-group {
-  position: relative;
-  margin-bottom: 12px;
+position: relative;
+margin-bottom: 12px;
 }
 .md-device-parent {
-  position: relative;
-  z-index: 1;
-  margin-bottom: 0;
+position: relative;
+z-index: 1;
+margin-bottom: 0;
 }
 .md-device-group-open > .md-device-parent {
-  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
-  box-shadow:
-    var(--md-shadow),
-    inset 0 0 0 1px color-mix(in srgb, var(--accent) 12%, transparent);
+border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+box-shadow:
+  var(--md-shadow),
+  inset 0 0 0 1px color-mix(in srgb, var(--accent) 12%, transparent);
 }
 .md-device-children {
-  position: relative;
-  margin: 0 0 2px 18px;
-  padding: 0 0 0 20px;
+position: relative;
+margin: 0 0 2px 18px;
+padding: 0 0 0 20px;
 }
 .md-device-children::before {
-  content: '';
-  position: absolute;
-  left: 5px;
-  top: -8px;
-  height: 32px;
-  width: 2px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--accent) 38%, transparent);
+content: '';
+position: absolute;
+left: 5px;
+top: -8px;
+height: 32px;
+width: 2px;
+border-radius: 999px;
+background: color-mix(in srgb, var(--accent) 38%, transparent);
 }
 .md-stats-card {
-  padding: 12px 16px;
-  margin-bottom: 8px;
-  cursor: default;
-  position: relative;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--panel-strong) 76%, transparent);
-  box-shadow: none;
+padding: 12px 16px;
+margin-bottom: 8px;
+cursor: default;
+position: relative;
+border: 1px solid var(--line);
+border-radius: 16px;
+background: color-mix(in srgb, var(--panel-strong) 76%, transparent);
+box-shadow: none;
 }
 .md-device-children > .md-stats-card::before {
-  content: '';
-  position: absolute;
-  left: -15px;
-  top: 24px;
-  width: 15px;
-  border-top: 2px solid color-mix(in srgb, var(--accent) 30%, transparent);
-  border-radius: 999px;
+content: '';
+position: absolute;
+left: -15px;
+top: 24px;
+width: 15px;
+border-top: 2px solid color-mix(in srgb, var(--accent) 30%, transparent);
+border-radius: 999px;
 }
 .md-device-children > .md-stats-card:not(:last-child)::after {
-  content: '';
-  position: absolute;
-  left: -15px;
-  top: 24px;
-  height: calc(100% + 8px);
-  width: 2px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--accent) 26%, transparent);
+content: '';
+position: absolute;
+left: -15px;
+top: 24px;
+height: calc(100% + 8px);
+width: 2px;
+border-radius: 999px;
+background: color-mix(in srgb, var(--accent) 26%, transparent);
 }
 .md-device-children > .md-stats-card:last-of-type {
-  margin-bottom: 6px;
+margin-bottom: 6px;
 }
 .md-stats-loading-card {
-  padding: 8px 16px;
+padding: 8px 16px;
 }
 .md-stats-info-card {
-  padding: 10px 16px;
+padding: 10px 16px;
 }
 .md-stats-info {
-  font-size: 0.68rem;
-  color: var(--muted);
-  opacity: 0.85;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+font-size: 0.68rem;
+color: var(--muted);
+opacity: 0.85;
+overflow: hidden;
+text-overflow: ellipsis;
+white-space: nowrap;
 }
 .md-stats-loading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 16px 0;
-  color: var(--muted);
-  font-size: 0.82rem;
+display: flex;
+align-items: center;
+justify-content: center;
+gap: 8px;
+padding: 16px 0;
+color: var(--muted);
+font-size: 0.82rem;
 }
 .md-stats-collapse {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  margin-top: -2px;
-  margin-bottom: 2px;
-  padding: 2px 0;
-  color: var(--muted);
-  font-size: 0.75rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: color 0.2s;
+display: flex;
+align-items: center;
+justify-content: center;
+gap: 4px;
+margin-top: -2px;
+margin-bottom: 2px;
+padding: 2px 0;
+color: var(--muted);
+font-size: 0.75rem;
+font-weight: 600;
+cursor: pointer;
+transition: color 0.2s;
 }
 .md-stats-collapse:active {
-  color: var(--accent);
+color: var(--accent);
 }
 .md-stats-hdr {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  margin-bottom: 2px;
+display: flex;
+align-items: baseline;
+flex-wrap: wrap;
+gap: 4px 8px;
+margin-bottom: 2px;
 }
 .md-stats-legends {
-  margin-left: auto;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 2px 10px;
+margin-left: auto;
+display: flex;
+flex-wrap: wrap;
+justify-content: flex-end;
+gap: 2px 10px;
 }
 .md-stats-label {
-  font-size: 0.76rem;
-  font-weight: 700;
-  color: var(--ink);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+font-size: 0.76rem;
+font-weight: 700;
+color: var(--ink);
+overflow: hidden;
+text-overflow: ellipsis;
+white-space: nowrap;
 }
 .md-stats-svg {
-  width: 100%;
-  height: 90px;
-  display: block;
+width: 100%;
+height: 90px;
+display: block;
 }
 .md-stats-chart-wrap {
-  position: relative;
+position: relative;
 }
 .md-stats-legend {
-  font-size: 0.68rem;
-  font-weight: 600;
-  flex-shrink: 0;
+font-size: 0.68rem;
+font-weight: 600;
+flex-shrink: 0;
 }
 .md-disk-total,
 .md-part-row {
-  position: relative;
-  height: 20px;
-  border-radius: 6px;
-  background: rgba(127, 127, 127, 0.06);
-  overflow: hidden;
-  margin: 2px 0;
-  display: flex;
-  align-items: center;
-  padding: 0 6px;
+position: relative;
+height: 20px;
+border-radius: 6px;
+background: rgba(127, 127, 127, 0.06);
+overflow: hidden;
+margin: 2px 0;
+display: flex;
+align-items: center;
+padding: 0 6px;
 }
 .md-part-fill-bg {
-  position: absolute;
-  left: 0;
-  top: 0;
-  height: 100%;
-  border-radius: 6px;
-  background: var(--accent);
-  transition: width 0.3s;
-  opacity: 0.22;
+position: absolute;
+left: 0;
+top: 0;
+height: 100%;
+border-radius: 6px;
+background: var(--accent);
+transition: width 0.3s;
+opacity: 0.22;
 }
 .md-disk-total-usage,
 .md-part-usage {
-  position: relative;
-  z-index: 1;
-  font-size: 0.64rem;
-  color: var(--ink);
-  flex-shrink: 0;
-  margin-left: auto;
-  opacity: 0.7;
+position: relative;
+z-index: 1;
+font-size: 0.64rem;
+color: var(--ink);
+flex-shrink: 0;
+margin-left: auto;
+opacity: 0.7;
 }
 .md-part-label {
-  position: relative;
-  z-index: 1;
-  font-size: 0.68rem;
-  color: var(--muted);
-  flex-shrink: 0;
+position: relative;
+z-index: 1;
+font-size: 0.68rem;
+color: var(--muted);
+flex-shrink: 0;
 }
 
 /* LuCI iframe */
 .luci-iframe {
-  width: 100%;
-  height: 100%;
-  border: none;
+width: 100%;
+height: 100%;
+border: none;
 }
 
 /* Settings action buttons (tonal-btn style) */
 .md-settings-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  height: 40px;
-  padding: 0 18px;
-  border: none;
-  border-radius: 20px;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition:
-    transform 120ms ease,
-    background-color 200ms ease,
-    color 200ms ease;
-  background: var(--n3-secondary-container);
-  color: var(--n3-on-secondary-container);
+display: inline-flex;
+align-items: center;
+justify-content: center;
+gap: 8px;
+height: 40px;
+padding: 0 18px;
+border: none;
+border-radius: 20px;
+font-size: 14px;
+font-weight: 500;
+cursor: pointer;
+flex-shrink: 0;
+transition:
+  transform 120ms ease,
+  background-color 200ms ease,
+  color 200ms ease;
+background: var(--n3-secondary-container);
+color: var(--n3-on-secondary-container);
 }
 .md-settings-btn svg {
-  width: 20px;
-  height: 20px;
-  flex-shrink: 0;
+width: 20px;
+height: 20px;
+flex-shrink: 0;
 }
 .md-hdr .md-settings-btn {
-  height: 34px;
-  padding: 0 12px;
-  gap: 6px;
-  font-size: 0.78rem;
-  font-weight: 500;
-  border-radius: 17px;
+height: 34px;
+padding: 0 12px;
+gap: 6px;
+font-size: 0.78rem;
+font-weight: 500;
+border-radius: 17px;
 }
 .md-hdr .md-settings-btn svg {
-  width: 16px;
-  height: 16px;
+width: 16px;
+height: 16px;
 }
 .md-refresh-icon {
-  display: inline-block;
+display: inline-block;
 }
 .md-settings-btn:hover:not(:disabled) {
-  transform: scale(1.02);
+transform: scale(1.02);
 }
 .md-settings-btn:active:not(:disabled) {
-  transform: scale(0.95);
+transform: scale(0.95);
 }
 .md-settings-btn:disabled {
-  opacity: 0.4;
-  cursor: default;
+opacity: 0.4;
+cursor: default;
 }
 .md-settings-btn-export,
 .md-settings-btn-green {
-  background: var(--n3-good-container);
-  color: var(--n3-on-good-container);
+background: var(--n3-good-container);
+color: var(--n3-on-good-container);
 }
 .md-settings-btn-primary {
-  background: var(--n3-primary-container);
-  color: var(--n3-on-primary-container);
+background: var(--n3-primary-container);
+color: var(--n3-on-primary-container);
 }
 .md-settings-btn-white {
-  background: var(--n3-secondary-container);
-  color: var(--n3-on-secondary-container);
+background: var(--n3-secondary-container);
+color: var(--n3-on-secondary-container);
 }
 .md-settings-btn-red {
-  background: var(--n3-error-container);
-  color: var(--n3-on-error-container);
+background: var(--n3-error-container);
+color: var(--n3-on-error-container);
 }
 /* Compact tonal buttons inside hero cards and settings rows */
 .md-hero .md-settings-btn,
 .md-settings-card .md-settings-btn {
-  height: 34px;
-  padding: 0 12px;
-  gap: 6px;
-  border-radius: 17px;
-  font-size: 13px;
+height: 34px;
+padding: 0 12px;
+gap: 6px;
+border-radius: 17px;
+font-size: 13px;
 }
 .md-hero .md-settings-btn svg,
 .md-settings-card .md-settings-btn svg {
-  width: 16px;
-  height: 16px;
+width: 16px;
+height: 16px;
 }
 
 /* ==================== Help dialog: chips + accordions ==================== */
 
 /* Help / About dialog content */
 .md-about-dlg .md-help-section + .md-help-section {
-  border-top: none;
+border-top: none;
 }
 .md-about-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 10px 0 2px;
+display: flex;
+flex-wrap: wrap;
+gap: 8px;
+margin: 10px 0 2px;
 }
 .md-about-links .md-help-link {
-  margin-bottom: 0;
+margin-bottom: 0;
 }
 /* long blocks (command catalogue, task script) scroll instead of growing */
 
 /* Symbol icon (settings items, list items) */
 .md-symbol {
-  display: grid;
-  place-items: center;
-  width: 46px;
-  height: 46px;
-  border-radius: 16px;
-  background: var(--tint, var(--accent-soft));
-  color: var(--tone, var(--accent));
-  flex-shrink: 0;
+display: grid;
+place-items: center;
+width: 46px;
+height: 46px;
+border-radius: 16px;
+background: var(--tint, var(--accent-soft));
+color: var(--tone, var(--accent));
+flex-shrink: 0;
 }
 .md-symbol svg {
-  width: 22px;
-  height: 22px;
-  stroke-width: 2.15;
+width: 22px;
+height: 22px;
+stroke-width: 2.15;
 }
 .md-settings-card .md-symbol {
-  width: 40px;
-  height: 40px;
-  border-radius: 14px;
+width: 40px;
+height: 40px;
+border-radius: 14px;
 }
 .md-settings-card .md-symbol svg {
-  width: 18px;
-  height: 18px;
+width: 18px;
+height: 18px;
 }
 .md-settings-card .md-name {
-  font-size: 16px;
-  line-height: 24px;
-  font-weight: 400;
+font-size: 16px;
+line-height: 24px;
+font-weight: 400;
 }
 /* Label stack (right-aligned meta info) — bordered label style */
 .md-label-stack {
-  display: grid;
-  gap: 2px;
-  justify-items: end;
-  flex-shrink: 0;
-  padding: 4px 10px;
-  border-radius: 8px;
-  background: var(--n3-secondary-container);
-  color: var(--n3-on-secondary-container);
+display: grid;
+gap: 2px;
+justify-items: end;
+flex-shrink: 0;
+padding: 4px 10px;
+border-radius: 8px;
+background: var(--n3-secondary-container);
+color: var(--n3-on-secondary-container);
 }
 .md-label-stack b {
-  color: currentColor;
-  font-size: 11px;
-  line-height: 14px;
-  font-weight: 500;
+color: currentColor;
+font-size: 11px;
+line-height: 14px;
+font-weight: 500;
 }
 .md-label-stack span {
-  color: currentColor;
-  font-size: 10px;
-  line-height: 12px;
-  opacity: 0.72;
+color: currentColor;
+font-size: 10px;
+line-height: 12px;
+opacity: 0.72;
 }
 
 /* Hero card (top of each tab) */
 .md-hero {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 20px;
-  margin-bottom: 16px;
-  border: 0;
-  border-radius: 28px;
-  box-shadow: var(--md-shadow);
-  background: linear-gradient(135deg, var(--n3-hero-blue-a), var(--n3-hero-blue-b));
-  cursor: default;
+display: flex;
+flex-direction: column;
+gap: 12px;
+padding: 20px;
+margin-bottom: 16px;
+border: 0;
+border-radius: 28px;
+box-shadow: var(--md-shadow);
+background: linear-gradient(135deg, var(--n3-hero-blue-a), var(--n3-hero-blue-b));
+cursor: default;
 }
 /* Per-tab hero tints: 电脑=粉, 组网=绿, 设置=蓝 */
 .md-hero-purple {
-  background: linear-gradient(135deg, var(--n3-hero-pink-a), var(--n3-hero-pink-b)) !important;
+background: linear-gradient(135deg, var(--n3-hero-pink-a), var(--n3-hero-pink-b)) !important;
 }
 .md-hero-blue {
-  background: linear-gradient(135deg, var(--n3-hero-blue-a), var(--n3-hero-blue-b)) !important;
+background: linear-gradient(135deg, var(--n3-hero-blue-a), var(--n3-hero-blue-b)) !important;
 }
 .md-hero-title {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 500;
-  line-height: 28px;
-  flex: 1;
-  min-width: 0;
-  word-break: break-word;
+margin: 0;
+font-size: 20px;
+font-weight: 500;
+line-height: 28px;
+flex: 1;
+min-width: 0;
+word-break: break-word;
 }
 .md-hero-text {
-  margin-top: 4px;
-  color: var(--n3-on-surface-var);
-  font-size: 13px;
-  line-height: 20px;
-  font-weight: 400;
+margin-top: 4px;
+color: var(--n3-on-surface-var);
+font-size: 13px;
+line-height: 20px;
+font-weight: 400;
 }
 .md-hero-metrics {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
+display: grid;
+grid-template-columns: repeat(3, 1fr);
+gap: 10px;
 }
 .md-hero-metric {
-  padding: 10px 14px 8px;
-  border-radius: 16px;
-  border: 0;
-  background: var(--n3-surface);
-  box-shadow: none;
+padding: 10px 14px 8px;
+border-radius: 16px;
+border: 0;
+background: var(--n3-surface);
+box-shadow: none;
 }
 .md-hero-mv {
-  font-size: 15px;
-  font-weight: 500;
-  line-height: 22px;
-  letter-spacing: 0.15px;
-  font-variant-numeric: tabular-nums;
+font-size: 15px;
+font-weight: 500;
+line-height: 22px;
+letter-spacing: 0.15px;
+font-variant-numeric: tabular-nums;
 }
 .md-hero-ml {
-  margin-top: 2px;
-  color: var(--n3-on-surface-var);
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 400;
+margin-top: 2px;
+color: var(--n3-on-surface-var);
+font-size: 12px;
+line-height: 16px;
+font-weight: 400;
 }
 
 /* ===== n2 computer list ===== */
 .pc-page {
-  color: var(--pc-on-surface);
-  background: var(--pc-bg);
+color: var(--pc-on-surface);
+background: var(--pc-bg);
 }
 
 .pc-page .md-scroll-content {
-  width: 100%;
-  padding-right: 16px;
-  padding-left: 16px;
+width: 100%;
+padding-right: 16px;
+padding-left: 16px;
 }
 
 .pc-empty-state {
-  display: flex;
-  min-height: min(52vh, 420px);
-  align-items: center;
-  justify-content: center;
-  color: var(--pc-on-surface-var);
+display: flex;
+min-height: min(52vh, 420px);
+align-items: center;
+justify-content: center;
+color: var(--pc-on-surface-var);
 }
 /* Vertically center the empty state within the viewport when no PCs exist */
 .pc-page .md-scroll-content.pc-content-center {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  box-sizing: border-box;
-  min-height: 100dvh;
+display: flex;
+flex-direction: column;
+justify-content: center;
+box-sizing: border-box;
+min-height: 100dvh;
 }
 
 /* Unified Material You empty state for PC / Router / Network tabs */
 .md-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  padding: 24px;
-  text-align: center;
+display: flex;
+flex-direction: column;
+align-items: center;
+justify-content: center;
+gap: 16px;
+padding: 24px;
+text-align: center;
 }
 .md-iframe-area .md-empty {
-  height: 100%;
+height: 100%;
 }
 .md-empty-ico {
-  display: grid;
-  place-items: center;
-  width: 80px;
-  height: 80px;
-  flex: none;
-  border-radius: 24px;
-  background: var(--n3-secondary-container);
-  color: var(--n3-on-secondary-container);
+display: grid;
+place-items: center;
+width: 80px;
+height: 80px;
+flex: none;
+border-radius: 24px;
+background: var(--n3-secondary-container);
+color: var(--n3-on-secondary-container);
 }
 .md-empty-text {
-  font-size: 15px;
-  line-height: 22px;
-  font-weight: 500;
-  color: var(--n3-on-surface-var);
+font-size: 15px;
+line-height: 22px;
+font-weight: 500;
+color: var(--n3-on-surface-var);
 }
 
 .pc-head.sl {
-  position: relative;
-  overflow: hidden;
-  isolation: isolate;
+position: relative;
+overflow: hidden;
+isolation: isolate;
 }
 
 .pc-list-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 2px 8px 12px;
-  color: var(--pc-on-surface-var);
+display: flex;
+align-items: center;
+justify-content: space-between;
+gap: 12px;
+padding: 2px 8px 12px;
+color: var(--pc-on-surface-var);
 }
 
 .pc-list-head h2 {
-  margin: 0;
-  color: var(--pc-primary);
-  font-size: 14px;
-  font-weight: 500;
-  letter-spacing: 0.1px;
+margin: 0;
+color: var(--pc-primary);
+font-size: 14px;
+font-weight: 500;
+letter-spacing: 0.1px;
 }
 
 .pc-card {
-  --card-i: var(--pc-i, 0);
-  position: relative;
-  margin-bottom: 12px;
-  overflow: hidden;
-  border-radius: 24px;
-  background: var(--pc-card-bg);
-  box-shadow: var(--md-shadow);
-  transition:
-    background-color 0.3s,
-    box-shadow 0.3s,
-    opacity 0.3s;
+--card-i: var(--pc-i, 0);
+position: relative;
+margin-bottom: 12px;
+overflow: hidden;
+border-radius: 24px;
+background: var(--pc-card-bg);
+box-shadow: var(--md-shadow);
+transition:
+  background-color 0.3s,
+  box-shadow 0.3s,
+  opacity 0.3s;
 }
 
 @keyframes pc-card-in {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-  to {
-    transform: translateY(0);
-  }
+from {
+  opacity: 0;
+  transform: translateY(14px);
+}
+to {
+  transform: translateY(0);
+}
 }
 
 html[data-theme='dark'] .pc-card {
-  background: var(--pc-card-bg);
-  box-shadow: var(--md-shadow);
+background: var(--pc-card-bg);
+box-shadow: var(--md-shadow);
 }
 
 .pc-card-open {
-  background: var(--pc-card-open-bg);
+background: var(--pc-card-open-bg);
 }
 
 /* 展开时：head 让出 8px，交给面板的 padding-top（见 .pc-panel / .pc-cmd-panel）。
-   IP 与展开内容之间的视觉间距仍是 6 + 8 = 14px 不变，但 .pc-body 的裁切线上移了 8px，
-   面板挂载动画 translateY(-8px) 的那 8px 落进这段空白里，不再被裁成平切硬边 */
+ IP 与展开内容之间的视觉间距仍是 6 + 8 = 14px 不变，但 .pc-body 的裁切线上移了 8px，
+ 面板挂载动画 translateY(-8px) 的那 8px 落进这段空白里，不再被裁成平切硬边 */
 .pc-card-open .pc-head {
-  padding-bottom: 6px;
+padding-bottom: 6px;
 }
 
 .pc-card-dim {
-  opacity: 0.55;
+opacity: 0.55;
 }
 .pc-head {
-  display: flex;
-  gap: 6px 12px;
-  align-items: center;
-  min-width: 0;
-  padding: 14px 16px;
-  transition: padding-bottom 0.36s cubic-bezier(0.2, 0, 0, 1);
-  border-radius: 24px 24px 12px 12px;
-  cursor: pointer;
-  user-select: none;
-  -webkit-user-select: none;
+display: flex;
+gap: 6px 12px;
+align-items: center;
+min-width: 0;
+padding: 14px 16px;
+transition: padding-bottom 0.36s cubic-bezier(0.2, 0, 0, 1);
+border-radius: 24px 24px 12px 12px;
+cursor: pointer;
+user-select: none;
+-webkit-user-select: none;
 }
 .pc-seg {
-  display: inline-flex;
-  flex: none;
-  gap: 2px;
-  align-items: center;
-  padding: 3px;
-  border-radius: 12px;
-  background: var(--pc-surface-low);
+display: inline-flex;
+flex: none;
+gap: 2px;
+align-items: center;
+padding: 3px;
+border-radius: 12px;
+background: var(--pc-surface-low);
 }
 
 .pc-seg-btn {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-width: 40px;
-  height: 36px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--pc-on-surface-var);
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1;
-  cursor: pointer;
-  transition:
-    background 0.2s ease,
-    color 0.2s ease,
-    box-shadow 0.2s ease;
-  -webkit-tap-highlight-color: transparent;
+position: relative;
+display: inline-flex;
+align-items: center;
+justify-content: center;
+gap: 6px;
+min-width: 40px;
+height: 36px;
+padding: 0 10px;
+border: 0;
+border-radius: 10px;
+background: transparent;
+color: var(--pc-on-surface-var);
+font-size: 13px;
+font-weight: 500;
+line-height: 1;
+cursor: pointer;
+transition:
+  background 0.2s ease,
+  color 0.2s ease,
+  box-shadow 0.2s ease;
+-webkit-tap-highlight-color: transparent;
 }
 
 .pc-seg-btn svg {
-  flex: none;
+flex: none;
 }
 
 .pc-seg-btn:disabled {
-  opacity: 0.42;
-  cursor: default;
+opacity: 0.42;
+cursor: default;
 }
 
 .pc-seg-on {
-  background: var(--pc-primary-container);
-  color: var(--pc-on-primary-container);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+background: var(--pc-primary-container);
+color: var(--pc-on-primary-container);
+box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 
 .pc-seg-spin {
-  animation: pc-rotate 0.9s linear infinite;
+animation: pc-rotate 0.9s linear infinite;
 }
 
 @keyframes pc-rotate {
-  to {
-    transform: rotate(360deg);
-  }
+to {
+  transform: rotate(360deg);
+}
 }
 
 .pc-cmd-panel {
-  padding: 8px 10px 14px;
-  animation: pc-panel-in 0.3s cubic-bezier(0.2, 0, 0, 1) both;
+padding: 8px 10px 14px;
+animation: pc-panel-in 0.3s cubic-bezier(0.2, 0, 0, 1) both;
 }
 
 .pc-cmd-head {
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--pc-on-surface-var);
-  opacity: 0.8;
-  padding: 0 8px 6px;
+font-size: 12px;
+font-weight: 600;
+letter-spacing: 0.02em;
+color: var(--pc-on-surface-var);
+opacity: 0.8;
+padding: 0 8px 6px;
 }
 
 .pc-cmd-note {
-  font-size: 12px;
-  color: var(--pc-on-surface-var);
-  opacity: 0.7;
-  padding: 8px;
+font-size: 12px;
+color: var(--pc-on-surface-var);
+opacity: 0.7;
+padding: 8px;
 }
 
 .pc-cmd-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 11px 12px;
-  border: 0;
-  border-radius: 14px;
-  background: var(--pc-child-bg);
-  color: var(--pc-on-surface);
-  text-align: start;
-  cursor: pointer;
+display: flex;
+align-items: center;
+gap: 10px;
+width: 100%;
+padding: 11px 12px;
+border: 0;
+border-radius: 14px;
+background: var(--pc-child-bg);
+color: var(--pc-on-surface);
+text-align: start;
+cursor: pointer;
 }
 
 .pc-cmd-row + .pc-cmd-row {
-  margin-top: 8px;
+margin-top: 8px;
 }
 
 .pc-cmd-row:hover:not(:disabled) {
-  background: var(--pc-surface-high);
+background: var(--pc-surface-high);
 }
 
 .pc-cmd-row:disabled {
-  opacity: 0.45;
-  cursor: default;
+opacity: 0.45;
+cursor: default;
 }
 
 .pc-cmd-icon {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  flex: none;
-  border-radius: 10px;
-  background: var(--pc-child-icon-bg);
-  color: var(--pc-primary);
+display: grid;
+place-items: center;
+width: 34px;
+height: 34px;
+flex: none;
+border-radius: 10px;
+background: var(--pc-child-icon-bg);
+color: var(--pc-primary);
 }
 
 .pc-cmd-text {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
+display: flex;
+flex-direction: column;
+gap: 1px;
+min-width: 0;
 }
 
 .pc-cmd-icon svg {
-  width: 18px;
-  height: 18px;
+width: 18px;
+height: 18px;
 }
 
 .pc-cmd-name {
-  font-size: 14px;
-  font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+font-size: 14px;
+font-weight: 500;
+overflow: hidden;
+text-overflow: ellipsis;
+white-space: nowrap;
 }
 
 .pc-cmd-text small {
-  font-size: 11px;
-  color: var(--pc-on-surface-var);
-  opacity: 0.62;
-  line-height: 14px;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  white-space: normal;
-  overflow-wrap: anywhere;
+font-size: 11px;
+color: var(--pc-on-surface-var);
+opacity: 0.62;
+line-height: 14px;
+display: -webkit-box;
+-webkit-line-clamp: 2;
+-webkit-box-orient: vertical;
+overflow: hidden;
+white-space: normal;
+overflow-wrap: anywhere;
 }
 
 .pc-cmd-foot {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-  margin-top: 12px;
-  justify-content: flex-start;
+display: flex;
+flex-wrap: wrap;
+gap: 8px;
+align-items: center;
+margin-top: 12px;
+justify-content: flex-start;
 }
 
 /* 命令面板底部：会话 · 后台 · 编辑（图标+文字）+ 收起（仅图标），整组不拉通 */
 .pc-foot-seg {
-  flex: 0 0 auto;
+flex: 0 0 auto;
 }
 
 .pc-foot-seg .pc-seg-btn {
-  flex: 0 0 auto;
+flex: 0 0 auto;
 }
 
 /* 该组需要 hover（顶部三段按钮按需求保持无 hover） */
 .pc-foot-seg .pc-seg-btn:hover:not(:disabled) {
-  background: var(--pc-surface-highest);
+background: var(--pc-surface-highest);
 }
 
 /* 窄屏也不隐藏文字 */
 @media (max-width: 420px) {
-  .pc-foot-seg .pc-seg-label {
-    display: inline;
-  }
+.pc-foot-seg .pc-seg-label {
+  display: inline;
+}
 }
 
 
@@ -3931,43 +2937,43 @@ html[data-theme='dark'] .pc-card {
 
 
 .pc-collapse-row {
-  display: flex;
-  justify-content: center;
-  padding: 12px 0 0;
+display: flex;
+justify-content: center;
+padding: 12px 0 0;
 }
 
 .pc-collapse-btn {
-  padding: 0 8px;
+padding: 0 8px;
 }
 
 .pc-side {
-  display: flex;
-  flex: none;
-  gap: 8px;
-  align-items: center;
+display: flex;
+flex: none;
+gap: 8px;
+align-items: center;
 }
 
 /* 开机：与三段按钮同形态，绿色（浅底 + 绿字，Material You 容器色） */
 .pc-seg-wake {
-  background: var(--pw-on-bg);
-  color: var(--pw-on-fg);
+background: var(--pw-on-bg);
+color: var(--pw-on-fg);
 }
 
 /* 关机：红色（浅底 + 红字） */
 .pc-seg-shut {
-  background: color-mix(in srgb, var(--pc-error) 12%, transparent);
-  color: var(--pc-error);
+background: color-mix(in srgb, var(--pc-error) 12%, transparent);
+color: var(--pc-error);
 }
 
 
 /* 跟手悬浮的拖动行（半透明） */
 .pc-mgr-lift {
-  position: relative;
-  z-index: 3;
-  opacity: 0.5;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
-  background: var(--pc-card-bg);
-  will-change: transform;
+position: relative;
+z-index: 3;
+opacity: 0.5;
+box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
+background: var(--pc-card-bg);
+will-change: transform;
 }
 
 /* 拖动中原位置的占位框：与原始行等高，M3 虚线描边风格 */
@@ -3978,303 +2984,303 @@ html[data-theme='dark'] .pc-card {
 /* 拖动中悬停在翻页箭头上的亮起态 */
 
 .pc-pager-btn-hot {
-  background: var(--accent-soft);
-  box-shadow: inset 0 0 0 2px var(--accent);
-  color: var(--accent);
-  transform: scale(1.12);
+background: var(--accent-soft);
+box-shadow: inset 0 0 0 2px var(--accent);
+color: var(--accent);
+transform: scale(1.12);
 }
 
 /* 名称与 IP 上下两行（在线状态改为左侧图标着色，无边框） */
 .pc-avatar {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  flex: none;
-  border-radius: 12px;
-  background: var(--n3-secondary-container);
-  color: var(--n3-on-secondary-container);
-  transition:
-    background-color 0.3s,
-    color 0.3s;
+display: grid;
+place-items: center;
+width: 40px;
+height: 40px;
+flex: none;
+border-radius: 12px;
+background: var(--n3-secondary-container);
+color: var(--n3-on-secondary-container);
+transition:
+  background-color 0.3s,
+  color 0.3s;
 }
 
 .pc-avatar-online {
-  background: var(--n3-good-container);
-  color: var(--n3-good);
+background: var(--n3-good-container);
+color: var(--n3-good);
 }
 
 .pc-title {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
+display: flex;
+flex: 1 1 auto;
+flex-direction: column;
+gap: 2px;
+min-width: 0;
 }
 
 /* 在线（可控）：名称前绿色圆点，替代右侧状态标签；圆点始终占位，避免不同状态卡片的名称起始位置错位 */
 .pc-dot {
-  width: 8px;
-  height: 8px;
-  flex: none;
-  border-radius: 50%;
-  background: transparent;
-  transition: background-color 0.3s;
+width: 8px;
+height: 8px;
+flex: none;
+border-radius: 50%;
+background: transparent;
+transition: background-color 0.3s;
 }
 
 .pc-dot-on {
-  background: var(--pc-good);
+background: var(--pc-good);
 }
 
 .pc-name {
-  margin: 0;
-  overflow: hidden;
-  color: var(--pc-on-surface);
-  font-size: 16px;
-  font-weight: 500;
-  line-height: 24px;
-  letter-spacing: 0.15px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+margin: 0;
+overflow: hidden;
+color: var(--pc-on-surface);
+font-size: 16px;
+font-weight: 500;
+line-height: 24px;
+letter-spacing: 0.15px;
+text-overflow: ellipsis;
+white-space: nowrap;
 }
 
 .pc-meta {
-  display: flex;
-  gap: 8px;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--pc-on-surface-var);
-  font-size: 13px;
-  white-space: nowrap;
+display: flex;
+gap: 8px;
+min-width: 0;
+overflow: hidden;
+color: var(--pc-on-surface-var);
+font-size: 13px;
+white-space: nowrap;
 }
 
 .pc-ip {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+min-width: 0;
+overflow: hidden;
+text-overflow: ellipsis;
 }
 
 .pc-os {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+min-width: 0;
+overflow: hidden;
+text-overflow: ellipsis;
 }
 
 .pc-os::before {
-  content: '·';
-  margin-right: 8px;
+content: '·';
+margin-right: 8px;
 }
 
 .pc-status {
-  display: inline-flex;
-  flex: none;
-  gap: 6px;
-  align-items: center;
-  min-width: 0;
-  max-width: 100%;
-  height: 32px;
-  min-height: 32px;
-  max-height: 32px;
-  box-sizing: border-box;
-  overflow: hidden;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 8px;
-  background: var(--n3-secondary-container);
-  color: var(--pc-on-surface-var);
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 20px;
-  white-space: nowrap;
+display: inline-flex;
+flex: none;
+gap: 6px;
+align-items: center;
+min-width: 0;
+max-width: 100%;
+height: 32px;
+min-height: 32px;
+max-height: 32px;
+box-sizing: border-box;
+overflow: hidden;
+padding: 0 12px;
+border: 0;
+border-radius: 8px;
+background: var(--n3-secondary-container);
+color: var(--pc-on-surface-var);
+font-size: 13px;
+font-weight: 500;
+line-height: 20px;
+white-space: nowrap;
 }
 
 .pc-status > span:last-child {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+min-width: 0;
+overflow: hidden;
+text-overflow: ellipsis;
 }
 
 .pc-status-dot {
-  width: 8px;
-  height: 8px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--pc-off);
+width: 8px;
+height: 8px;
+flex: none;
+border-radius: 50%;
+background: var(--pc-off);
 }
 
 .pc-status-checking .pc-status-dot,
 .pc-status-routerOffline .pc-status-dot {
-  background: var(--pc-off);
-  animation: pc-pulse 1.2s ease-in-out infinite;
+background: var(--pc-off);
+animation: pc-pulse 1.2s ease-in-out infinite;
 }
 
 .pc-status-waking .pc-status-dot,
 .pc-status-shutting .pc-status-dot {
-  width: 10px;
-  height: 10px;
-  border: 2px solid var(--pc-warn);
-  border-right-color: transparent;
-  background: transparent;
-  animation: pc-spin 0.9s linear infinite;
+width: 10px;
+height: 10px;
+border: 2px solid var(--pc-warn);
+border-right-color: transparent;
+background: transparent;
+animation: pc-spin 0.9s linear infinite;
 }
 
 /* 鉴权失败：agent 应答了但 token 不一致，机器其实是活的 */
 .pc-status-authError {
-  background: var(--pw-off-bg);
-  color: var(--pw-off-fg);
+background: var(--pw-off-bg);
+color: var(--pw-off-fg);
 }
 
 .pc-status-authError .pc-status-dot {
-  background: var(--pc-error);
+background: var(--pc-error);
 }
 
 @keyframes pc-spin {
-  to {
-    transform: rotate(360deg);
-  }
+to {
+  transform: rotate(360deg);
+}
 }
 
 @keyframes pc-pulse {
-  50% {
-    opacity: 0.35;
-    transform: scale(0.82);
-  }
+50% {
+  opacity: 0.35;
+  transform: scale(0.82);
+}
 }
 
 
 
 .pc-power:disabled {
-  background: transparent;
-  color: var(--pc-on-surface-var);
-  box-shadow: inset 0 0 0 1px var(--n3-outline-variant);
+background: transparent;
+color: var(--pc-on-surface-var);
+box-shadow: inset 0 0 0 1px var(--n3-outline-variant);
 }
 
 /* 高度过渡由 animatePcBody 写入内联样式，样式表只给两个静止端点 */
 .pc-body {
-  overflow: hidden;
-  height: 0;
+overflow: hidden;
+height: 0;
 }
 
 .pc-body-open {
-  height: auto;
+height: auto;
 }
 
 .pc-body-inner {
-  min-height: 0;
+min-height: 0;
 }
 
 @keyframes pc-panel-in {
-  from {
-    opacity: 0;
-    transform: translateY(-8px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
+from {
+  opacity: 0;
+  transform: translateY(-8px);
+}
+to {
+  opacity: 1;
+  transform: none;
+}
 }
 
 .pc-panel {
-  position: relative;
-  padding: 8px 20px 14px;
-  animation: pc-panel-in 0.3s cubic-bezier(0.2, 0, 0, 1) both;
+position: relative;
+padding: 8px 20px 14px;
+animation: pc-panel-in 0.3s cubic-bezier(0.2, 0, 0, 1) both;
 }
 
 /* 收起时面板内容跟随包裹层一起淡出 */
 .pc-body.pc-body-closing .pc-panel {
-  opacity: 0;
+opacity: 0;
 }
 
 .pc-info {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 0 0 12px;
+display: flex;
+flex-wrap: wrap;
+gap: 8px;
+margin: 0 0 12px;
 }
 
 .pc-info span {
-  display: inline-flex;
-  align-items: center;
-  min-width: 0;
-  height: 28px;
-  padding: 0 12px;
-  border-radius: 8px;
-  background: var(--pc-surface-high);
-  color: var(--pc-on-surface-var);
-  font-size: 12px;
+display: inline-flex;
+align-items: center;
+min-width: 0;
+height: 28px;
+padding: 0 12px;
+border-radius: 8px;
+background: var(--pc-surface-high);
+color: var(--pc-on-surface-var);
+font-size: 12px;
 }
 
 .pc-info b {
-  max-width: 220px;
-  margin-left: 6px;
-  overflow: hidden;
-  color: var(--pc-on-surface);
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+max-width: 220px;
+margin-left: 6px;
+overflow: hidden;
+color: var(--pc-on-surface);
+font-weight: 500;
+text-overflow: ellipsis;
+white-space: nowrap;
 }
 
 .pc-offline-state,
 .pc-loading-state,
 .pc-error-state,
 .pc-command-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  min-height: 150px;
-  padding: 28px 16px;
-  border-radius: 16px;
-  background: var(--pc-child-bg);
-  color: var(--pc-on-surface-var);
-  text-align: center;
+display: flex;
+flex-direction: column;
+align-items: center;
+justify-content: center;
+gap: 12px;
+min-height: 150px;
+padding: 28px 16px;
+border-radius: 16px;
+background: var(--pc-child-bg);
+color: var(--pc-on-surface-var);
+text-align: center;
 }
 
 .pc-offline-state p,
 .pc-error-state p,
 .pc-command-empty p {
-  margin: 0;
+margin: 0;
 }
 
 .pc-loading-state {
-  min-height: 96px;
-  flex-direction: row;
+min-height: 96px;
+flex-direction: row;
 }
 
 .pc-busy-spinner {
-  color: var(--pc-primary);
-  animation: pc-spin 0.9s linear infinite;
+color: var(--pc-primary);
+animation: pc-spin 0.9s linear infinite;
 }
 
 .pc-error-state {
-  color: var(--pc-error);
+color: var(--pc-error);
 }
 
 html[data-theme='dark'] .pc-error-state {
-  color: var(--pc-error);
+color: var(--pc-error);
 }
 
 .pc-inline-error {
-  display: flex;
-  grid-column: 1 / -1;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 12px;
-  border: 1px solid color-mix(in srgb, var(--pc-error) 28%, transparent);
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--pc-error) 8%, var(--pc-surface-lowest));
-  color: var(--pc-error);
-  font-size: 12px;
-  overflow-wrap: anywhere;
+display: flex;
+grid-column: 1 / -1;
+align-items: center;
+justify-content: space-between;
+gap: 12px;
+padding: 10px 12px;
+border: 1px solid color-mix(in srgb, var(--pc-error) 28%, transparent);
+border-radius: 12px;
+background: color-mix(in srgb, var(--pc-error) 8%, var(--pc-surface-lowest));
+color: var(--pc-error);
+font-size: 12px;
+overflow-wrap: anywhere;
 }
 
 .pc-inline-error .pc-tonal-btn {
-  min-height: 32px;
-  flex: none;
-  padding: 0 12px;
-  font-size: 12px;
+min-height: 32px;
+flex: none;
+padding: 0 12px;
+font-size: 12px;
 }
 
 
@@ -4282,162 +3288,162 @@ html[data-theme='dark'] .pc-error-state {
 
 
 .pc-metrics {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+display: grid;
+grid-template-columns: repeat(2, minmax(0, 1fr));
+gap: 12px;
 }
 
 .pc-metric {
-  --panel: var(--pc-child-bg);
-  --muted: var(--pc-on-surface-var);
-  --chart-grid: var(--pc-grid);
-  min-width: 0;
-  padding: 16px 16px 12px;
-  border-radius: 16px;
-  background: var(--pc-child-bg);
-  transition: background-color 0.3s;
+--panel: var(--pc-child-bg);
+--muted: var(--pc-on-surface-var);
+--chart-grid: var(--pc-grid);
+min-width: 0;
+padding: 16px 16px 12px;
+border-radius: 16px;
+background: var(--pc-child-bg);
+transition: background-color 0.3s;
 }
 
 html[data-theme='dark'] .pc-metric {
-  background: var(--pc-child-bg);
+background: var(--pc-child-bg);
 }
 
 .pc-metric-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
+display: flex;
+align-items: center;
+gap: 12px;
+min-width: 0;
 }
 
 .pc-metric-head + .computer-chart {
-  margin-top: 12px;
+margin-top: 12px;
 }
 
 .pc-metric-icon {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  flex: none;
-  border-radius: 12px;
-  background: var(--pc-child-icon-bg);
-  color: var(--pc-on-surface-var);
+display: grid;
+place-items: center;
+width: 36px;
+height: 36px;
+flex: none;
+border-radius: 12px;
+background: var(--pc-child-icon-bg);
+color: var(--pc-on-surface-var);
 }
 
 .pc-metric-name {
-  flex: 1;
-  min-width: 0;
+flex: 1;
+min-width: 0;
 }
 
 .pc-metric-label {
-  color: var(--pc-on-surface);
-  font-size: 14px;
-  font-weight: 500;
+color: var(--pc-on-surface);
+font-size: 14px;
+font-weight: 500;
 }
 
 .pc-metric-spec {
-  overflow: hidden;
-  color: var(--pc-on-surface-var);
-  font-size: 12px;
-  line-height: 16px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+overflow: hidden;
+color: var(--pc-on-surface-var);
+font-size: 12px;
+line-height: 16px;
+text-overflow: ellipsis;
+white-space: nowrap;
 }
 
 .pc-metric-value {
-  flex: none;
-  color: var(--pc-on-surface);
-  font-size: 28px;
-  font-weight: 400;
-  line-height: 36px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+flex: none;
+color: var(--pc-on-surface);
+font-size: 28px;
+font-weight: 400;
+line-height: 36px;
+font-variant-numeric: tabular-nums;
+white-space: nowrap;
 }
 
 .pc-metric-value small {
-  margin-left: 2px;
-  color: var(--pc-on-surface-var);
-  font-size: 14px;
+margin-left: 2px;
+color: var(--pc-on-surface-var);
+font-size: 14px;
 }
 
 .pc-metric-sub {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 16px;
-  min-height: 20px;
-  margin: 8px 0;
-  color: var(--pc-on-surface-var);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
+display: flex;
+flex-wrap: wrap;
+align-items: center;
+gap: 6px 16px;
+min-height: 20px;
+margin: 8px 0;
+color: var(--pc-on-surface-var);
+font-size: 12px;
+font-variant-numeric: tabular-nums;
 }
 
 .pc-metric-sub b {
-  color: var(--pc-on-surface);
-  font-weight: 500;
+color: var(--pc-on-surface);
+font-weight: 500;
 }
 
 .pc-disk-sub {
-  gap: 6px 10px;
+gap: 6px 10px;
 }
 
 .pc-usage-bar {
-  display: block;
-  flex: 1 1 100%;
-  height: 8px;
-  overflow: hidden;
-  border-radius: 4px;
-  background: var(--pc-surface-highest);
+display: block;
+flex: 1 1 100%;
+height: 8px;
+overflow: hidden;
+border-radius: 4px;
+background: var(--pc-surface-highest);
 }
 
 .pc-usage-bar i {
-  display: block;
-  height: 100%;
-  border-radius: 4px;
-  background: var(--pc-series-1);
+display: block;
+height: 100%;
+border-radius: 4px;
+background: var(--pc-series-1);
 }
 
 .pc-key {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+display: inline-flex;
+align-items: center;
+gap: 6px;
 }
 
 .pc-key::before {
-  width: 12px;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--pc-key);
-  content: '';
+width: 12px;
+height: 2px;
+border-radius: 1px;
+background: var(--pc-key);
+content: '';
 }
 
 .pc-partitions {
-  display: grid;
-  gap: 4px;
-  margin-top: 8px;
+display: grid;
+gap: 4px;
+margin-top: 8px;
 }
 
 .pc-partition {
-  display: grid;
-  grid-template-columns: minmax(48px, auto) minmax(60px, 1fr) auto;
-  align-items: center;
-  gap: 8px;
-  color: var(--pc-on-surface-var);
-  font-size: 11px;
+display: grid;
+grid-template-columns: minmax(48px, auto) minmax(60px, 1fr) auto;
+align-items: center;
+gap: 8px;
+color: var(--pc-on-surface-var);
+font-size: 11px;
 }
 
 .pc-debug-info {
-  margin: 12px 0 0;
-  grid-column: 1 / -1;
-  overflow: hidden;
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: var(--pc-surface-high);
-  color: var(--pc-on-surface-var);
-  font-family: monospace;
-  font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+margin: 12px 0 0;
+grid-column: 1 / -1;
+overflow: hidden;
+padding: 10px 12px;
+border-radius: 10px;
+background: var(--pc-surface-high);
+color: var(--pc-on-surface-var);
+font-family: monospace;
+font-size: 11px;
+text-overflow: ellipsis;
+white-space: nowrap;
 }
 
 
@@ -4463,169 +3469,169 @@ html[data-theme='dark'] .pc-metric {
 .md-page.page-active .net-peer-card,
 .md-page.page-active .md-empty,
 .md-page.page-active .pc-card {
-  animation: pc-card-in 0.35s ease-out both;
-  animation-delay: calc(var(--card-i, 0) * 60ms);
+animation: pc-card-in 0.35s ease-out both;
+animation-delay: calc(var(--card-i, 0) * 60ms);
 }
 
 .md-page.page-active .md-hero {
-  --card-i: 0;
+--card-i: 0;
 }
 .md-page.page-active .md-hero-metric:nth-child(2) {
-  --card-i: 1;
+--card-i: 1;
 }
 .md-page.page-active .md-hero-metric:nth-child(3) {
-  --card-i: 2;
+--card-i: 2;
 }
 .md-page.page-active .md-hero-metric:nth-child(4) {
-  --card-i: 3;
+--card-i: 3;
 }
 .md-page.page-active .md-settings-card:nth-child(2) {
-  --card-i: 1;
+--card-i: 1;
 }
 .md-page.page-active .md-settings-card:nth-child(3) {
-  --card-i: 2;
+--card-i: 2;
 }
 .md-page.page-active .md-settings-card:nth-child(4) {
-  --card-i: 3;
+--card-i: 3;
 }
 .md-page.page-active .md-settings-card:nth-child(5) {
-  --card-i: 4;
+--card-i: 4;
 }
 .md-page.page-active .md-settings-card:nth-child(6) {
-  --card-i: 5;
+--card-i: 5;
 }
 .md-page.page-active .md-settings-card:nth-child(7) {
-  --card-i: 6;
+--card-i: 6;
 }
 .md-page.page-active .md-settings-card:nth-child(8) {
-  --card-i: 7;
+--card-i: 7;
 }
 .md-page.page-active .md-settings-card:nth-child(9) {
-  --card-i: 8;
+--card-i: 8;
 }
 .md-page.page-active .md-traffic-card {
-  --card-i: 1;
+--card-i: 1;
 }
 
 @media (max-width: 720px) {
-  .pc-metrics {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.pc-metrics {
+  grid-template-columns: minmax(0, 1fr);
+}
 }
 
 @media (max-width: 600px) {
-  .pc-page .md-scroll-content {
-    padding-right: 12px;
-    padding-left: 12px;
-  }
+.pc-page .md-scroll-content {
+  padding-right: 12px;
+  padding-left: 12px;
+}
 
-  .pc-list-head {
-    padding: 0 4px 8px;
-  }
+.pc-list-head {
+  padding: 0 4px 8px;
+}
 
-  .pc-head {
-    gap: 4px 12px;
-    padding: 14px 12px;
-  }
+.pc-head {
+  gap: 4px 12px;
+  padding: 14px 12px;
+}
 
-  .pc-avatar {
-    width: 40px;
-    height: 40px;
-    border-radius: 12px;
-  }
-  .pc-status {
-    padding: 0 8px;
-    font-size: 11px;
-  }
+.pc-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+}
+.pc-status {
+  padding: 0 8px;
+  font-size: 11px;
+}
 
-  .pc-os {
-    display: none;
-  }
+.pc-os {
+  display: none;
+}
 
-  .pc-panel {
-    padding: 8px 12px 14px;
-  }
+.pc-panel {
+  padding: 8px 12px 14px;
+}
 
-  .pc-info b {
-    max-width: 150px;
-  }
+.pc-info b {
+  max-width: 150px;
+}
 
-  .pc-metric {
-    padding: 14px 12px 10px;
-  }
+.pc-metric {
+  padding: 14px 12px 10px;
+}
 
-  .pc-metric-value {
-    font-size: 24px;
-    line-height: 32px;
-  }
+.pc-metric-value {
+  font-size: 24px;
+  line-height: 32px;
+}
 
-  .pc-metric-icon {
-    width: 32px;
-    height: 32px;
-  }
+.pc-metric-icon {
+  width: 32px;
+  height: 32px;
+}
 
-  .pc-metric-head {
-    gap: 8px;
-  }
+.pc-metric-head {
+  gap: 8px;
+}
 
-  .net-peer-main {
-    gap: 10px;
-    padding: 14px;
-  }
+.net-peer-main {
+  gap: 10px;
+  padding: 14px;
+}
 
-  .net-peer-name {
-    font-size: 15px;
-  }
+.net-peer-name {
+  font-size: 15px;
+}
 
-  .net-peer-left {
-    gap: 6px;
-  }
+.net-peer-left {
+  gap: 6px;
+}
 }
 
 @media (max-width: 420px) {
-  .pc-head {
-    gap: 4px 12px;
-  }
+.pc-head {
+  gap: 4px 12px;
+}
 
-  .pc-seg-label {
-    display: none;
-  }
+.pc-seg-label {
+  display: none;
+}
 
-  .pc-seg-btn {
-    padding: 9px 11px;
-  }
+.pc-seg-btn {
+  padding: 9px 11px;
+}
 
-  .pc-icon-btn {
-    width: 36px;
-    height: 36px;
-    border-radius: 18px;
-  }
+.pc-icon-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 18px;
+}
 
-  .pc-name {
-    font-size: 15px;
-  }
+.pc-name {
+  font-size: 15px;
+}
 
-  .pc-meta {
-    font-size: 12px;
-  }
+.pc-meta {
+  font-size: 12px;
+}
 
-  .pc-metric-value {
-    font-size: 21px;
-    line-height: 28px;
-  }
+.pc-metric-value {
+  font-size: 21px;
+  line-height: 28px;
+}
 
-  .pc-info span {
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
+.pc-info span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 }
 
 @media (prefers-reduced-motion: reduce) {.pc-card,.md-page.page-active .md-hero,.md-page.page-active .md-hero-metric,.md-page.page-active .md-settings-card,.md-page.page-active .md-traffic-card,.md-page.page-active .net-peer-card,.net-peer-expand,.net-peer-info,.pc-head,.pc-body,.pc-panel,.pc-cmd-panel,.pc-status-dot{
-    transition: none !important;
-    animation: none !important;
-  }
+  transition: none !important;
+  animation: none !important;
+}
 }
 
 /* ==================== Remote command execution ==================== */
@@ -4653,49 +3659,49 @@ html[data-theme='dark'] .pc-metric {
 
 /* session checkbox in command manager */
 .pc-mode-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+display: flex;
+align-items: center;
+gap: 8px;
+flex-wrap: wrap;
 }
 /* hint under a form field: lighter and smaller, like a subtitle */
 
 .md-sheet-field {
-  overflow: hidden;
-  border-radius: 16px;
-  background: var(--pc-surface-lowest);
+overflow: hidden;
+border-radius: 16px;
+background: var(--pc-surface-lowest);
 }
 .md-sheet-textarea {
-  display: block;
-  width: 100%;
-  min-height: 120px;
-  border: none;
-  border-radius: 0;
-  padding: 14px;
-  background: transparent;
-  color: var(--pc-on-surface);
-  font-family: 'Courier New', monospace;
-  font-size: 13px;
-  line-height: 1.6;
-  outline: none;
-  box-shadow: none;
-  resize: none;
-  overflow: hidden;
-  box-sizing: border-box;
-  -webkit-appearance: none;
-  appearance: none;
+display: block;
+width: 100%;
+min-height: 120px;
+border: none;
+border-radius: 0;
+padding: 14px;
+background: transparent;
+color: var(--pc-on-surface);
+font-family: 'Courier New', monospace;
+font-size: 13px;
+line-height: 1.6;
+outline: none;
+box-shadow: none;
+resize: none;
+overflow: hidden;
+box-sizing: border-box;
+-webkit-appearance: none;
+appearance: none;
 }
 .md-sheet-msg {
-  margin: 0;
-  color: var(--pc-on-surface-var);
-  font-size: 14px;
-  line-height: 22px;
+margin: 0;
+color: var(--pc-on-surface-var);
+font-size: 14px;
+line-height: 22px;
 }
 
 
 .pc-manager-item-edit {
-  border-color: var(--pc-primary);
-  background: var(--pc-secondary-container);
+border-color: var(--pc-primary);
+background: var(--pc-secondary-container);
 }
 
 
@@ -4720,86 +3726,86 @@ html[data-theme='dark'] .pc-metric {
 
 
 .cmd-confirm-scrim {
-  position: fixed;
-  inset: 0;
-  z-index: 240;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  padding: 0;
-  background: rgba(0, 0, 0, 0.45);
-  animation: exec-fade 0.15s ease-out;
+position: fixed;
+inset: 0;
+z-index: 240;
+display: flex;
+align-items: flex-end;
+justify-content: center;
+padding: 0;
+background: rgba(0, 0, 0, 0.45);
+animation: exec-fade 0.15s ease-out;
 }
 
 .cmd-confirm-card {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  width: min(640px, 100%);
-  max-height: 82vh;
-  padding: 8px 20px calc(14px + env(safe-area-inset-bottom, 0px));
-  overflow: auto;
-  border-radius: 28px 28px 0 0;
-  background: var(--pc-surface-high);
-  color: var(--pc-on-surface);
-  box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.22);
-  animation: cmd-confirm-in 0.25s cubic-bezier(0.2, 0, 0, 1);
+display: flex;
+flex-direction: column;
+gap: 16px;
+width: min(640px, 100%);
+max-height: 82vh;
+padding: 8px 20px calc(14px + env(safe-area-inset-bottom, 0px));
+overflow: auto;
+border-radius: 28px 28px 0 0;
+background: var(--pc-surface-high);
+color: var(--pc-on-surface);
+box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.22);
+animation: cmd-confirm-in 0.25s cubic-bezier(0.2, 0, 0, 1);
 }
 
 @keyframes cmd-confirm-in {
-  from {
-    opacity: 0;
-    transform: translateY(40px);
-  }
+from {
+  opacity: 0;
+  transform: translateY(40px);
+}
 }
 
 .cmd-confirm-icon {
-  align-self: center;
-  color: var(--pc-primary);
+align-self: center;
+color: var(--pc-primary);
 }
 
 .cmd-confirm-icon.danger {
-  color: var(--pc-error);
+color: var(--pc-error);
 }
 
 .cmd-confirm-title {
-  margin: 0;
-  font-size: 24px;
-  line-height: 32px;
-  font-weight: 400;
-  text-align: center;
-  overflow-wrap: anywhere;
+margin: 0;
+font-size: 24px;
+line-height: 32px;
+font-weight: 400;
+text-align: center;
+overflow-wrap: anywhere;
 }
 
 .cmd-confirm-text {
-  margin: 0;
-  color: var(--pc-on-surface-var);
-  font-size: 14px;
-  line-height: 20px;
-  overflow-wrap: anywhere;
+margin: 0;
+color: var(--pc-on-surface-var);
+font-size: 14px;
+line-height: 20px;
+overflow-wrap: anywhere;
 }
 
 .cmd-confirm-code {
-  /* detail view: five lines at 12px / 1.5, the rest stays reachable by scrolling */
-  max-height: 90px;
-  margin: -8px 0 0;
-  padding: 10px 12px;
-  overflow: auto;
-  border-radius: 12px;
-  background: var(--pc-surface-highest);
-  color: var(--pc-on-surface-var);
-  font-size: 12px;
-  line-height: 1.5;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+/* detail view: five lines at 12px / 1.5, the rest stays reachable by scrolling */
+max-height: 90px;
+margin: -8px 0 0;
+padding: 10px 12px;
+overflow: auto;
+border-radius: 12px;
+background: var(--pc-surface-highest);
+color: var(--pc-on-surface-var);
+font-size: 12px;
+line-height: 1.5;
+white-space: pre-wrap;
+overflow-wrap: anywhere;
 }
 
 .cmd-confirm-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  justify-content: flex-end;
-  margin-top: 8px;
+display: flex;
+flex-wrap: wrap;
+gap: 8px;
+justify-content: flex-end;
+margin-top: 8px;
 }
 
 
@@ -4809,6 +3815,15 @@ html[data-theme='dark'] .pc-metric {
 
 /* 展开 / 收起 / 面板互切的动画实现在 script 的 animatePcBody（内联 height 过渡），此处无需额外规则 */
 </style>
+
+
+
+
+
+
+
+
+
 
 
 
