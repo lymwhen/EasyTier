@@ -20,20 +20,37 @@ declare global {
   const HELP_CFG_WOL: typeof import('./composables/c_common_help_doc')['HELP_CFG_WOL']
   const HELP_CMD_SAMPLES: typeof import('./composables/c_common_help_doc')['HELP_CMD_SAMPLES']
   const HELP_DOC: typeof import('./composables/c_common_help_doc')['HELP_DOC']
+  const LUCI_AUTO_RELOGIN_MS: typeof import('./composables/c_router_tab')['LUCI_AUTO_RELOGIN_MS']
   const MenuItemExit: typeof import('./composables/tray')['MenuItemExit']
   const MenuItemShow: typeof import('./composables/tray')['MenuItemShow']
+  const PC_BODY_EASE: typeof import('./composables/c_pc_devices')['PC_BODY_EASE']
+  const PC_BODY_MS: typeof import('./composables/c_pc_devices')['PC_BODY_MS']
+  const SETTINGS_PALETTE: typeof import('./composables/c_global_tabs')['SETTINGS_PALETTE']
+  const STATS_FETCH_TIMEOUT_SECS: typeof import('./composables/c_pc_devices')['STATS_FETCH_TIMEOUT_SECS']
+  const STATS_MAX_POINTS: typeof import('./composables/c_pc_devices')['STATS_MAX_POINTS']
+  const STATS_POLL_MS: typeof import('./composables/c_pc_devices')['STATS_POLL_MS']
   const T: typeof import('./composables/c_common_i18n')['T']
+  const TRAFFIC_DOWN_COLOR: typeof import('./composables/c_net_tab')['TRAFFIC_DOWN_COLOR']
+  const TRAFFIC_MAX_POINTS: typeof import('./composables/c_net_tab')['TRAFFIC_MAX_POINTS']
+  const WOL_ACTIVE_POLL_MS: typeof import('./composables/c_pc_devices')['WOL_ACTIVE_POLL_MS']
   const WOL_FAILURE_GRACE: typeof import('./composables/c_pc_status')['WOL_FAILURE_GRACE']
   const WOL_LIVE_SESSION_STATES: typeof import('./composables/c_pc_sessions')['WOL_LIVE_SESSION_STATES']
+  const WOL_ROUTER_TIMEOUT_SECS: typeof import('./composables/c_pc_devices')['WOL_ROUTER_TIMEOUT_SECS']
   const WOL_SHUTDOWN_DEADLINE_MS: typeof import('./composables/c_pc_status')['WOL_SHUTDOWN_DEADLINE_MS']
   const WOL_SHUTDOWN_OFFLINE_HITS: typeof import('./composables/c_pc_status')['WOL_SHUTDOWN_OFFLINE_HITS']
+  const WOL_STATUS_POLL_MS: typeof import('./composables/c_pc_devices')['WOL_STATUS_POLL_MS']
+  const WOL_STATUS_TIMEOUT_SECS: typeof import('./composables/c_pc_devices')['WOL_STATUS_TIMEOUT_SECS']
   const WOL_WAKE_DEADLINE_MS: typeof import('./composables/c_pc_status')['WOL_WAKE_DEADLINE_MS']
   const acceptActionConfirm: typeof import('./composables/c_global_sheets')['acceptActionConfirm']
   const acceptHMRUpdate: typeof import('pinia')['acceptHMRUpdate']
   const actionConfirm: typeof import('./composables/c_global_sheets')['actionConfirm']
+  const activeTab: typeof import('./composables/c_global_tabs')['activeTab']
   const addVpnPortalClient: typeof import('./composables/backend')['addVpnPortalClient']
   const agentJson: typeof import('./composables/c_pc_commands_api')['agentJson']
+  const agentSessionSnapshot: typeof import('./composables/c_pc_devices')['agentSessionSnapshot']
   const androidPreferences: typeof import('./composables/android_management')['androidPreferences']
+  const animatePcBody: typeof import('./composables/c_pc_devices')['animatePcBody']
+  const applyStoredTheme: typeof import('./composables/c_global_theme')['applyStoredTheme']
   const applyTheme: typeof import('./composables/c_global_theme')['applyTheme']
   const applyWolAuthError: typeof import('./composables/c_pc_status')['applyWolAuthError']
   const applyWolFailure: typeof import('./composables/c_pc_status')['applyWolFailure']
@@ -41,14 +58,37 @@ declare global {
   const applyWolRouterSuccess: typeof import('./composables/c_pc_status')['applyWolRouterSuccess']
   const applyWolSuccess: typeof import('./composables/c_pc_status')['applyWolSuccess']
   const askConfirm: typeof import('./composables/c_global_sheets')['askConfirm']
+  const authError: typeof import('./composables/c_pc_devices')['authError']
+  const authHeaders: typeof import('./composables/c_pc_devices')['authHeaders']
+  const authedGet: typeof import('./composables/c_pc_devices')['authedGet']
+  const authedPost: typeof import('./composables/c_pc_devices')['authedPost']
+  const beginDeviceProbe: typeof import('./composables/c_pc_devices')['beginDeviceProbe']
   const bootstrapAndroidManagement: typeof import('./composables/android_management')['bootstrapAndroidManagement']
   const bootstrapAndroidStorageKeepLocal: typeof import('./composables/c_global_android_compat')['bootstrapAndroidStorageKeepLocal']
+  const buildDetail: typeof import('./composables/c_net_tab')['buildDetail']
+  const buildLuciIframeUrl: typeof import('./composables/c_router_tab')['buildLuciIframeUrl']
+  const canCreateSession: typeof import('./composables/c_pc_session_flow')['canCreateSession']
+  const canShutdownDevice: typeof import('./composables/c_pc_devices')['canShutdownDevice']
+  const canWakeDevice: typeof import('./composables/c_pc_devices')['canWakeDevice']
+  const checkAllWolStatus: typeof import('./composables/c_pc_devices')['checkAllWolStatus']
+  const checkRouterStatus: typeof import('./composables/c_pc_devices')['checkRouterStatus']
+  const checkingWol: typeof import('./composables/c_pc_devices')['checkingWol']
+  const cleanErr: typeof import('./composables/c_pc_devices')['cleanErr']
   const clearVpnPortalClients: typeof import('./composables/backend')['clearVpnPortalClients']
+  const clearWolIntent: typeof import('./composables/c_pc_devices')['clearWolIntent']
   const closeActionConfirm: typeof import('./composables/c_global_sheets')['closeActionConfirm']
+  const collapseDevicePanel: typeof import('./composables/c_pc_devices')['collapseDevicePanel']
   const collectNetworkInfo: typeof import('./composables/backend')['collectNetworkInfo']
   const commandKeyFor: typeof import('./composables/c_pc_commands_api')['commandKeyFor']
   const computed: typeof import('vue')['computed']
+  const confirmDeleteNet: typeof import('./composables/c_net_tab')['confirmDeleteNet']
+  const connectBounce: typeof import('./composables/c_net_tab')['connectBounce']
   const consumePendingMobileVpnTileAction: typeof import('./composables/mobile_vpn')['consumePendingMobileVpnTileAction']
+  const costCls: typeof import('./composables/c_net_tab')['costCls']
+  const costLabel: typeof import('./composables/c_net_tab')['costLabel']
+  const cpuChartSeries: typeof import('./composables/c_pc_devices')['cpuChartSeries']
+  const cpuCores: typeof import('./composables/c_pc_devices')['cpuCores']
+  const cpuModel: typeof import('./composables/c_pc_devices')['cpuModel']
   const createApp: typeof import('vue')['createApp']
   const createCommandId: typeof import('./composables/c_pc_commands_api')['createCommandId']
   const createPinia: typeof import('pinia')['createPinia']
@@ -56,17 +96,62 @@ declare global {
   const createWolDeviceStatus: typeof import('./composables/c_pc_status')['createWolDeviceStatus']
   const createWolIntent: typeof import('./composables/c_pc_status')['createWolIntent']
   const createWolRouterStatus: typeof import('./composables/c_pc_status')['createWolRouterStatus']
+  const curCpuPct: typeof import('./composables/c_pc_devices')['curCpuPct']
+  const curDiskSpeed: typeof import('./composables/c_pc_devices')['curDiskSpeed']
+  const curGpuPct: typeof import('./composables/c_pc_devices')['curGpuPct']
+  const curMemPct: typeof import('./composables/c_pc_devices')['curMemPct']
+  const curNetSpeed: typeof import('./composables/c_pc_devices')['curNetSpeed']
+  const currentLuciRouter: typeof import('./composables/c_router_tab')['currentLuciRouter']
+  const currentNet: typeof import('./composables/c_net_tab')['currentNet']
   const customRef: typeof import('vue')['customRef']
+  const defaultTab: typeof import('./composables/c_global_tabs')['defaultTab']
   const defineAsyncComponent: typeof import('vue')['defineAsyncComponent']
   const defineComponent: typeof import('vue')['defineComponent']
   const defineStore: typeof import('pinia')['defineStore']
+  const deleteLuciRouter: typeof import('./composables/c_router_tab')['deleteLuciRouter']
   const deleteNetworkInstance: typeof import('./composables/backend')['deleteNetworkInstance']
+  const deleteTargetIdx: typeof import('./composables/c_net_tab')['deleteTargetIdx']
+  const devicePanel: typeof import('./composables/c_pc_devices')['devicePanel']
+  const deviceProbeTokens: typeof import('./composables/c_pc_devices')['deviceProbeTokens']
+  const diskChartMax: typeof import('./composables/c_pc_devices')['diskChartMax']
+  const diskChartSeries: typeof import('./composables/c_pc_devices')['diskChartSeries']
+  const diskFillColor: typeof import('./composables/c_pc_devices')['diskFillColor']
+  const diskList: typeof import('./composables/c_pc_devices')['diskList']
+  const displayHostname: typeof import('./composables/c_net_tab')['displayHostname']
+  const dkTotalPct: typeof import('./composables/c_pc_devices')['dkTotalPct']
+  const doConnect: typeof import('./composables/c_net_tab')['doConnect']
+  const doConnectWithBounce: typeof import('./composables/c_net_tab')['doConnectWithBounce']
+  const doCreateSession: typeof import('./composables/c_pc_session_flow')['doCreateSession']
+  const doDeleteNet: typeof import('./composables/c_net_tab')['doDeleteNet']
+  const doDisconnect: typeof import('./composables/c_net_tab')['doDisconnect']
+  const doShutdown: typeof import('./composables/c_pc_devices')['doShutdown']
+  const doWake: typeof import('./composables/c_pc_devices')['doWake']
+  const editingNetToml: typeof import('./composables/c_net_tab')['editingNetToml']
   const effectScope: typeof import('vue')['effectScope']
   const effectiveWolState: typeof import('./composables/c_pc_status')['effectiveWolState']
+  const ensureStatsKeys: typeof import('./composables/c_pc_devices')['ensureStatsKeys']
+  const ensureWolRouter: typeof import('./composables/c_pc_devices')['ensureWolRouter']
+  const ensureWolStatus: typeof import('./composables/c_pc_devices')['ensureWolStatus']
   const escapeTomlString: typeof import('./composables/c_pc_commands_api')['escapeTomlString']
   const executeAgentCommand: typeof import('./composables/c_pc_commands_api')['executeAgentCommand']
   const executeVpnTileAction: typeof import('./composables/mobile_vpn_tile')['executeVpnTileAction']
+  const expandedOnlineDevices: typeof import('./composables/c_pc_devices')['expandedOnlineDevices']
+  const expireWolIntents: typeof import('./composables/c_pc_devices')['expireWolIntents']
+  const fetchNetInfo: typeof import('./composables/c_net_tab')['fetchNetInfo']
+  const fetchStats: typeof import('./composables/c_pc_devices')['fetchStats']
+  const findRouterEntry: typeof import('./composables/c_router_tab')['findRouterEntry']
   const forceWolOffline: typeof import('./composables/c_pc_status')['forceWolOffline']
+  const formatBytes: typeof import('./composables/c_net_tab')['formatBytes']
+  const formatChartMemory: typeof import('./composables/c_pc_devices')['formatChartMemory']
+  const formatChartPercent: typeof import('./composables/c_pc_devices')['formatChartPercent']
+  const formatIp: typeof import('./composables/c_net_tab')['formatIp']
+  const formatIpv6: typeof import('./composables/c_net_tab')['formatIpv6']
+  const formatSpeedBps: typeof import('./composables/c_pc_devices')['formatSpeedBps']
+  const formatSystemUptime: typeof import('./composables/c_pc_devices')['formatSystemUptime']
+  const formatTransferBytes: typeof import('./composables/c_common_transfer')['formatTransferBytes']
+  const formatTransferDuration: typeof import('./composables/c_common_transfer')['formatTransferDuration']
+  const formatXLabel: typeof import('./composables/c_net_tab')['formatXLabel']
+  const gbStr: typeof import('./composables/c_pc_devices')['gbStr']
   const generateMenuItem: typeof import('./composables/tray')['generateMenuItem']
   const generateNetworkConfig: typeof import('./composables/backend')['generateNetworkConfig']
   const getActivePinia: typeof import('pinia')['getActivePinia']
@@ -79,34 +164,70 @@ declare global {
   const getMobileTunConfig: typeof import('./composables/backend')['getMobileTunConfig']
   const getNetworkMetas: typeof import('./composables/backend')['getNetworkMetas']
   const getServiceStatus: typeof import('./composables/backend')['getServiceStatus']
+  const getSocks5Proxy: typeof import('./composables/c_net_tab')['getSocks5Proxy']
   const getVpnPortalInfo: typeof import('./composables/backend')['getVpnPortalInfo']
+  const getWolEffectiveState: typeof import('./composables/c_pc_devices')['getWolEffectiveState']
+  const getWolPathType: typeof import('./composables/c_net_tab')['getWolPathType']
+  const getWolPhaseLabel: typeof import('./composables/c_pc_devices')['getWolPhaseLabel']
+  const gpuChartSeries: typeof import('./composables/c_pc_devices')['gpuChartSeries']
+  const gpuModel: typeof import('./composables/c_pc_devices')['gpuModel']
   const growSheetTextarea: typeof import('./composables/c_global_sheets')['growSheetTextarea']
   const h: typeof import('vue')['h']
+  const handleNativeTransfer: typeof import('./composables/c_common_transfer')['handleNativeTransfer']
+  const handleRouterTransfer: typeof import('./composables/c_common_transfer')['handleRouterTransfer']
+  const hasGPU: typeof import('./composables/c_pc_devices')['hasGPU']
+  const historyStartLabel: typeof import('./composables/c_pc_devices')['historyStartLabel']
   const httpCancel: typeof import('./composables/backend')['httpCancel']
   const httpGet: typeof import('./composables/backend')['httpGet']
   const httpPost: typeof import('./composables/backend')['httpPost']
   const httpRequest: typeof import('./composables/backend')['httpRequest']
+  const importFromClipboard: typeof import('./composables/c_pc_devices')['importFromClipboard']
   const initMobileVpnService: typeof import('./composables/mobile_vpn')['initMobileVpnService']
   const initRpcConnection: typeof import('./composables/backend')['initRpcConnection']
   const initService: typeof import('./composables/backend')['initService']
   const initWebClient: typeof import('./composables/backend')['initWebClient']
   const inject: typeof import('vue')['inject']
+  const invalidateWolRouterChecks: typeof import('./composables/c_pc_devices')['invalidateWolRouterChecks']
+  const ipToNum: typeof import('./composables/c_net_tab')['ipToNum']
+  const isAuthError: typeof import('./composables/c_pc_devices')['isAuthError']
   const isClientRunning: typeof import('./composables/backend')['isClientRunning']
+  const isLatestDeviceProbe: typeof import('./composables/c_pc_devices')['isLatestDeviceProbe']
   const isProxy: typeof import('vue')['isProxy']
   const isReactive: typeof import('vue')['isReactive']
   const isReadonly: typeof import('vue')['isReadonly']
   const isRef: typeof import('vue')['isRef']
+  const isRouterHost: typeof import('./composables/c_net_tab')['isRouterHost']
+  const isServer: typeof import('./composables/c_net_tab')['isServer']
   const isWebClientConnected: typeof import('./composables/backend')['isWebClientConnected']
+  const isWolBusyState: typeof import('./composables/c_pc_devices')['isWolBusyState']
+  const kickWolTick: typeof import('./composables/c_pc_devices')['kickWolTick']
+  const lastLuciLoadAt: typeof import('./composables/c_router_tab')['lastLuciLoadAt']
+  const lastLuciPathType: typeof import('./composables/c_router_tab')['lastLuciPathType']
+  const lastTraffic: typeof import('./composables/c_net_tab')['lastTraffic']
   const listAgentTasks: typeof import('./composables/c_pc_commands_api')['listAgentTasks']
   const listNetworkInstanceIds: typeof import('./composables/backend')['listNetworkInstanceIds']
   const listenGlobalEvents: typeof import('./composables/event')['listenGlobalEvents']
   const liveSessions: typeof import('./composables/c_pc_sessions')['liveSessions']
   const loadLastNetworkInstanceId: typeof import('./composables/config')['loadLastNetworkInstanceId']
+  const loadLuciConfig: typeof import('./composables/c_router_tab')['loadLuciConfig']
   const loadMode: typeof import('./composables/mode')['loadMode']
+  const loadNetworks: typeof import('./composables/c_net_tab')['loadNetworks']
   const loadVpnTileStoppedInstanceIds: typeof import('./composables/config')['loadVpnTileStoppedInstanceIds']
+  const loadWolConfig: typeof import('./composables/c_pc_devices')['loadWolConfig']
+  const locale: typeof import('./composables/c_common_i18n')['locale']
+  const luciCurrentPath: typeof import('./composables/c_router_tab')['luciCurrentPath']
   const luciGetLastPath: typeof import('./composables/backend')['luciGetLastPath']
+  const luciIdx: typeof import('./composables/c_router_tab')['luciIdx']
+  const luciIframeKey: typeof import('./composables/c_router_tab')['luciIframeKey']
+  const luciIframeNonce: typeof import('./composables/c_router_tab')['luciIframeNonce']
+  const luciIframeSrc: typeof import('./composables/c_router_tab')['luciIframeSrc']
+  const luciLoading: typeof import('./composables/c_router_tab')['luciLoading']
   const luciProxyStart: typeof import('./composables/backend')['luciProxyStart']
   const luciProxyStop: typeof import('./composables/backend')['luciProxyStop']
+  const luciRouterId: typeof import('./composables/c_router_tab')['luciRouterId']
+  const luciRouters: typeof import('./composables/c_router_tab')['luciRouters']
+  const luciToml: typeof import('./composables/c_router_tab')['luciToml']
+  const manageStatsPoll: typeof import('./composables/c_pc_devices')['manageStatsPoll']
   const managementWarningDetails: typeof import('./composables/management_status')['managementWarningDetails']
   const mapActions: typeof import('pinia')['mapActions']
   const mapGetters: typeof import('pinia')['mapGetters']
@@ -115,8 +236,41 @@ declare global {
   const mapWritableState: typeof import('pinia')['mapWritableState']
   const markRaw: typeof import('vue')['markRaw']
   const markWolChecking: typeof import('./composables/c_pc_status')['markWolChecking']
+  const memGBChartSeries: typeof import('./composables/c_pc_devices')['memGBChartSeries']
+  const memGBHistory: typeof import('./composables/c_pc_devices')['memGBHistory']
+  const memLabel: typeof import('./composables/c_pc_devices')['memLabel']
+  const memTotal: typeof import('./composables/c_pc_devices')['memTotal']
+  const memUsed: typeof import('./composables/c_pc_devices')['memUsed']
+  const natLabel: typeof import('./composables/c_net_tab')['natLabel']
+  const natTypeKey: typeof import('./composables/c_net_tab')['natTypeKey']
+  const netChartMax: typeof import('./composables/c_pc_devices')['netChartMax']
+  const netChartSeries: typeof import('./composables/c_pc_devices')['netChartSeries']
+  const netConnectTime: typeof import('./composables/c_net_tab')['netConnectTime']
+  const netConnecting: typeof import('./composables/c_net_tab')['netConnecting']
+  const netDiscovering: typeof import('./composables/c_net_tab')['netDiscovering']
+  const netExpanded: typeof import('./composables/c_net_tab')['netExpanded']
+  const netIfaceIpv4: typeof import('./composables/c_net_tab')['netIfaceIpv4']
+  const netIfaceIpv6: typeof import('./composables/c_net_tab')['netIfaceIpv6']
+  const netIndex: typeof import('./composables/c_net_tab')['netIndex']
+  const netInstId: typeof import('./composables/c_net_tab')['netInstId']
+  const netList: typeof import('./composables/c_pc_devices')['netList']
+  const netLoading: typeof import('./composables/c_net_tab')['netLoading']
+  const netPeerInlineIp: typeof import('./composables/c_net_tab')['netPeerInlineIp']
+  const netPeerTitle: typeof import('./composables/c_net_tab')['netPeerTitle']
+  const netPeerVersion: typeof import('./composables/c_net_tab')['netPeerVersion']
+  const netPeers: typeof import('./composables/c_net_tab')['netPeers']
+  const netPeriod: typeof import('./composables/c_net_tab')['netPeriod']
+  const netRunning: typeof import('./composables/c_net_tab')['netRunning']
+  const netSelfIp: typeof import('./composables/c_net_tab')['netSelfIp']
+  const netSelfNat: typeof import('./composables/c_net_tab')['netSelfNat']
+  const netServers: typeof import('./composables/c_net_tab')['netServers']
+  const netTextareaRef: typeof import('./composables/c_pc_devices')['netTextareaRef']
+  const netTrafficSpeed: typeof import('./composables/c_net_tab')['netTrafficSpeed']
+  const networks: typeof import('./composables/c_net_tab')['networks']
+  const nextDeviceProbeToken: typeof import('./composables/c_pc_devices')['nextDeviceProbeToken']
   const nextTick: typeof import('vue')['nextTick']
   const normalizeConfigSource: typeof import('./composables/config_source')['normalizeConfigSource']
+  const numericStatValue: typeof import('./composables/c_pc_devices')['numericStatValue']
   const onActivated: typeof import('vue')['onActivated']
   const onBeforeMount: typeof import('vue')['onBeforeMount']
   const onBeforeRouteLeave: typeof import('vue-router')['onBeforeRouteLeave']
@@ -125,10 +279,13 @@ declare global {
   const onBeforeUpdate: typeof import('vue')['onBeforeUpdate']
   const onDeactivated: typeof import('vue')['onDeactivated']
   const onErrorCaptured: typeof import('vue')['onErrorCaptured']
+  const onLuciDocClick: typeof import('./composables/c_router_tab')['onLuciDocClick']
   const onMounted: typeof import('vue')['onMounted']
+  const onNativeTransferEvent: typeof import('./composables/c_common_transfer')['onNativeTransferEvent']
   const onNetworkInstanceChange: typeof import('./composables/mobile_vpn')['onNetworkInstanceChange']
   const onNetworkInstanceUpdate: typeof import('./composables/mobile_vpn')['onNetworkInstanceUpdate']
   const onNetworkInstancesChange: typeof import('./composables/mobile_vpn')['onNetworkInstancesChange']
+  const onPcBodyTransitionEnd: typeof import('./composables/c_pc_devices')['onPcBodyTransitionEnd']
   const onRenderTracked: typeof import('vue')['onRenderTracked']
   const onRenderTriggered: typeof import('vue')['onRenderTriggered']
   const onScopeDispose: typeof import('vue')['onScopeDispose']
@@ -136,56 +293,146 @@ declare global {
   const onUnmounted: typeof import('vue')['onUnmounted']
   const onUpdated: typeof import('vue')['onUpdated']
   const onWatcherCleanup: typeof import('vue')['onWatcherCleanup']
+  const openAddNet: typeof import('./composables/c_net_tab')['openAddNet']
+  const openCommandsPanel: typeof import('./composables/c_pc_devices')['openCommandsPanel']
+  const openLuciEditorFn: typeof import('./composables/c_router_tab')['openLuciEditorFn']
+  const openNetEditor: typeof import('./composables/c_net_tab')['openNetEditor']
+  const openWolEditorFn: typeof import('./composables/c_pc_devices')['openWolEditorFn']
   const otherUserNames: typeof import('./composables/c_pc_sessions')['otherUserNames']
   const parseCommandsInline: typeof import('./composables/c_pc_commands_api')['parseCommandsInline']
+  const parseLuciToml: typeof import('./composables/c_router_tab')['parseLuciToml']
   const parseNetworkConfig: typeof import('./composables/backend')['parseNetworkConfig']
   const parseStoredConfigs: typeof import('./composables/backend')['parseStoredConfigs']
+  const parseWolToml: typeof import('./composables/c_pc_devices')['parseWolToml']
+  const pcBodyEls: typeof import('./composables/c_pc_devices')['pcBodyEls']
+  const pcBodyNatural: typeof import('./composables/c_pc_devices')['pcBodyNatural']
+  const pcBodySettle: typeof import('./composables/c_pc_devices')['pcBodySettle']
+  const pcBodyTimers: typeof import('./composables/c_pc_devices')['pcBodyTimers']
+  const pcHeadMode: typeof import('./composables/c_pc_devices')['pcHeadMode']
+  const pcMotionReduced: typeof import('./composables/c_pc_devices')['pcMotionReduced']
+  const peerKey: typeof import('./composables/c_net_tab')['peerKey']
+  const peerPrefixes: typeof import('./composables/c_net_tab')['peerPrefixes']
+  const peerProtocols: typeof import('./composables/c_net_tab')['peerProtocols']
   const prepareVpnService: typeof import('./composables/mobile_vpn')['prepareVpnService']
+  const probeWolDevice: typeof import('./composables/c_pc_devices')['probeWolDevice']
   const provide: typeof import('vue')['provide']
+  const proxyUrl: typeof import('./composables/c_router_tab')['proxyUrl']
+  const qualityText: typeof import('./composables/c_net_tab')['qualityText']
   const reactive: typeof import('vue')['reactive']
+  const readClipboard: typeof import('./composables/c_pc_devices')['readClipboard']
   const readonly: typeof import('vue')['readonly']
   const ref: typeof import('vue')['ref']
+  const refreshLuciIframe: typeof import('./composables/c_router_tab')['refreshLuciIframe']
+  const refreshNet: typeof import('./composables/c_net_tab')['refreshNet']
+  const reloginLuciSession: typeof import('./composables/c_router_tab')['reloginLuciSession']
   const removeVpnPortalClient: typeof import('./composables/backend')['removeVpnPortalClient']
+  const resetDeviceStats: typeof import('./composables/c_pc_devices')['resetDeviceStats']
   const resolveComponent: typeof import('vue')['resolveComponent']
   const resolveTheme: typeof import('./composables/c_global_theme')['resolveTheme']
+  const runCreateSession: typeof import('./composables/c_pc_session_flow')['runCreateSession']
   const runNetworkInstance: typeof import('./composables/backend')['runNetworkInstance']
+  const runWolPass: typeof import('./composables/c_pc_devices')['runWolPass']
+  const safeLastNetworkId: typeof import('./composables/c_net_tab')['safeLastNetworkId']
   const saveAndroidPreferences: typeof import('./composables/android_management')['saveAndroidPreferences']
   const saveLastNetworkInstanceId: typeof import('./composables/config')['saveLastNetworkInstanceId']
+  const saveLuciConfig: typeof import('./composables/c_router_tab')['saveLuciConfig']
+  const saveLuciConfigSilent: typeof import('./composables/c_router_tab')['saveLuciConfigSilent']
   const saveMode: typeof import('./composables/mode')['saveMode']
+  const saveNetConfig: typeof import('./composables/c_net_tab')['saveNetConfig']
   const saveNetworkConfig: typeof import('./composables/backend')['saveNetworkConfig']
   const saveVpnTileStoppedInstanceIds: typeof import('./composables/config')['saveVpnTileStoppedInstanceIds']
+  const saveWolConfig: typeof import('./composables/c_pc_devices')['saveWolConfig']
+  const savingNet: typeof import('./composables/c_net_tab')['savingNet']
+  const scheduleWolTick: typeof import('./composables/c_pc_devices')['scheduleWolTick']
   const sendConfigs: typeof import('./composables/backend')['sendConfigs']
+  const sendShutdown: typeof import('./composables/c_pc_devices')['sendShutdown']
+  const sessionBusy: typeof import('./composables/c_pc_devices')['sessionBusy']
   const sessionUserMatches: typeof import('./composables/c_pc_sessions')['sessionUserMatches']
   const setActivePinia: typeof import('pinia')['setActivePinia']
+  const setDefaultTab: typeof import('./composables/c_global_tabs')['setDefaultTab']
   const setDeviceCommandsInToml: typeof import('./composables/c_pc_commands_api')['setDeviceCommandsInToml']
   const setI18nLocale: typeof import('./composables/c_common_i18n')['setI18nLocale']
   const setLoggingLevel: typeof import('./composables/backend')['setLoggingLevel']
   const setMapStoreSuffix: typeof import('pinia')['setMapStoreSuffix']
   const setMobileVpnErrorHandler: typeof import('./composables/mobile_vpn')['setMobileVpnErrorHandler']
   const setMobileVpnTileActionHandler: typeof import('./composables/mobile_vpn')['setMobileVpnTileActionHandler']
+  const setPcBodyRef: typeof import('./composables/c_pc_devices')['setPcBodyRef']
   const setServiceStatus: typeof import('./composables/backend')['setServiceStatus']
+  const setShowDebug: typeof import('./composables/c_global_tabs')['setShowDebug']
+  const setShowDeleteConfirm: typeof import('./composables/c_net_tab')['setShowDeleteConfirm']
+  const setShowLuciEditor: typeof import('./composables/c_router_tab')['setShowLuciEditor']
+  const setShowLuciMenu: typeof import('./composables/c_router_tab')['setShowLuciMenu']
+  const setShowNetEditor: typeof import('./composables/c_net_tab')['setShowNetEditor']
+  const setShowSwitchMenu: typeof import('./composables/c_net_tab')['setShowSwitchMenu']
+  const setShowWolEditor: typeof import('./composables/c_pc_devices')['setShowWolEditor']
+  const setThemeMode: typeof import('./composables/c_global_theme')['setThemeMode']
   const setTrayMenu: typeof import('./composables/tray')['setTrayMenu']
   const setTrayRunState: typeof import('./composables/tray')['setTrayRunState']
   const setTrayTooltip: typeof import('./composables/tray')['setTrayTooltip']
   const setTunFd: typeof import('./composables/backend')['setTunFd']
+  const setWolIntent: typeof import('./composables/c_pc_devices')['setWolIntent']
+  const settingsIconStyle: typeof import('./composables/c_global_tabs')['settingsIconStyle']
+  const settleWolIntent: typeof import('./composables/c_pc_devices')['settleWolIntent']
   const shallowReactive: typeof import('vue')['shallowReactive']
   const shallowReadonly: typeof import('vue')['shallowReadonly']
   const shallowRef: typeof import('vue')['shallowRef']
   const sheetScrollHost: typeof import('./composables/c_global_sheets')['sheetScrollHost']
+  const showDebug: typeof import('./composables/c_global_tabs')['showDebug']
+  const showDeleteConfirm: typeof import('./composables/c_net_tab')['showDeleteConfirm']
+  const showLuciEditor: typeof import('./composables/c_router_tab')['showLuciEditor']
+  const showLuciMenu: typeof import('./composables/c_router_tab')['showLuciMenu']
+  const showNetEditor: typeof import('./composables/c_net_tab')['showNetEditor']
+  const showSnack: typeof import('./composables/c_global_snack')['showSnack']
+  const showSwitchMenu: typeof import('./composables/c_net_tab')['showSwitchMenu']
+  const showWolEditor: typeof import('./composables/c_pc_devices')['showWolEditor']
+  const shutdownTimeoutMsg: typeof import('./composables/c_pc_devices')['shutdownTimeoutMsg']
+  const snackMsg: typeof import('./composables/c_global_snack')['snackMsg']
+  const snackShow: typeof import('./composables/c_global_snack')['snackShow']
+  const snackTimer: typeof import('./composables/c_global_snack')['snackTimer']
+  const snackType: typeof import('./composables/c_global_snack')['snackType']
+  const sortedPeers: typeof import('./composables/c_net_tab')['sortedPeers']
+  const sortedServers: typeof import('./composables/c_net_tab')['sortedServers']
+  const sortedWol: typeof import('./composables/c_pc_devices')['sortedWol']
+  const startLuciProxy: typeof import('./composables/c_router_tab')['startLuciProxy']
+  const startNetPeriod: typeof import('./composables/c_net_tab')['startNetPeriod']
+  const startWolLoop: typeof import('./composables/c_pc_devices')['startWolLoop']
+  const statsError: typeof import('./composables/c_pc_devices')['statsError']
+  const statsHistory: typeof import('./composables/c_pc_devices')['statsHistory']
+  const statsInfo: typeof import('./composables/c_pc_devices')['statsInfo']
+  const statsLoading: typeof import('./composables/c_pc_devices')['statsLoading']
+  const statsRaw: typeof import('./composables/c_pc_devices')['statsRaw']
+  const statsTimer: typeof import('./composables/c_pc_devices')['statsTimer']
   const stopAgentTask: typeof import('./composables/c_pc_commands_api')['stopAgentTask']
+  const stopLuciProxyFn: typeof import('./composables/c_router_tab')['stopLuciProxyFn']
+  const stopNetPeriod: typeof import('./composables/c_net_tab')['stopNetPeriod']
+  const stopStatsPoll: typeof import('./composables/c_pc_devices')['stopStatsPoll']
+  const stopWolLoop: typeof import('./composables/c_pc_devices')['stopWolLoop']
   const storeToRefs: typeof import('pinia')['storeToRefs']
+  const switchLuciRouter: typeof import('./composables/c_router_tab')['switchLuciRouter']
+  const switchTab: typeof import('./composables/c_global_tabs')['switchTab']
+  const switchToNet: typeof import('./composables/c_net_tab')['switchToNet']
   const syncMobileVpnService: typeof import('./composables/mobile_vpn')['syncMobileVpnService']
   const tcpPing: typeof import('./composables/backend')['tcpPing']
+  const themeMode: typeof import('./composables/c_global_theme')['themeMode']
   const toRaw: typeof import('vue')['toRaw']
   const toRef: typeof import('vue')['toRef']
   const toRefs: typeof import('vue')['toRefs']
   const toValue: typeof import('vue')['toValue']
+  const toggleDevicePanel: typeof import('./composables/c_pc_devices')['toggleDevicePanel']
+  const trafficChartMax: typeof import('./composables/c_net_tab')['trafficChartMax']
+  const trafficChartSeries: typeof import('./composables/c_net_tab')['trafficChartSeries']
+  const trafficHistory: typeof import('./composables/c_net_tab')['trafficHistory']
+  const transferAction: typeof import('./composables/c_common_transfer')['transferAction']
+  const transferError: typeof import('./composables/c_common_transfer')['transferError']
+  const transferName: typeof import('./composables/c_common_transfer')['transferName']
+  const transferStates: typeof import('./composables/c_common_transfer')['transferStates']
   const triggerRef: typeof import('vue')['triggerRef']
   const tt: typeof import('./composables/c_common_i18n')['tt']
   const ttx: typeof import('./composables/c_common_i18n')['ttx']
   const unescapeTomlString: typeof import('./composables/c_pc_commands_api')['unescapeTomlString']
   const unref: typeof import('vue')['unref']
   const updateNetworkConfigState: typeof import('./composables/backend')['updateNetworkConfigState']
+  const updateTrafficSpeed: typeof import('./composables/c_net_tab')['updateTrafficSpeed']
   const useAttrs: typeof import('vue')['useAttrs']
   const useCssModule: typeof import('vue')['useCssModule']
   const useCssVars: typeof import('vue')['useCssVars']
@@ -201,12 +448,32 @@ declare global {
   const userSessions: typeof import('./composables/c_pc_sessions')['userSessions']
   const vSheetDrag: typeof import('./composables/c_global_sheets')['vSheetDrag']
   const validateConfig: typeof import('./composables/backend')['validateConfig']
+  const visibleSettingsKeys: typeof import('./composables/c_global_tabs')['visibleSettingsKeys']
+  const wakeTimeoutMsg: typeof import('./composables/c_pc_devices')['wakeTimeoutMsg']
   const watch: typeof import('vue')['watch']
   const watchEffect: typeof import('vue')['watchEffect']
   const watchPostEffect: typeof import('vue')['watchPostEffect']
   const watchSyncEffect: typeof import('vue')['watchSyncEffect']
+  const wolDebug: typeof import('./composables/c_pc_devices')['wolDebug']
+  const wolDeviceKey: typeof import('./composables/c_pc_devices')['wolDeviceKey']
+  const wolDevices: typeof import('./composables/c_pc_devices')['wolDevices']
+  const wolErrors: typeof import('./composables/c_pc_devices')['wolErrors']
+  const wolHasActiveIntent: typeof import('./composables/c_pc_devices')['wolHasActiveIntent']
   const wolIntentExpired: typeof import('./composables/c_pc_status')['wolIntentExpired']
   const wolIntentPhase: typeof import('./composables/c_pc_status')['wolIntentPhase']
+  const wolIntents: typeof import('./composables/c_pc_devices')['wolIntents']
+  const wolLoopRerun: typeof import('./composables/c_pc_devices')['wolLoopRerun']
+  const wolLoopRunning: typeof import('./composables/c_pc_devices')['wolLoopRunning']
+  const wolOnlineCount: typeof import('./composables/c_pc_devices')['wolOnlineCount']
+  const wolOnlineRouterCount: typeof import('./composables/c_pc_devices')['wolOnlineRouterCount']
+  const wolPassActive: typeof import('./composables/c_pc_devices')['wolPassActive']
+  const wolPendingDelay: typeof import('./composables/c_pc_devices')['wolPendingDelay']
+  const wolRouterIps: typeof import('./composables/c_pc_devices')['wolRouterIps']
+  const wolRouters: typeof import('./composables/c_pc_devices')['wolRouters']
+  const wolStatus: typeof import('./composables/c_pc_devices')['wolStatus']
+  const wolTextareaRef: typeof import('./composables/c_pc_devices')['wolTextareaRef']
+  const wolTickTimer: typeof import('./composables/c_pc_devices')['wolTickTimer']
+  const wolToml: typeof import('./composables/c_pc_devices')['wolToml']
 }
 // for type re-export
 declare global {
@@ -234,20 +501,37 @@ declare module 'vue' {
     readonly HELP_CFG_WOL: UnwrapRef<typeof import('./composables/c_common_help_doc')['HELP_CFG_WOL']>
     readonly HELP_CMD_SAMPLES: UnwrapRef<typeof import('./composables/c_common_help_doc')['HELP_CMD_SAMPLES']>
     readonly HELP_DOC: UnwrapRef<typeof import('./composables/c_common_help_doc')['HELP_DOC']>
+    readonly LUCI_AUTO_RELOGIN_MS: UnwrapRef<typeof import('./composables/c_router_tab')['LUCI_AUTO_RELOGIN_MS']>
     readonly MenuItemExit: UnwrapRef<typeof import('./composables/tray')['MenuItemExit']>
     readonly MenuItemShow: UnwrapRef<typeof import('./composables/tray')['MenuItemShow']>
+    readonly PC_BODY_EASE: UnwrapRef<typeof import('./composables/c_pc_devices')['PC_BODY_EASE']>
+    readonly PC_BODY_MS: UnwrapRef<typeof import('./composables/c_pc_devices')['PC_BODY_MS']>
+    readonly SETTINGS_PALETTE: UnwrapRef<typeof import('./composables/c_global_tabs')['SETTINGS_PALETTE']>
+    readonly STATS_FETCH_TIMEOUT_SECS: UnwrapRef<typeof import('./composables/c_pc_devices')['STATS_FETCH_TIMEOUT_SECS']>
+    readonly STATS_MAX_POINTS: UnwrapRef<typeof import('./composables/c_pc_devices')['STATS_MAX_POINTS']>
+    readonly STATS_POLL_MS: UnwrapRef<typeof import('./composables/c_pc_devices')['STATS_POLL_MS']>
     readonly T: UnwrapRef<typeof import('./composables/c_common_i18n')['T']>
+    readonly TRAFFIC_DOWN_COLOR: UnwrapRef<typeof import('./composables/c_net_tab')['TRAFFIC_DOWN_COLOR']>
+    readonly TRAFFIC_MAX_POINTS: UnwrapRef<typeof import('./composables/c_net_tab')['TRAFFIC_MAX_POINTS']>
+    readonly WOL_ACTIVE_POLL_MS: UnwrapRef<typeof import('./composables/c_pc_devices')['WOL_ACTIVE_POLL_MS']>
     readonly WOL_FAILURE_GRACE: UnwrapRef<typeof import('./composables/c_pc_status')['WOL_FAILURE_GRACE']>
     readonly WOL_LIVE_SESSION_STATES: UnwrapRef<typeof import('./composables/c_pc_sessions')['WOL_LIVE_SESSION_STATES']>
+    readonly WOL_ROUTER_TIMEOUT_SECS: UnwrapRef<typeof import('./composables/c_pc_devices')['WOL_ROUTER_TIMEOUT_SECS']>
     readonly WOL_SHUTDOWN_DEADLINE_MS: UnwrapRef<typeof import('./composables/c_pc_status')['WOL_SHUTDOWN_DEADLINE_MS']>
     readonly WOL_SHUTDOWN_OFFLINE_HITS: UnwrapRef<typeof import('./composables/c_pc_status')['WOL_SHUTDOWN_OFFLINE_HITS']>
+    readonly WOL_STATUS_POLL_MS: UnwrapRef<typeof import('./composables/c_pc_devices')['WOL_STATUS_POLL_MS']>
+    readonly WOL_STATUS_TIMEOUT_SECS: UnwrapRef<typeof import('./composables/c_pc_devices')['WOL_STATUS_TIMEOUT_SECS']>
     readonly WOL_WAKE_DEADLINE_MS: UnwrapRef<typeof import('./composables/c_pc_status')['WOL_WAKE_DEADLINE_MS']>
     readonly acceptActionConfirm: UnwrapRef<typeof import('./composables/c_global_sheets')['acceptActionConfirm']>
     readonly acceptHMRUpdate: UnwrapRef<typeof import('pinia')['acceptHMRUpdate']>
     readonly actionConfirm: UnwrapRef<typeof import('./composables/c_global_sheets')['actionConfirm']>
+    readonly activeTab: UnwrapRef<typeof import('./composables/c_global_tabs')['activeTab']>
     readonly addVpnPortalClient: UnwrapRef<typeof import('./composables/backend')['addVpnPortalClient']>
     readonly agentJson: UnwrapRef<typeof import('./composables/c_pc_commands_api')['agentJson']>
+    readonly agentSessionSnapshot: UnwrapRef<typeof import('./composables/c_pc_devices')['agentSessionSnapshot']>
     readonly androidPreferences: UnwrapRef<typeof import('./composables/android_management')['androidPreferences']>
+    readonly animatePcBody: UnwrapRef<typeof import('./composables/c_pc_devices')['animatePcBody']>
+    readonly applyStoredTheme: UnwrapRef<typeof import('./composables/c_global_theme')['applyStoredTheme']>
     readonly applyTheme: UnwrapRef<typeof import('./composables/c_global_theme')['applyTheme']>
     readonly applyWolAuthError: UnwrapRef<typeof import('./composables/c_pc_status')['applyWolAuthError']>
     readonly applyWolFailure: UnwrapRef<typeof import('./composables/c_pc_status')['applyWolFailure']>
@@ -255,14 +539,37 @@ declare module 'vue' {
     readonly applyWolRouterSuccess: UnwrapRef<typeof import('./composables/c_pc_status')['applyWolRouterSuccess']>
     readonly applyWolSuccess: UnwrapRef<typeof import('./composables/c_pc_status')['applyWolSuccess']>
     readonly askConfirm: UnwrapRef<typeof import('./composables/c_global_sheets')['askConfirm']>
+    readonly authError: UnwrapRef<typeof import('./composables/c_pc_devices')['authError']>
+    readonly authHeaders: UnwrapRef<typeof import('./composables/c_pc_devices')['authHeaders']>
+    readonly authedGet: UnwrapRef<typeof import('./composables/c_pc_devices')['authedGet']>
+    readonly authedPost: UnwrapRef<typeof import('./composables/c_pc_devices')['authedPost']>
+    readonly beginDeviceProbe: UnwrapRef<typeof import('./composables/c_pc_devices')['beginDeviceProbe']>
     readonly bootstrapAndroidManagement: UnwrapRef<typeof import('./composables/android_management')['bootstrapAndroidManagement']>
     readonly bootstrapAndroidStorageKeepLocal: UnwrapRef<typeof import('./composables/c_global_android_compat')['bootstrapAndroidStorageKeepLocal']>
+    readonly buildDetail: UnwrapRef<typeof import('./composables/c_net_tab')['buildDetail']>
+    readonly buildLuciIframeUrl: UnwrapRef<typeof import('./composables/c_router_tab')['buildLuciIframeUrl']>
+    readonly canCreateSession: UnwrapRef<typeof import('./composables/c_pc_session_flow')['canCreateSession']>
+    readonly canShutdownDevice: UnwrapRef<typeof import('./composables/c_pc_devices')['canShutdownDevice']>
+    readonly canWakeDevice: UnwrapRef<typeof import('./composables/c_pc_devices')['canWakeDevice']>
+    readonly checkAllWolStatus: UnwrapRef<typeof import('./composables/c_pc_devices')['checkAllWolStatus']>
+    readonly checkRouterStatus: UnwrapRef<typeof import('./composables/c_pc_devices')['checkRouterStatus']>
+    readonly checkingWol: UnwrapRef<typeof import('./composables/c_pc_devices')['checkingWol']>
+    readonly cleanErr: UnwrapRef<typeof import('./composables/c_pc_devices')['cleanErr']>
     readonly clearVpnPortalClients: UnwrapRef<typeof import('./composables/backend')['clearVpnPortalClients']>
+    readonly clearWolIntent: UnwrapRef<typeof import('./composables/c_pc_devices')['clearWolIntent']>
     readonly closeActionConfirm: UnwrapRef<typeof import('./composables/c_global_sheets')['closeActionConfirm']>
+    readonly collapseDevicePanel: UnwrapRef<typeof import('./composables/c_pc_devices')['collapseDevicePanel']>
     readonly collectNetworkInfo: UnwrapRef<typeof import('./composables/backend')['collectNetworkInfo']>
     readonly commandKeyFor: UnwrapRef<typeof import('./composables/c_pc_commands_api')['commandKeyFor']>
     readonly computed: UnwrapRef<typeof import('vue')['computed']>
+    readonly confirmDeleteNet: UnwrapRef<typeof import('./composables/c_net_tab')['confirmDeleteNet']>
+    readonly connectBounce: UnwrapRef<typeof import('./composables/c_net_tab')['connectBounce']>
     readonly consumePendingMobileVpnTileAction: UnwrapRef<typeof import('./composables/mobile_vpn')['consumePendingMobileVpnTileAction']>
+    readonly costCls: UnwrapRef<typeof import('./composables/c_net_tab')['costCls']>
+    readonly costLabel: UnwrapRef<typeof import('./composables/c_net_tab')['costLabel']>
+    readonly cpuChartSeries: UnwrapRef<typeof import('./composables/c_pc_devices')['cpuChartSeries']>
+    readonly cpuCores: UnwrapRef<typeof import('./composables/c_pc_devices')['cpuCores']>
+    readonly cpuModel: UnwrapRef<typeof import('./composables/c_pc_devices')['cpuModel']>
     readonly createApp: UnwrapRef<typeof import('vue')['createApp']>
     readonly createCommandId: UnwrapRef<typeof import('./composables/c_pc_commands_api')['createCommandId']>
     readonly createPinia: UnwrapRef<typeof import('pinia')['createPinia']>
@@ -270,17 +577,62 @@ declare module 'vue' {
     readonly createWolDeviceStatus: UnwrapRef<typeof import('./composables/c_pc_status')['createWolDeviceStatus']>
     readonly createWolIntent: UnwrapRef<typeof import('./composables/c_pc_status')['createWolIntent']>
     readonly createWolRouterStatus: UnwrapRef<typeof import('./composables/c_pc_status')['createWolRouterStatus']>
+    readonly curCpuPct: UnwrapRef<typeof import('./composables/c_pc_devices')['curCpuPct']>
+    readonly curDiskSpeed: UnwrapRef<typeof import('./composables/c_pc_devices')['curDiskSpeed']>
+    readonly curGpuPct: UnwrapRef<typeof import('./composables/c_pc_devices')['curGpuPct']>
+    readonly curMemPct: UnwrapRef<typeof import('./composables/c_pc_devices')['curMemPct']>
+    readonly curNetSpeed: UnwrapRef<typeof import('./composables/c_pc_devices')['curNetSpeed']>
+    readonly currentLuciRouter: UnwrapRef<typeof import('./composables/c_router_tab')['currentLuciRouter']>
+    readonly currentNet: UnwrapRef<typeof import('./composables/c_net_tab')['currentNet']>
     readonly customRef: UnwrapRef<typeof import('vue')['customRef']>
+    readonly defaultTab: UnwrapRef<typeof import('./composables/c_global_tabs')['defaultTab']>
     readonly defineAsyncComponent: UnwrapRef<typeof import('vue')['defineAsyncComponent']>
     readonly defineComponent: UnwrapRef<typeof import('vue')['defineComponent']>
     readonly defineStore: UnwrapRef<typeof import('pinia')['defineStore']>
+    readonly deleteLuciRouter: UnwrapRef<typeof import('./composables/c_router_tab')['deleteLuciRouter']>
     readonly deleteNetworkInstance: UnwrapRef<typeof import('./composables/backend')['deleteNetworkInstance']>
+    readonly deleteTargetIdx: UnwrapRef<typeof import('./composables/c_net_tab')['deleteTargetIdx']>
+    readonly devicePanel: UnwrapRef<typeof import('./composables/c_pc_devices')['devicePanel']>
+    readonly deviceProbeTokens: UnwrapRef<typeof import('./composables/c_pc_devices')['deviceProbeTokens']>
+    readonly diskChartMax: UnwrapRef<typeof import('./composables/c_pc_devices')['diskChartMax']>
+    readonly diskChartSeries: UnwrapRef<typeof import('./composables/c_pc_devices')['diskChartSeries']>
+    readonly diskFillColor: UnwrapRef<typeof import('./composables/c_pc_devices')['diskFillColor']>
+    readonly diskList: UnwrapRef<typeof import('./composables/c_pc_devices')['diskList']>
+    readonly displayHostname: UnwrapRef<typeof import('./composables/c_net_tab')['displayHostname']>
+    readonly dkTotalPct: UnwrapRef<typeof import('./composables/c_pc_devices')['dkTotalPct']>
+    readonly doConnect: UnwrapRef<typeof import('./composables/c_net_tab')['doConnect']>
+    readonly doConnectWithBounce: UnwrapRef<typeof import('./composables/c_net_tab')['doConnectWithBounce']>
+    readonly doCreateSession: UnwrapRef<typeof import('./composables/c_pc_session_flow')['doCreateSession']>
+    readonly doDeleteNet: UnwrapRef<typeof import('./composables/c_net_tab')['doDeleteNet']>
+    readonly doDisconnect: UnwrapRef<typeof import('./composables/c_net_tab')['doDisconnect']>
+    readonly doShutdown: UnwrapRef<typeof import('./composables/c_pc_devices')['doShutdown']>
+    readonly doWake: UnwrapRef<typeof import('./composables/c_pc_devices')['doWake']>
+    readonly editingNetToml: UnwrapRef<typeof import('./composables/c_net_tab')['editingNetToml']>
     readonly effectScope: UnwrapRef<typeof import('vue')['effectScope']>
     readonly effectiveWolState: UnwrapRef<typeof import('./composables/c_pc_status')['effectiveWolState']>
+    readonly ensureStatsKeys: UnwrapRef<typeof import('./composables/c_pc_devices')['ensureStatsKeys']>
+    readonly ensureWolRouter: UnwrapRef<typeof import('./composables/c_pc_devices')['ensureWolRouter']>
+    readonly ensureWolStatus: UnwrapRef<typeof import('./composables/c_pc_devices')['ensureWolStatus']>
     readonly escapeTomlString: UnwrapRef<typeof import('./composables/c_pc_commands_api')['escapeTomlString']>
     readonly executeAgentCommand: UnwrapRef<typeof import('./composables/c_pc_commands_api')['executeAgentCommand']>
     readonly executeVpnTileAction: UnwrapRef<typeof import('./composables/mobile_vpn_tile')['executeVpnTileAction']>
+    readonly expandedOnlineDevices: UnwrapRef<typeof import('./composables/c_pc_devices')['expandedOnlineDevices']>
+    readonly expireWolIntents: UnwrapRef<typeof import('./composables/c_pc_devices')['expireWolIntents']>
+    readonly fetchNetInfo: UnwrapRef<typeof import('./composables/c_net_tab')['fetchNetInfo']>
+    readonly fetchStats: UnwrapRef<typeof import('./composables/c_pc_devices')['fetchStats']>
+    readonly findRouterEntry: UnwrapRef<typeof import('./composables/c_router_tab')['findRouterEntry']>
     readonly forceWolOffline: UnwrapRef<typeof import('./composables/c_pc_status')['forceWolOffline']>
+    readonly formatBytes: UnwrapRef<typeof import('./composables/c_net_tab')['formatBytes']>
+    readonly formatChartMemory: UnwrapRef<typeof import('./composables/c_pc_devices')['formatChartMemory']>
+    readonly formatChartPercent: UnwrapRef<typeof import('./composables/c_pc_devices')['formatChartPercent']>
+    readonly formatIp: UnwrapRef<typeof import('./composables/c_net_tab')['formatIp']>
+    readonly formatIpv6: UnwrapRef<typeof import('./composables/c_net_tab')['formatIpv6']>
+    readonly formatSpeedBps: UnwrapRef<typeof import('./composables/c_pc_devices')['formatSpeedBps']>
+    readonly formatSystemUptime: UnwrapRef<typeof import('./composables/c_pc_devices')['formatSystemUptime']>
+    readonly formatTransferBytes: UnwrapRef<typeof import('./composables/c_common_transfer')['formatTransferBytes']>
+    readonly formatTransferDuration: UnwrapRef<typeof import('./composables/c_common_transfer')['formatTransferDuration']>
+    readonly formatXLabel: UnwrapRef<typeof import('./composables/c_net_tab')['formatXLabel']>
+    readonly gbStr: UnwrapRef<typeof import('./composables/c_pc_devices')['gbStr']>
     readonly generateMenuItem: UnwrapRef<typeof import('./composables/tray')['generateMenuItem']>
     readonly generateNetworkConfig: UnwrapRef<typeof import('./composables/backend')['generateNetworkConfig']>
     readonly getActivePinia: UnwrapRef<typeof import('pinia')['getActivePinia']>
@@ -293,34 +645,70 @@ declare module 'vue' {
     readonly getMobileTunConfig: UnwrapRef<typeof import('./composables/backend')['getMobileTunConfig']>
     readonly getNetworkMetas: UnwrapRef<typeof import('./composables/backend')['getNetworkMetas']>
     readonly getServiceStatus: UnwrapRef<typeof import('./composables/backend')['getServiceStatus']>
+    readonly getSocks5Proxy: UnwrapRef<typeof import('./composables/c_net_tab')['getSocks5Proxy']>
     readonly getVpnPortalInfo: UnwrapRef<typeof import('./composables/backend')['getVpnPortalInfo']>
+    readonly getWolEffectiveState: UnwrapRef<typeof import('./composables/c_pc_devices')['getWolEffectiveState']>
+    readonly getWolPathType: UnwrapRef<typeof import('./composables/c_net_tab')['getWolPathType']>
+    readonly getWolPhaseLabel: UnwrapRef<typeof import('./composables/c_pc_devices')['getWolPhaseLabel']>
+    readonly gpuChartSeries: UnwrapRef<typeof import('./composables/c_pc_devices')['gpuChartSeries']>
+    readonly gpuModel: UnwrapRef<typeof import('./composables/c_pc_devices')['gpuModel']>
     readonly growSheetTextarea: UnwrapRef<typeof import('./composables/c_global_sheets')['growSheetTextarea']>
     readonly h: UnwrapRef<typeof import('vue')['h']>
+    readonly handleNativeTransfer: UnwrapRef<typeof import('./composables/c_common_transfer')['handleNativeTransfer']>
+    readonly handleRouterTransfer: UnwrapRef<typeof import('./composables/c_common_transfer')['handleRouterTransfer']>
+    readonly hasGPU: UnwrapRef<typeof import('./composables/c_pc_devices')['hasGPU']>
+    readonly historyStartLabel: UnwrapRef<typeof import('./composables/c_pc_devices')['historyStartLabel']>
     readonly httpCancel: UnwrapRef<typeof import('./composables/backend')['httpCancel']>
     readonly httpGet: UnwrapRef<typeof import('./composables/backend')['httpGet']>
     readonly httpPost: UnwrapRef<typeof import('./composables/backend')['httpPost']>
     readonly httpRequest: UnwrapRef<typeof import('./composables/backend')['httpRequest']>
+    readonly importFromClipboard: UnwrapRef<typeof import('./composables/c_pc_devices')['importFromClipboard']>
     readonly initMobileVpnService: UnwrapRef<typeof import('./composables/mobile_vpn')['initMobileVpnService']>
     readonly initRpcConnection: UnwrapRef<typeof import('./composables/backend')['initRpcConnection']>
     readonly initService: UnwrapRef<typeof import('./composables/backend')['initService']>
     readonly initWebClient: UnwrapRef<typeof import('./composables/backend')['initWebClient']>
     readonly inject: UnwrapRef<typeof import('vue')['inject']>
+    readonly invalidateWolRouterChecks: UnwrapRef<typeof import('./composables/c_pc_devices')['invalidateWolRouterChecks']>
+    readonly ipToNum: UnwrapRef<typeof import('./composables/c_net_tab')['ipToNum']>
+    readonly isAuthError: UnwrapRef<typeof import('./composables/c_pc_devices')['isAuthError']>
     readonly isClientRunning: UnwrapRef<typeof import('./composables/backend')['isClientRunning']>
+    readonly isLatestDeviceProbe: UnwrapRef<typeof import('./composables/c_pc_devices')['isLatestDeviceProbe']>
     readonly isProxy: UnwrapRef<typeof import('vue')['isProxy']>
     readonly isReactive: UnwrapRef<typeof import('vue')['isReactive']>
     readonly isReadonly: UnwrapRef<typeof import('vue')['isReadonly']>
     readonly isRef: UnwrapRef<typeof import('vue')['isRef']>
+    readonly isRouterHost: UnwrapRef<typeof import('./composables/c_net_tab')['isRouterHost']>
+    readonly isServer: UnwrapRef<typeof import('./composables/c_net_tab')['isServer']>
     readonly isWebClientConnected: UnwrapRef<typeof import('./composables/backend')['isWebClientConnected']>
+    readonly isWolBusyState: UnwrapRef<typeof import('./composables/c_pc_devices')['isWolBusyState']>
+    readonly kickWolTick: UnwrapRef<typeof import('./composables/c_pc_devices')['kickWolTick']>
+    readonly lastLuciLoadAt: UnwrapRef<typeof import('./composables/c_router_tab')['lastLuciLoadAt']>
+    readonly lastLuciPathType: UnwrapRef<typeof import('./composables/c_router_tab')['lastLuciPathType']>
+    readonly lastTraffic: UnwrapRef<typeof import('./composables/c_net_tab')['lastTraffic']>
     readonly listAgentTasks: UnwrapRef<typeof import('./composables/c_pc_commands_api')['listAgentTasks']>
     readonly listNetworkInstanceIds: UnwrapRef<typeof import('./composables/backend')['listNetworkInstanceIds']>
     readonly listenGlobalEvents: UnwrapRef<typeof import('./composables/event')['listenGlobalEvents']>
     readonly liveSessions: UnwrapRef<typeof import('./composables/c_pc_sessions')['liveSessions']>
     readonly loadLastNetworkInstanceId: UnwrapRef<typeof import('./composables/config')['loadLastNetworkInstanceId']>
+    readonly loadLuciConfig: UnwrapRef<typeof import('./composables/c_router_tab')['loadLuciConfig']>
     readonly loadMode: UnwrapRef<typeof import('./composables/mode')['loadMode']>
+    readonly loadNetworks: UnwrapRef<typeof import('./composables/c_net_tab')['loadNetworks']>
     readonly loadVpnTileStoppedInstanceIds: UnwrapRef<typeof import('./composables/config')['loadVpnTileStoppedInstanceIds']>
+    readonly loadWolConfig: UnwrapRef<typeof import('./composables/c_pc_devices')['loadWolConfig']>
+    readonly locale: UnwrapRef<typeof import('./composables/c_common_i18n')['locale']>
+    readonly luciCurrentPath: UnwrapRef<typeof import('./composables/c_router_tab')['luciCurrentPath']>
     readonly luciGetLastPath: UnwrapRef<typeof import('./composables/backend')['luciGetLastPath']>
+    readonly luciIdx: UnwrapRef<typeof import('./composables/c_router_tab')['luciIdx']>
+    readonly luciIframeKey: UnwrapRef<typeof import('./composables/c_router_tab')['luciIframeKey']>
+    readonly luciIframeNonce: UnwrapRef<typeof import('./composables/c_router_tab')['luciIframeNonce']>
+    readonly luciIframeSrc: UnwrapRef<typeof import('./composables/c_router_tab')['luciIframeSrc']>
+    readonly luciLoading: UnwrapRef<typeof import('./composables/c_router_tab')['luciLoading']>
     readonly luciProxyStart: UnwrapRef<typeof import('./composables/backend')['luciProxyStart']>
     readonly luciProxyStop: UnwrapRef<typeof import('./composables/backend')['luciProxyStop']>
+    readonly luciRouterId: UnwrapRef<typeof import('./composables/c_router_tab')['luciRouterId']>
+    readonly luciRouters: UnwrapRef<typeof import('./composables/c_router_tab')['luciRouters']>
+    readonly luciToml: UnwrapRef<typeof import('./composables/c_router_tab')['luciToml']>
+    readonly manageStatsPoll: UnwrapRef<typeof import('./composables/c_pc_devices')['manageStatsPoll']>
     readonly managementWarningDetails: UnwrapRef<typeof import('./composables/management_status')['managementWarningDetails']>
     readonly mapActions: UnwrapRef<typeof import('pinia')['mapActions']>
     readonly mapGetters: UnwrapRef<typeof import('pinia')['mapGetters']>
@@ -329,8 +717,41 @@ declare module 'vue' {
     readonly mapWritableState: UnwrapRef<typeof import('pinia')['mapWritableState']>
     readonly markRaw: UnwrapRef<typeof import('vue')['markRaw']>
     readonly markWolChecking: UnwrapRef<typeof import('./composables/c_pc_status')['markWolChecking']>
+    readonly memGBChartSeries: UnwrapRef<typeof import('./composables/c_pc_devices')['memGBChartSeries']>
+    readonly memGBHistory: UnwrapRef<typeof import('./composables/c_pc_devices')['memGBHistory']>
+    readonly memLabel: UnwrapRef<typeof import('./composables/c_pc_devices')['memLabel']>
+    readonly memTotal: UnwrapRef<typeof import('./composables/c_pc_devices')['memTotal']>
+    readonly memUsed: UnwrapRef<typeof import('./composables/c_pc_devices')['memUsed']>
+    readonly natLabel: UnwrapRef<typeof import('./composables/c_net_tab')['natLabel']>
+    readonly natTypeKey: UnwrapRef<typeof import('./composables/c_net_tab')['natTypeKey']>
+    readonly netChartMax: UnwrapRef<typeof import('./composables/c_pc_devices')['netChartMax']>
+    readonly netChartSeries: UnwrapRef<typeof import('./composables/c_pc_devices')['netChartSeries']>
+    readonly netConnectTime: UnwrapRef<typeof import('./composables/c_net_tab')['netConnectTime']>
+    readonly netConnecting: UnwrapRef<typeof import('./composables/c_net_tab')['netConnecting']>
+    readonly netDiscovering: UnwrapRef<typeof import('./composables/c_net_tab')['netDiscovering']>
+    readonly netExpanded: UnwrapRef<typeof import('./composables/c_net_tab')['netExpanded']>
+    readonly netIfaceIpv4: UnwrapRef<typeof import('./composables/c_net_tab')['netIfaceIpv4']>
+    readonly netIfaceIpv6: UnwrapRef<typeof import('./composables/c_net_tab')['netIfaceIpv6']>
+    readonly netIndex: UnwrapRef<typeof import('./composables/c_net_tab')['netIndex']>
+    readonly netInstId: UnwrapRef<typeof import('./composables/c_net_tab')['netInstId']>
+    readonly netList: UnwrapRef<typeof import('./composables/c_pc_devices')['netList']>
+    readonly netLoading: UnwrapRef<typeof import('./composables/c_net_tab')['netLoading']>
+    readonly netPeerInlineIp: UnwrapRef<typeof import('./composables/c_net_tab')['netPeerInlineIp']>
+    readonly netPeerTitle: UnwrapRef<typeof import('./composables/c_net_tab')['netPeerTitle']>
+    readonly netPeerVersion: UnwrapRef<typeof import('./composables/c_net_tab')['netPeerVersion']>
+    readonly netPeers: UnwrapRef<typeof import('./composables/c_net_tab')['netPeers']>
+    readonly netPeriod: UnwrapRef<typeof import('./composables/c_net_tab')['netPeriod']>
+    readonly netRunning: UnwrapRef<typeof import('./composables/c_net_tab')['netRunning']>
+    readonly netSelfIp: UnwrapRef<typeof import('./composables/c_net_tab')['netSelfIp']>
+    readonly netSelfNat: UnwrapRef<typeof import('./composables/c_net_tab')['netSelfNat']>
+    readonly netServers: UnwrapRef<typeof import('./composables/c_net_tab')['netServers']>
+    readonly netTextareaRef: UnwrapRef<typeof import('./composables/c_pc_devices')['netTextareaRef']>
+    readonly netTrafficSpeed: UnwrapRef<typeof import('./composables/c_net_tab')['netTrafficSpeed']>
+    readonly networks: UnwrapRef<typeof import('./composables/c_net_tab')['networks']>
+    readonly nextDeviceProbeToken: UnwrapRef<typeof import('./composables/c_pc_devices')['nextDeviceProbeToken']>
     readonly nextTick: UnwrapRef<typeof import('vue')['nextTick']>
     readonly normalizeConfigSource: UnwrapRef<typeof import('./composables/config_source')['normalizeConfigSource']>
+    readonly numericStatValue: UnwrapRef<typeof import('./composables/c_pc_devices')['numericStatValue']>
     readonly onActivated: UnwrapRef<typeof import('vue')['onActivated']>
     readonly onBeforeMount: UnwrapRef<typeof import('vue')['onBeforeMount']>
     readonly onBeforeRouteLeave: UnwrapRef<typeof import('vue-router')['onBeforeRouteLeave']>
@@ -339,10 +760,13 @@ declare module 'vue' {
     readonly onBeforeUpdate: UnwrapRef<typeof import('vue')['onBeforeUpdate']>
     readonly onDeactivated: UnwrapRef<typeof import('vue')['onDeactivated']>
     readonly onErrorCaptured: UnwrapRef<typeof import('vue')['onErrorCaptured']>
+    readonly onLuciDocClick: UnwrapRef<typeof import('./composables/c_router_tab')['onLuciDocClick']>
     readonly onMounted: UnwrapRef<typeof import('vue')['onMounted']>
+    readonly onNativeTransferEvent: UnwrapRef<typeof import('./composables/c_common_transfer')['onNativeTransferEvent']>
     readonly onNetworkInstanceChange: UnwrapRef<typeof import('./composables/mobile_vpn')['onNetworkInstanceChange']>
     readonly onNetworkInstanceUpdate: UnwrapRef<typeof import('./composables/mobile_vpn')['onNetworkInstanceUpdate']>
     readonly onNetworkInstancesChange: UnwrapRef<typeof import('./composables/mobile_vpn')['onNetworkInstancesChange']>
+    readonly onPcBodyTransitionEnd: UnwrapRef<typeof import('./composables/c_pc_devices')['onPcBodyTransitionEnd']>
     readonly onRenderTracked: UnwrapRef<typeof import('vue')['onRenderTracked']>
     readonly onRenderTriggered: UnwrapRef<typeof import('vue')['onRenderTriggered']>
     readonly onScopeDispose: UnwrapRef<typeof import('vue')['onScopeDispose']>
@@ -350,56 +774,146 @@ declare module 'vue' {
     readonly onUnmounted: UnwrapRef<typeof import('vue')['onUnmounted']>
     readonly onUpdated: UnwrapRef<typeof import('vue')['onUpdated']>
     readonly onWatcherCleanup: UnwrapRef<typeof import('vue')['onWatcherCleanup']>
+    readonly openAddNet: UnwrapRef<typeof import('./composables/c_net_tab')['openAddNet']>
+    readonly openCommandsPanel: UnwrapRef<typeof import('./composables/c_pc_devices')['openCommandsPanel']>
+    readonly openLuciEditorFn: UnwrapRef<typeof import('./composables/c_router_tab')['openLuciEditorFn']>
+    readonly openNetEditor: UnwrapRef<typeof import('./composables/c_net_tab')['openNetEditor']>
+    readonly openWolEditorFn: UnwrapRef<typeof import('./composables/c_pc_devices')['openWolEditorFn']>
     readonly otherUserNames: UnwrapRef<typeof import('./composables/c_pc_sessions')['otherUserNames']>
     readonly parseCommandsInline: UnwrapRef<typeof import('./composables/c_pc_commands_api')['parseCommandsInline']>
+    readonly parseLuciToml: UnwrapRef<typeof import('./composables/c_router_tab')['parseLuciToml']>
     readonly parseNetworkConfig: UnwrapRef<typeof import('./composables/backend')['parseNetworkConfig']>
     readonly parseStoredConfigs: UnwrapRef<typeof import('./composables/backend')['parseStoredConfigs']>
+    readonly parseWolToml: UnwrapRef<typeof import('./composables/c_pc_devices')['parseWolToml']>
+    readonly pcBodyEls: UnwrapRef<typeof import('./composables/c_pc_devices')['pcBodyEls']>
+    readonly pcBodyNatural: UnwrapRef<typeof import('./composables/c_pc_devices')['pcBodyNatural']>
+    readonly pcBodySettle: UnwrapRef<typeof import('./composables/c_pc_devices')['pcBodySettle']>
+    readonly pcBodyTimers: UnwrapRef<typeof import('./composables/c_pc_devices')['pcBodyTimers']>
+    readonly pcHeadMode: UnwrapRef<typeof import('./composables/c_pc_devices')['pcHeadMode']>
+    readonly pcMotionReduced: UnwrapRef<typeof import('./composables/c_pc_devices')['pcMotionReduced']>
+    readonly peerKey: UnwrapRef<typeof import('./composables/c_net_tab')['peerKey']>
+    readonly peerPrefixes: UnwrapRef<typeof import('./composables/c_net_tab')['peerPrefixes']>
+    readonly peerProtocols: UnwrapRef<typeof import('./composables/c_net_tab')['peerProtocols']>
     readonly prepareVpnService: UnwrapRef<typeof import('./composables/mobile_vpn')['prepareVpnService']>
+    readonly probeWolDevice: UnwrapRef<typeof import('./composables/c_pc_devices')['probeWolDevice']>
     readonly provide: UnwrapRef<typeof import('vue')['provide']>
+    readonly proxyUrl: UnwrapRef<typeof import('./composables/c_router_tab')['proxyUrl']>
+    readonly qualityText: UnwrapRef<typeof import('./composables/c_net_tab')['qualityText']>
     readonly reactive: UnwrapRef<typeof import('vue')['reactive']>
+    readonly readClipboard: UnwrapRef<typeof import('./composables/c_pc_devices')['readClipboard']>
     readonly readonly: UnwrapRef<typeof import('vue')['readonly']>
     readonly ref: UnwrapRef<typeof import('vue')['ref']>
+    readonly refreshLuciIframe: UnwrapRef<typeof import('./composables/c_router_tab')['refreshLuciIframe']>
+    readonly refreshNet: UnwrapRef<typeof import('./composables/c_net_tab')['refreshNet']>
+    readonly reloginLuciSession: UnwrapRef<typeof import('./composables/c_router_tab')['reloginLuciSession']>
     readonly removeVpnPortalClient: UnwrapRef<typeof import('./composables/backend')['removeVpnPortalClient']>
+    readonly resetDeviceStats: UnwrapRef<typeof import('./composables/c_pc_devices')['resetDeviceStats']>
     readonly resolveComponent: UnwrapRef<typeof import('vue')['resolveComponent']>
     readonly resolveTheme: UnwrapRef<typeof import('./composables/c_global_theme')['resolveTheme']>
+    readonly runCreateSession: UnwrapRef<typeof import('./composables/c_pc_session_flow')['runCreateSession']>
     readonly runNetworkInstance: UnwrapRef<typeof import('./composables/backend')['runNetworkInstance']>
+    readonly runWolPass: UnwrapRef<typeof import('./composables/c_pc_devices')['runWolPass']>
+    readonly safeLastNetworkId: UnwrapRef<typeof import('./composables/c_net_tab')['safeLastNetworkId']>
     readonly saveAndroidPreferences: UnwrapRef<typeof import('./composables/android_management')['saveAndroidPreferences']>
     readonly saveLastNetworkInstanceId: UnwrapRef<typeof import('./composables/config')['saveLastNetworkInstanceId']>
+    readonly saveLuciConfig: UnwrapRef<typeof import('./composables/c_router_tab')['saveLuciConfig']>
+    readonly saveLuciConfigSilent: UnwrapRef<typeof import('./composables/c_router_tab')['saveLuciConfigSilent']>
     readonly saveMode: UnwrapRef<typeof import('./composables/mode')['saveMode']>
+    readonly saveNetConfig: UnwrapRef<typeof import('./composables/c_net_tab')['saveNetConfig']>
     readonly saveNetworkConfig: UnwrapRef<typeof import('./composables/backend')['saveNetworkConfig']>
     readonly saveVpnTileStoppedInstanceIds: UnwrapRef<typeof import('./composables/config')['saveVpnTileStoppedInstanceIds']>
+    readonly saveWolConfig: UnwrapRef<typeof import('./composables/c_pc_devices')['saveWolConfig']>
+    readonly savingNet: UnwrapRef<typeof import('./composables/c_net_tab')['savingNet']>
+    readonly scheduleWolTick: UnwrapRef<typeof import('./composables/c_pc_devices')['scheduleWolTick']>
     readonly sendConfigs: UnwrapRef<typeof import('./composables/backend')['sendConfigs']>
+    readonly sendShutdown: UnwrapRef<typeof import('./composables/c_pc_devices')['sendShutdown']>
+    readonly sessionBusy: UnwrapRef<typeof import('./composables/c_pc_devices')['sessionBusy']>
     readonly sessionUserMatches: UnwrapRef<typeof import('./composables/c_pc_sessions')['sessionUserMatches']>
     readonly setActivePinia: UnwrapRef<typeof import('pinia')['setActivePinia']>
+    readonly setDefaultTab: UnwrapRef<typeof import('./composables/c_global_tabs')['setDefaultTab']>
     readonly setDeviceCommandsInToml: UnwrapRef<typeof import('./composables/c_pc_commands_api')['setDeviceCommandsInToml']>
     readonly setI18nLocale: UnwrapRef<typeof import('./composables/c_common_i18n')['setI18nLocale']>
     readonly setLoggingLevel: UnwrapRef<typeof import('./composables/backend')['setLoggingLevel']>
     readonly setMapStoreSuffix: UnwrapRef<typeof import('pinia')['setMapStoreSuffix']>
     readonly setMobileVpnErrorHandler: UnwrapRef<typeof import('./composables/mobile_vpn')['setMobileVpnErrorHandler']>
     readonly setMobileVpnTileActionHandler: UnwrapRef<typeof import('./composables/mobile_vpn')['setMobileVpnTileActionHandler']>
+    readonly setPcBodyRef: UnwrapRef<typeof import('./composables/c_pc_devices')['setPcBodyRef']>
     readonly setServiceStatus: UnwrapRef<typeof import('./composables/backend')['setServiceStatus']>
+    readonly setShowDebug: UnwrapRef<typeof import('./composables/c_global_tabs')['setShowDebug']>
+    readonly setShowDeleteConfirm: UnwrapRef<typeof import('./composables/c_net_tab')['setShowDeleteConfirm']>
+    readonly setShowLuciEditor: UnwrapRef<typeof import('./composables/c_router_tab')['setShowLuciEditor']>
+    readonly setShowLuciMenu: UnwrapRef<typeof import('./composables/c_router_tab')['setShowLuciMenu']>
+    readonly setShowNetEditor: UnwrapRef<typeof import('./composables/c_net_tab')['setShowNetEditor']>
+    readonly setShowSwitchMenu: UnwrapRef<typeof import('./composables/c_net_tab')['setShowSwitchMenu']>
+    readonly setShowWolEditor: UnwrapRef<typeof import('./composables/c_pc_devices')['setShowWolEditor']>
+    readonly setThemeMode: UnwrapRef<typeof import('./composables/c_global_theme')['setThemeMode']>
     readonly setTrayMenu: UnwrapRef<typeof import('./composables/tray')['setTrayMenu']>
     readonly setTrayRunState: UnwrapRef<typeof import('./composables/tray')['setTrayRunState']>
     readonly setTrayTooltip: UnwrapRef<typeof import('./composables/tray')['setTrayTooltip']>
     readonly setTunFd: UnwrapRef<typeof import('./composables/backend')['setTunFd']>
+    readonly setWolIntent: UnwrapRef<typeof import('./composables/c_pc_devices')['setWolIntent']>
+    readonly settingsIconStyle: UnwrapRef<typeof import('./composables/c_global_tabs')['settingsIconStyle']>
+    readonly settleWolIntent: UnwrapRef<typeof import('./composables/c_pc_devices')['settleWolIntent']>
     readonly shallowReactive: UnwrapRef<typeof import('vue')['shallowReactive']>
     readonly shallowReadonly: UnwrapRef<typeof import('vue')['shallowReadonly']>
     readonly shallowRef: UnwrapRef<typeof import('vue')['shallowRef']>
     readonly sheetScrollHost: UnwrapRef<typeof import('./composables/c_global_sheets')['sheetScrollHost']>
+    readonly showDebug: UnwrapRef<typeof import('./composables/c_global_tabs')['showDebug']>
+    readonly showDeleteConfirm: UnwrapRef<typeof import('./composables/c_net_tab')['showDeleteConfirm']>
+    readonly showLuciEditor: UnwrapRef<typeof import('./composables/c_router_tab')['showLuciEditor']>
+    readonly showLuciMenu: UnwrapRef<typeof import('./composables/c_router_tab')['showLuciMenu']>
+    readonly showNetEditor: UnwrapRef<typeof import('./composables/c_net_tab')['showNetEditor']>
+    readonly showSnack: UnwrapRef<typeof import('./composables/c_global_snack')['showSnack']>
+    readonly showSwitchMenu: UnwrapRef<typeof import('./composables/c_net_tab')['showSwitchMenu']>
+    readonly showWolEditor: UnwrapRef<typeof import('./composables/c_pc_devices')['showWolEditor']>
+    readonly shutdownTimeoutMsg: UnwrapRef<typeof import('./composables/c_pc_devices')['shutdownTimeoutMsg']>
+    readonly snackMsg: UnwrapRef<typeof import('./composables/c_global_snack')['snackMsg']>
+    readonly snackShow: UnwrapRef<typeof import('./composables/c_global_snack')['snackShow']>
+    readonly snackTimer: UnwrapRef<typeof import('./composables/c_global_snack')['snackTimer']>
+    readonly snackType: UnwrapRef<typeof import('./composables/c_global_snack')['snackType']>
+    readonly sortedPeers: UnwrapRef<typeof import('./composables/c_net_tab')['sortedPeers']>
+    readonly sortedServers: UnwrapRef<typeof import('./composables/c_net_tab')['sortedServers']>
+    readonly sortedWol: UnwrapRef<typeof import('./composables/c_pc_devices')['sortedWol']>
+    readonly startLuciProxy: UnwrapRef<typeof import('./composables/c_router_tab')['startLuciProxy']>
+    readonly startNetPeriod: UnwrapRef<typeof import('./composables/c_net_tab')['startNetPeriod']>
+    readonly startWolLoop: UnwrapRef<typeof import('./composables/c_pc_devices')['startWolLoop']>
+    readonly statsError: UnwrapRef<typeof import('./composables/c_pc_devices')['statsError']>
+    readonly statsHistory: UnwrapRef<typeof import('./composables/c_pc_devices')['statsHistory']>
+    readonly statsInfo: UnwrapRef<typeof import('./composables/c_pc_devices')['statsInfo']>
+    readonly statsLoading: UnwrapRef<typeof import('./composables/c_pc_devices')['statsLoading']>
+    readonly statsRaw: UnwrapRef<typeof import('./composables/c_pc_devices')['statsRaw']>
+    readonly statsTimer: UnwrapRef<typeof import('./composables/c_pc_devices')['statsTimer']>
     readonly stopAgentTask: UnwrapRef<typeof import('./composables/c_pc_commands_api')['stopAgentTask']>
+    readonly stopLuciProxyFn: UnwrapRef<typeof import('./composables/c_router_tab')['stopLuciProxyFn']>
+    readonly stopNetPeriod: UnwrapRef<typeof import('./composables/c_net_tab')['stopNetPeriod']>
+    readonly stopStatsPoll: UnwrapRef<typeof import('./composables/c_pc_devices')['stopStatsPoll']>
+    readonly stopWolLoop: UnwrapRef<typeof import('./composables/c_pc_devices')['stopWolLoop']>
     readonly storeToRefs: UnwrapRef<typeof import('pinia')['storeToRefs']>
+    readonly switchLuciRouter: UnwrapRef<typeof import('./composables/c_router_tab')['switchLuciRouter']>
+    readonly switchTab: UnwrapRef<typeof import('./composables/c_global_tabs')['switchTab']>
+    readonly switchToNet: UnwrapRef<typeof import('./composables/c_net_tab')['switchToNet']>
     readonly syncMobileVpnService: UnwrapRef<typeof import('./composables/mobile_vpn')['syncMobileVpnService']>
     readonly tcpPing: UnwrapRef<typeof import('./composables/backend')['tcpPing']>
+    readonly themeMode: UnwrapRef<typeof import('./composables/c_global_theme')['themeMode']>
     readonly toRaw: UnwrapRef<typeof import('vue')['toRaw']>
     readonly toRef: UnwrapRef<typeof import('vue')['toRef']>
     readonly toRefs: UnwrapRef<typeof import('vue')['toRefs']>
     readonly toValue: UnwrapRef<typeof import('vue')['toValue']>
+    readonly toggleDevicePanel: UnwrapRef<typeof import('./composables/c_pc_devices')['toggleDevicePanel']>
+    readonly trafficChartMax: UnwrapRef<typeof import('./composables/c_net_tab')['trafficChartMax']>
+    readonly trafficChartSeries: UnwrapRef<typeof import('./composables/c_net_tab')['trafficChartSeries']>
+    readonly trafficHistory: UnwrapRef<typeof import('./composables/c_net_tab')['trafficHistory']>
+    readonly transferAction: UnwrapRef<typeof import('./composables/c_common_transfer')['transferAction']>
+    readonly transferError: UnwrapRef<typeof import('./composables/c_common_transfer')['transferError']>
+    readonly transferName: UnwrapRef<typeof import('./composables/c_common_transfer')['transferName']>
+    readonly transferStates: UnwrapRef<typeof import('./composables/c_common_transfer')['transferStates']>
     readonly triggerRef: UnwrapRef<typeof import('vue')['triggerRef']>
     readonly tt: UnwrapRef<typeof import('./composables/c_common_i18n')['tt']>
     readonly ttx: UnwrapRef<typeof import('./composables/c_common_i18n')['ttx']>
     readonly unescapeTomlString: UnwrapRef<typeof import('./composables/c_pc_commands_api')['unescapeTomlString']>
     readonly unref: UnwrapRef<typeof import('vue')['unref']>
     readonly updateNetworkConfigState: UnwrapRef<typeof import('./composables/backend')['updateNetworkConfigState']>
+    readonly updateTrafficSpeed: UnwrapRef<typeof import('./composables/c_net_tab')['updateTrafficSpeed']>
     readonly useAttrs: UnwrapRef<typeof import('vue')['useAttrs']>
     readonly useCssModule: UnwrapRef<typeof import('vue')['useCssModule']>
     readonly useCssVars: UnwrapRef<typeof import('vue')['useCssVars']>
@@ -415,11 +929,31 @@ declare module 'vue' {
     readonly userSessions: UnwrapRef<typeof import('./composables/c_pc_sessions')['userSessions']>
     readonly vSheetDrag: UnwrapRef<typeof import('./composables/c_global_sheets')['vSheetDrag']>
     readonly validateConfig: UnwrapRef<typeof import('./composables/backend')['validateConfig']>
+    readonly visibleSettingsKeys: UnwrapRef<typeof import('./composables/c_global_tabs')['visibleSettingsKeys']>
+    readonly wakeTimeoutMsg: UnwrapRef<typeof import('./composables/c_pc_devices')['wakeTimeoutMsg']>
     readonly watch: UnwrapRef<typeof import('vue')['watch']>
     readonly watchEffect: UnwrapRef<typeof import('vue')['watchEffect']>
     readonly watchPostEffect: UnwrapRef<typeof import('vue')['watchPostEffect']>
     readonly watchSyncEffect: UnwrapRef<typeof import('vue')['watchSyncEffect']>
+    readonly wolDebug: UnwrapRef<typeof import('./composables/c_pc_devices')['wolDebug']>
+    readonly wolDeviceKey: UnwrapRef<typeof import('./composables/c_pc_devices')['wolDeviceKey']>
+    readonly wolDevices: UnwrapRef<typeof import('./composables/c_pc_devices')['wolDevices']>
+    readonly wolErrors: UnwrapRef<typeof import('./composables/c_pc_devices')['wolErrors']>
+    readonly wolHasActiveIntent: UnwrapRef<typeof import('./composables/c_pc_devices')['wolHasActiveIntent']>
     readonly wolIntentExpired: UnwrapRef<typeof import('./composables/c_pc_status')['wolIntentExpired']>
     readonly wolIntentPhase: UnwrapRef<typeof import('./composables/c_pc_status')['wolIntentPhase']>
+    readonly wolIntents: UnwrapRef<typeof import('./composables/c_pc_devices')['wolIntents']>
+    readonly wolLoopRerun: UnwrapRef<typeof import('./composables/c_pc_devices')['wolLoopRerun']>
+    readonly wolLoopRunning: UnwrapRef<typeof import('./composables/c_pc_devices')['wolLoopRunning']>
+    readonly wolOnlineCount: UnwrapRef<typeof import('./composables/c_pc_devices')['wolOnlineCount']>
+    readonly wolOnlineRouterCount: UnwrapRef<typeof import('./composables/c_pc_devices')['wolOnlineRouterCount']>
+    readonly wolPassActive: UnwrapRef<typeof import('./composables/c_pc_devices')['wolPassActive']>
+    readonly wolPendingDelay: UnwrapRef<typeof import('./composables/c_pc_devices')['wolPendingDelay']>
+    readonly wolRouterIps: UnwrapRef<typeof import('./composables/c_pc_devices')['wolRouterIps']>
+    readonly wolRouters: UnwrapRef<typeof import('./composables/c_pc_devices')['wolRouters']>
+    readonly wolStatus: UnwrapRef<typeof import('./composables/c_pc_devices')['wolStatus']>
+    readonly wolTextareaRef: UnwrapRef<typeof import('./composables/c_pc_devices')['wolTextareaRef']>
+    readonly wolTickTimer: UnwrapRef<typeof import('./composables/c_pc_devices')['wolTickTimer']>
+    readonly wolToml: UnwrapRef<typeof import('./composables/c_pc_devices')['wolToml']>
   }
 }

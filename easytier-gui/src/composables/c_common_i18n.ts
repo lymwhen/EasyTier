@@ -1,8 +1,10 @@
 // Fork-only i18n：内联字典与 tt/ttx 助手（结构调整 A1 从 pages/home.vue 原样外置）。
 // 当前语言由页面通过 setI18nLocale() 镜像自 vue-i18n 实例，行为与原内联实现一致。
-import { shallowRef } from 'vue'
+import { computed, shallowRef } from 'vue'
 
 const localeRef = shallowRef('en')
+
+export const locale = computed(() => localeRef.value)
 
 export function setI18nLocale(l: string) {
   localeRef.value = l
