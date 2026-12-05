@@ -10,11 +10,11 @@ use hyper_util::rt::TokioIo;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use tauri::Manager;
-use tokio::sync::Mutex;
-use uuid::Uuid;
 use tauri::{AppHandle, Emitter};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpSocket};
+use tokio::sync::Mutex;
+use uuid::Uuid;
 
 // ============================================================
 // LuCI HTTP Reverse Proxy (local iframe → router)
@@ -1570,4 +1570,3 @@ mod router_download_tests {
         ));
     }
 }
-

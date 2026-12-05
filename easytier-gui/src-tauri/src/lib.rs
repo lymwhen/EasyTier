@@ -3,9 +3,9 @@
 
 #[cfg(target_os = "android")]
 mod android_management;
-mod elevate;
 mod c_http_bridge;
 mod c_luci_proxy;
+mod elevate;
 
 #[cfg(target_os = "linux")]
 mod linux_tray;
@@ -1125,5 +1125,3 @@ pub fn run_cli() -> std::process::ExitCode {
         .unwrap()
         .block_on(async { easytier::core::main().await })
 }
-
-
