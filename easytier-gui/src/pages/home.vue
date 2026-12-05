@@ -1,10 +1,12 @@
+    <CHelpSheet />
+    <CAboutSheet />
 <script setup lang="ts">
 import { listen } from '@tauri-apps/api/event'
 import { type } from '@tauri-apps/plugin-os'
 import { I18nUtils } from 'easytier-frontend-lib'
 import pkg from '~/../package.json'
 import { initRpcConnection } from '~/composables/backend'
-import { ABOUT_APP_RELEASE_URL, ABOUT_ASSISTANT_URL, ABOUT_DEPS_RELEASE_URL, ABOUT_EASYTIER_URL, ABOUT_THIS_URL, ABOUT_WOLPLUS_DEP_URL, ABOUT_WOLPLUS_URL, copiedIdx, copyHelpCfg, HELP_CMD_SAMPLES, HELP_DOC, helpCardsOf, helpCfgOf, helpOpen, helpTab, helpTipOf, hl, openHelpUrl, setHelpTab, setShowAboutDlg, setShowHelpDlg, showAboutDlg, showHelpDlg, toggleHelpCard } from '~/composables/c_common_help_doc'
+import { setShowAboutDlg, setShowHelpDlg } from '~/composables/c_common_help_doc'
 import { setI18nLocale, tt } from '~/composables/c_common_i18n'
 import { handleRouterTransfer, onNativeTransferEvent, type RouterTransferPayload } from '~/composables/c_common_transfer'
 import { showSnack, snackTimer } from '~/composables/c_global_snack'
@@ -1218,221 +1220,7 @@ onUnmounted(() => {
 
     <CAppDialogs />
 
-    <!-- Help Dialog -->
-    <div v-if="showHelpDlg" class="md-sheet-scrim" @click.self="setShowHelpDlg(false)">
-      <div class="md-sheet md-help-sheet" role="dialog" aria-modal="true" :aria-label="tt('help')">
-        <div v-sheet-drag="{ close: () => setShowHelpDlg(false) }" class="md-sheet-handle" aria-hidden="true" />
-        <div class="md-sheet-head">
-          <div class="md-sheet-titles">
-            <div class="md-sheet-title">
-              {{ tt('help') }}
-            </div>
-          </div>
-        </div>
-        <div class="md-help-tabs" role="tablist">
-          <button v-for="t in HELP_DOC" :key="t.id" type="button" role="tab" class="md-help-chip" :class="{ 'md-help-chip-on': helpTab === t.id }" :aria-selected="helpTab === t.id" @click="setHelpTab(t.id)">
-            {{ hl(t.tab) }}
-          </button>
-        </div>
-        <div class="md-sheet-body">
-          <!-- Tab tip -->
-          <div class="md-help-tip">
-            {{ helpTipOf(helpTab) }}
-          </div>
 
-          <!-- Cards -->
-          <div v-for="c in helpCardsOf(helpTab)" :key="c.id" class="md-hcard" :class="[{ 'md-hcard-open': helpOpen[c.id] }, c.adv ? 'md-hcard-adv' : '']">
-            <div class="md-hcard-hd" @click="toggleHelpCard(c.id)">
-              <div class="md-hcard-grp">
-                <div class="md-hcard-tt">
-                  {{ hl(c.title) }}
-                  <span v-if="c.badge" class="md-hcard-badge" :class="`md-hcard-badge-${c.badge.toLowerCase()}`">{{ c.badge }}</span>
-                </div>
-                <div v-if="c.sub" class="md-hcard-ts">
-                  {{ hl(c.sub) }}
-                </div>
-              </div>
-              <svg class="md-hcard-ar" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9" /></svg>
-            </div>
-            <div class="md-hcard-wp">
-              <div class="md-hcard-in">
-                <div v-for="(it, i) in c.items ?? []" :key="`i${i}`" class="md-hcard-li">
-                  <b>{{ hl(it.l) }}</b><template v-if="it.t[0] || it.t[1]">{{ hl(it.t) }}</template>
-                </div>
-                <div v-for="(cd, i) in c.codes ?? []" :key="`c${i}`" class="md-hcard-cw">
-                  <pre class="md-hcard-code">{{ cd }}</pre>
-                  <button class="md-hcard-copy" @click="copyHelpCfg(cd, `${c.id}-${i}`)">
-                    {{ copiedIdx === `${c.id}-${i}` ? tt('copiedCode') : tt('copyCode') }}
-                  </button>
-                </div>
-                <div v-if="c.catalogue" class="md-hcard-blk">
-                  {{ tt('helpSamplesLabel') }}
-                </div>
-                <div v-if="c.catalogue" class="md-hcard-cw md-hcard-cw--scroll">
-                  <pre class="md-hcard-code md-hcard-code--scroll">{{ HELP_CMD_SAMPLES }}</pre>
-                  <button class="md-hcard-copy" @click="copyHelpCfg(HELP_CMD_SAMPLES, `${c.id}-cat`)">
-                    {{ copiedIdx === `${c.id}-cat` ? tt('copiedCode') : tt('copyCode') }}
-                  </button>
-                </div>
-                <div v-if="c.cfg" class="md-hcard-blk">
-                  {{ tt('helpFieldsLabel') }}
-                </div>
-                <div v-if="c.cfg" class="md-hcard-cw md-hcard-cw--scroll">
-                  <pre class="md-hcard-code md-hcard-code--scroll">{{ helpCfgOf(c) }}</pre>
-                  <button class="md-hcard-copy" @click="copyHelpCfg(helpCfgOf(c), `${c.id}-cfg`)">
-                    {{ copiedIdx === `${c.id}-cfg` ? tt('copiedCode') : tt('copyCode') }}
-                  </button>
-                </div>
-                <div v-if="c.warn" class="md-hcard-warn">
-                  <div class="md-hcard-warn-t">
-                    {{ hl(c.warn.l) }}
-                  </div>
-                  <div>
-                    {{ hl(c.warn.t) }}
-                  </div>
-                  <div v-for="(wc, i) in c.warn.codes ?? []" :key="`w${i}`" class="md-hcard-cw">
-                    <pre class="md-hcard-code md-hcard-code--in">{{ wc }}</pre>
-                    <button class="md-hcard-copy" @click="copyHelpCfg(wc, `${c.id}-w${i}`)">
-                      {{ copiedIdx === `${c.id}-w${i}` ? tt('copiedCode') : tt('copyCode') }}
-                    </button>
-                  </div>
-                </div>
-                <div v-if="c.links" class="md-about-links">
-                  <a v-for="(lk, i) in c.links" :key="`l${i}`" class="md-settings-btn md-settings-btn-primary md-help-link" @click.prevent="openHelpUrl(lk.url)">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
-                    {{ hl(lk.label) }}
-                  </a>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="md-sheet-ft">
-          <div class="flex-1" />
-          <button class="md-dlg-btn" @click="setShowHelpDlg(false)">
-            {{ tt('close') }}
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- About Dialog -->
-    <div v-if="showAboutDlg" class="md-sheet-scrim" @click.self="setShowAboutDlg(false)">
-      <div class="md-sheet md-about-dlg" role="dialog" aria-modal="true" :aria-label="tt('about')">
-        <div v-sheet-drag="{ close: () => setShowAboutDlg(false) }" class="md-sheet-handle" aria-hidden="true" />
-        <div class="md-sheet-head">
-          <div class="md-sheet-titles">
-            <div class="md-sheet-title">
-              {{ tt('about') }}
-            </div>
-          </div>
-        </div>
-        <div class="md-sheet-body">
-          <!-- Positioning -->
-          <div class="md-help-section">
-            <div class="md-help-title">
-              EasyTier + WOLPlus <span class="md-about-ver">v{{ pkg.version }}</span>
-            </div>
-            <div class="md-help-desc">
-              {{ tt('aboutDesc') }}
-            </div>
-          </div>
-
-          <!-- What it does -->
-          <hr class="md-help-divider">
-          <div class="md-help-section">
-            <div class="md-help-title">
-              {{ tt('aboutFeatTitle') }}
-            </div>
-            <div v-for="(p, i) in tt('aboutFeatures').split('\n')" :key="`af${i}`" class="md-help-param">
-              <code>{{ p.split(' — ')[0] }}</code> — {{ p.split(' — ').slice(1).join(' — ') }}
-            </div>
-          </div>
-
-          <!-- Where to go next -->
-          <hr class="md-help-divider">
-          <div class="md-help-section">
-            <div class="md-help-title">
-              {{ tt('aboutGuideTitle') }}
-            </div>
-            <div v-for="(p, i) in tt('aboutGuide').split('\n')" :key="`ag${i}`" class="md-help-param">
-              <code>{{ p.split(' — ')[0] }}</code> — {{ p.split(' — ').slice(1).join(' — ') }}
-            </div>
-            <div class="md-about-links">
-              <a class="md-settings-btn md-settings-btn-primary md-help-link" @click.prevent="setShowHelpDlg(true); setShowAboutDlg(false)">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-2.9 2.5-2.9 4" /><line x1="12" y1="17.5" x2="12.01" y2="17.5" /></svg>
-                {{ tt('aboutHelpBtn') }}
-              </a>
-              <a class="md-settings-btn md-settings-btn-primary md-help-link" @click.prevent="openHelpUrl(ABOUT_DEPS_RELEASE_URL)">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
-                {{ tt('aboutDepsBtn') }}
-              </a>
-              <a class="md-settings-btn md-settings-btn-primary md-help-link" @click.prevent="openHelpUrl(ABOUT_APP_RELEASE_URL)">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
-                {{ tt('aboutAppBtn') }}
-              </a>
-              <a class="md-settings-btn md-settings-btn-primary md-help-link" @click.prevent="openHelpUrl(ABOUT_ASSISTANT_URL)">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
-                {{ tt('aboutAssistantBtn') }}
-              </a>
-            </div>
-          </div>
-
-          <!-- 项目地址 -->
-          <hr class="md-help-divider">
-          <div class="md-help-section">
-            <div class="md-help-title">
-              {{ tt('aboutLinks') }}
-            </div>
-            <div class="md-help-desc" style="margin-bottom:4px">
-              {{ tt('aboutThisProject') }}
-            </div>
-            <a class="md-settings-btn md-settings-btn-primary md-help-link" @click.prevent="openHelpUrl(ABOUT_THIS_URL)">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
-              github.com/lymwhen/EasyTier
-            </a>
-            <div class="md-help-desc" style="margin-top:10px;margin-bottom:4px">
-              {{ tt('aboutWolplusDep') }}
-            </div>
-            <a class="md-settings-btn md-settings-btn-primary md-help-link" @click.prevent="openHelpUrl(ABOUT_WOLPLUS_DEP_URL)">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
-              github.com/lymwhen/luci-app-wolplus
-            </a>
-          </div>
-
-          <!-- 致谢与许可 -->
-          <hr class="md-help-divider">
-          <div class="md-help-section">
-            <div class="md-help-title">
-              {{ tt('aboutThanks') }}
-            </div>
-            <div class="md-help-desc" style="margin-bottom:4px">
-              <b>EasyTier</b> — {{ tt('aboutEasyTierDesc') }}
-            </div>
-            <a class="md-settings-btn md-settings-btn-primary md-help-link" @click.prevent="openHelpUrl(ABOUT_EASYTIER_URL)">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
-              github.com/EasyTier/EasyTier
-            </a>
-            <div class="md-help-desc" style="margin-top:10px;margin-bottom:4px">
-              <b>luci-app-wolplus</b> — {{ tt('aboutWolplusDesc') }}
-            </div>
-            <a class="md-settings-btn md-settings-btn-primary md-help-link" @click.prevent="openHelpUrl(ABOUT_WOLPLUS_URL)">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
-              github.com/animegasan/luci-app-wolplus
-            </a>
-            <div class="md-help-desc" style="margin-top:12px">
-              <b>{{ tt('aboutLicense') }}</b> — {{ tt('aboutLicenseDesc') }}
-            </div>
-          </div>
-        </div>
-        <div class="md-sheet-ft">
-          <div class="flex-1" />
-          <button class="md-dlg-btn" @click="setShowAboutDlg(false)">
-            {{ tt('close') }}
-          </button>
-        </div>
-      </div>
-    </div>
 
     <CSnackbar />
   </div>
@@ -2002,6 +1790,375 @@ html[data-theme='dark'] .pc-run-error {
   background: color-mix(in srgb, var(--pc-on-surface) 8%, var(--pc-surface-highest));
 }
 
+/* ===== 帮助/关于抽屉样式（A4-4：两组件共享，故置于全局） ===== */
+html[data-theme='dark'] .md-hdr {
+  background: linear-gradient(180deg, rgba(18, 18, 18, 0.34), rgba(0, 0, 0, 0.1)), rgba(0, 0, 0, 0.08);
+  border-bottom-color: rgba(255, 255, 255, 0.09);
+  backdrop-filter: brightness(1.04) saturate(360%) contrast(1.02) blur(18px);
+  -webkit-backdrop-filter: brightness(1.04) saturate(360%) contrast(1.02) blur(18px);
+  box-shadow:
+    0 8px 20px rgba(0, 0, 0, 0.38),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.075);
+}
+html[data-theme='dark'] .md-hdr::before {
+  background: linear-gradient(180deg, var(--bg) 0%, transparent 34%);
+}
+html[data-theme='dark'] .md-hero-connected {
+  background: linear-gradient(135deg, var(--n3-hero-green-a), var(--n3-hero-green-b)) !important;
+}
+.md-help-hd-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 12px 4px 18px;
+}
+.md-help-hd-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+.md-help-hd-x {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.md-help-hd-x:hover {
+  background: rgba(127, 127, 127, 0.16);
+}
+.md-help-tabs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 18px 12px;
+  scrollbar-width: none;
+}
+.md-help-tabs::-webkit-scrollbar {
+  display: none;
+}
+.md-help-chip {
+  flex: none;
+  padding: 8px 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--pc-surface-low);
+  color: var(--pc-on-surface-var);
+  font-size: 0.84rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.md-help-chip-on {
+  background: var(--pc-primary-container);
+  color: var(--pc-on-primary-container);
+}
+.md-help-tip {
+  margin: 10px 0 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--pc-surface-low);
+  color: var(--pc-on-surface-var);
+  font-size: 0.79rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.md-hcard {
+  margin-bottom: 10px;
+  border-radius: 16px;
+  background: var(--pc-card-bg);
+  color: var(--pc-on-surface);
+  overflow: hidden;
+}
+.md-hcard-hd {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.md-hcard-grp { flex: 1; min-width: 0; }
+.md-hcard-tt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+.md-hcard-ts {
+  margin-top: 3px;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--pc-on-surface-var);
+  overflow-wrap: anywhere;
+}
+.md-hcard-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+}
+.md-hcard-badge-instant { background: rgba(48, 209, 88, 0.16); color: #1d7a3c; }
+.md-hcard-badge-long_running { background: rgba(235, 104, 52, 0.16); color: #a13c14; }
+.md-hcard-badge-gui { background: rgba(124, 77, 255, 0.16); color: #5b2bd9; }
+html[data-theme='dark'] .md-hcard-badge-instant { color: #7ee2a0; }
+html[data-theme='dark'] .md-hcard-badge-long_running { color: #ffb59a; }
+html[data-theme='dark'] .md-hcard-badge-gui { color: #c9b3ff; }
+.md-hcard-ar {
+  flex: none;
+  color: var(--pc-on-surface-var);
+  transition: transform 0.3s cubic-bezier(0.2, 0, 0, 1);
+}
+.md-hcard-open .md-hcard-ar { transform: rotate(180deg); }
+.md-hcard-wp {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.3s cubic-bezier(0.2, 0, 0, 1);
+}
+.md-hcard-open .md-hcard-wp { grid-template-rows: 1fr; }
+.md-hcard-in {
+  min-height: 0;
+  overflow: hidden;
+  padding: 0 14px;
+}
+.md-hcard-open .md-hcard-in { padding-bottom: 12px; }
+.md-hcard-li {
+  margin-bottom: 7px;
+  font-size: 0.81rem;
+  line-height: 1.6;
+  color: var(--pc-on-surface-var);
+  overflow-wrap: anywhere;
+}
+.md-hcard-li b {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  color: var(--pc-on-surface-var);
+  opacity: 0.72;
+}
+.md-hcard-blk {
+  margin: 10px 0 4px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  color: var(--pc-on-surface-var);
+  opacity: 0.78;
+}
+.md-hcard-cw { position: relative; margin: 6px 0; }
+.md-hcard-code {
+  margin: 0;
+  min-height: 44px;
+  padding: 10px 64px 10px 12px;
+  border-radius: 12px;
+  background: var(--pc-surface-high);
+  color: var(--pc-on-surface);
+  font-size: 0.74rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  font-family: 'Cascadia Code', 'Fira Code', 'JetBrains Mono', 'SF Mono', 'Consolas', monospace;
+}
+.md-hcard-code--scroll {
+  max-height: 230px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.md-hcard-code--in { margin-top: 6px; }
+.md-hcard-copy {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 4px 10px;
+  border: none;
+  border-radius: 8px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+  background: var(--pc-surface-lowest);
+  color: var(--pc-on-surface-var);
+}
+.md-hcard-warn {
+  margin: 10px 0 2px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(255, 152, 0, 0.1);
+  font-size: 0.79rem;
+  line-height: 1.6;
+  color: var(--pc-on-surface-var);
+  overflow-wrap: anywhere;
+}
+.md-hcard-warn-t { margin-bottom: 3px; font-weight: 700; color: var(--pc-on-surface); }
+.md-hcard-adv {
+  background: var(--pc-surface);
+}
+.md-hcard-adv .md-hcard-tt {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--pc-on-surface-var);
+  opacity: 0.82;
+}
+.md-hcard-adv .md-hcard-ts { opacity: 0.7; }
+.md-hcard-adv .md-hcard-ar { opacity: 0.45; }
+.md-hcard-adv .md-hcard-in { padding-bottom: 0; }
+.md-hcard-adv.md-hcard-open .md-hcard-in { padding-bottom: 10px; }
+.md-help-section {
+  padding: 12px 0;
+}
+.md-help-section + .md-help-section {
+  border-top: 1px solid var(--line);
+}
+.md-help-divider {
+  border: none;
+  border-top: 1px solid var(--line);
+  margin: 0;
+}
+.md-help-title {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 4px;
+}
+.md-help-desc {
+  font-size: 0.82rem;
+  color: var(--muted);
+  line-height: 1.5;
+  margin-bottom: 4px;
+}
+.md-help-dep {
+  font-size: 0.78rem;
+  color: var(--muted);
+  line-height: 1.4;
+  margin-bottom: 8px;
+}
+.md-help-link {
+  text-decoration: none;
+  margin-bottom: 10px;
+}
+.md-help-cfg-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--muted);
+  margin-bottom: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.md-help-cfg-wrap {
+  position: relative;
+}
+.md-help-code {
+  font-size: 0.76rem;
+  line-height: 1.55;
+  padding: 10px 12px;
+  margin: 0 0 4px;
+  border-radius: 10px;
+  background: rgba(127, 127, 127, 0.06);
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  font-family: 'Cascadia Code', 'Fira Code', 'JetBrains Mono', 'SF Mono', 'Consolas', monospace;
+}
+html[data-theme='dark'] .md-help-code {
+  background: rgba(255, 255, 255, 0.04);
+}
+.md-help-code--scroll {
+  max-height: 240px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.md-help-subtitle {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--ink);
+  opacity: 0.75;
+  margin: 10px 0 2px;
+}
+.md-help-copy {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  padding: 3px 10px;
+  border: none;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  background: rgba(127, 127, 127, 0.15);
+  color: var(--muted);
+  transition: opacity 0.15s;
+}
+.md-help-copy:active {
+  opacity: 0.8;
+}
+html[data-theme='dark'] .md-help-copy {
+  background: rgba(255, 255, 255, 0.1);
+}
+.md-help-param {
+  font-size: 0.78rem;
+  color: var(--muted);
+  line-height: 1.6;
+  margin-bottom: 2px;
+}
+.md-help-param code {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--ink);
+  margin-right: 8px;
+}
+.md-help-note {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(127, 127, 127, 0.06);
+  font-size: 0.78rem;
+  color: var(--muted);
+  line-height: 1.5;
+  margin-top: 8px;
+}
+html[data-theme='dark'] .md-help-note {
+  background: rgba(255, 255, 255, 0.04);
+}
+.md-help-note code {
+  font-size: 0.75rem;
+  color: var(--ink);
+}
+html[data-theme='dark'] .md-hero {
+  background: linear-gradient(135deg, var(--n3-hero-blue-a), var(--n3-hero-blue-b));
+  box-shadow: var(--md-shadow);
+}
+html[data-theme='dark'] .md-hero-purple {
+  background: linear-gradient(135deg, var(--n3-hero-pink-a), var(--n3-hero-pink-b)) !important;
+}
+html[data-theme='dark'] .md-hero-blue {
+  background: linear-gradient(135deg, var(--n3-hero-blue-a), var(--n3-hero-blue-b)) !important;
+}
+html[data-theme='dark'] .md-hero-metric {
+  background: #111214;
+  box-shadow: none;
+}
+.md-help-sheet .md-help-tabs {
+  flex: none;
+  padding: 2px 4px 10px;
+}
+
 </style>
 
 <style scoped>
@@ -2038,18 +2195,6 @@ html[data-theme='dark'] .pc-run-error {
 .md-hdr > * {
   position: relative;
   z-index: 1;
-}
-html[data-theme='dark'] .md-hdr {
-  background: linear-gradient(180deg, rgba(18, 18, 18, 0.34), rgba(0, 0, 0, 0.1)), rgba(0, 0, 0, 0.08);
-  border-bottom-color: rgba(255, 255, 255, 0.09);
-  backdrop-filter: brightness(1.04) saturate(360%) contrast(1.02) blur(18px);
-  -webkit-backdrop-filter: brightness(1.04) saturate(360%) contrast(1.02) blur(18px);
-  box-shadow:
-    0 8px 20px rgba(0, 0, 0, 0.38),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.075);
-}
-html[data-theme='dark'] .md-hdr::before {
-  background: linear-gradient(180deg, var(--bg) 0%, transparent 34%);
 }
 .md-hdr-title {
   /* bigger but lighter; the bar height is fixed so this cannot grow it */
@@ -2138,9 +2283,6 @@ html[data-theme='dark'] .md-hdr::before {
 }
 /* Connected hero card: green-tinted accent */
 .md-hero-connected {
-  background: linear-gradient(135deg, var(--n3-hero-green-a), var(--n3-hero-green-b)) !important;
-}
-html[data-theme='dark'] .md-hero-connected {
   background: linear-gradient(135deg, var(--n3-hero-green-a), var(--n3-hero-green-b)) !important;
 }
 .md-status-pill {
@@ -3418,257 +3560,10 @@ html[data-theme='dark'] .net-peer-left .md-chip-prefix {
 }
 
 /* ==================== Help dialog: chips + accordions ==================== */
-.md-help-hd-top {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 13px 12px 4px 18px;
-}
-.md-help-hd-title {
-  flex: 1;
-  min-width: 0;
-  font-size: 0.95rem;
-  font-weight: 700;
-  color: var(--ink);
-}
-.md-help-hd-x {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-.md-help-hd-x:hover {
-  background: rgba(127, 127, 127, 0.16);
-}
-.md-help-tabs {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  padding: 2px 18px 12px;
-  scrollbar-width: none;
-}
-.md-help-tabs::-webkit-scrollbar {
-  display: none;
-}
-.md-help-chip {
-  flex: none;
-  padding: 8px 18px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--pc-surface-low);
-  color: var(--pc-on-surface-var);
-  font-size: 0.84rem;
-  font-weight: 600;
-  line-height: 1;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background 0.2s ease, color 0.2s ease;
-  -webkit-tap-highlight-color: transparent;
-}
-.md-help-chip-on {
-  background: var(--pc-primary-container);
-  color: var(--pc-on-primary-container);
-}
-.md-help-tip {
-  margin: 10px 0 12px;
-  padding: 10px 12px;
-  border-radius: 14px;
-  background: var(--pc-surface-low);
-  color: var(--pc-on-surface-var);
-  font-size: 0.79rem;
-  line-height: 1.55;
-  overflow-wrap: anywhere;
-}
-.md-hcard {
-  margin-bottom: 10px;
-  border-radius: 16px;
-  background: var(--pc-card-bg);
-  color: var(--pc-on-surface);
-  overflow: hidden;
-}
-.md-hcard-hd {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 14px;
-  cursor: pointer;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-tap-highlight-color: transparent;
-}
-.md-hcard-grp { flex: 1; min-width: 0; }
-.md-hcard-tt {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  font-size: 0.92rem;
-  font-weight: 600;
-}
-.md-hcard-ts {
-  margin-top: 3px;
-  font-size: 0.75rem;
-  line-height: 1.4;
-  color: var(--pc-on-surface-var);
-  overflow-wrap: anywhere;
-}
-.md-hcard-badge {
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 0.6rem;
-  font-weight: 700;
-  letter-spacing: 0.4px;
-}
-.md-hcard-badge-instant { background: rgba(48, 209, 88, 0.16); color: #1d7a3c; }
-.md-hcard-badge-long_running { background: rgba(235, 104, 52, 0.16); color: #a13c14; }
-.md-hcard-badge-gui { background: rgba(124, 77, 255, 0.16); color: #5b2bd9; }
-html[data-theme='dark'] .md-hcard-badge-instant { color: #7ee2a0; }
-html[data-theme='dark'] .md-hcard-badge-long_running { color: #ffb59a; }
-html[data-theme='dark'] .md-hcard-badge-gui { color: #c9b3ff; }
-.md-hcard-ar {
-  flex: none;
-  color: var(--pc-on-surface-var);
-  transition: transform 0.3s cubic-bezier(0.2, 0, 0, 1);
-}
-.md-hcard-open .md-hcard-ar { transform: rotate(180deg); }
-.md-hcard-wp {
-  display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows 0.3s cubic-bezier(0.2, 0, 0, 1);
-}
-.md-hcard-open .md-hcard-wp { grid-template-rows: 1fr; }
-.md-hcard-in {
-  min-height: 0;
-  overflow: hidden;
-  padding: 0 14px;
-}
-.md-hcard-open .md-hcard-in { padding-bottom: 12px; }
-.md-hcard-li {
-  margin-bottom: 7px;
-  font-size: 0.81rem;
-  line-height: 1.6;
-  color: var(--pc-on-surface-var);
-  overflow-wrap: anywhere;
-}
-.md-hcard-li b {
-  display: block;
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.3px;
-  color: var(--pc-on-surface-var);
-  opacity: 0.72;
-}
-.md-hcard-blk {
-  margin: 10px 0 4px;
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.3px;
-  color: var(--pc-on-surface-var);
-  opacity: 0.78;
-}
-.md-hcard-cw { position: relative; margin: 6px 0; }
-.md-hcard-code {
-  margin: 0;
-  min-height: 44px;
-  padding: 10px 64px 10px 12px;
-  border-radius: 12px;
-  background: var(--pc-surface-high);
-  color: var(--pc-on-surface);
-  font-size: 0.74rem;
-  line-height: 1.5;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  word-break: break-word;
-  font-family: 'Cascadia Code', 'Fira Code', 'JetBrains Mono', 'SF Mono', 'Consolas', monospace;
-}
-.md-hcard-code--scroll {
-  max-height: 230px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-.md-hcard-code--in { margin-top: 6px; }
-.md-hcard-copy {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  padding: 4px 10px;
-  border: none;
-  border-radius: 8px;
-  font-size: 0.7rem;
-  font-weight: 700;
-  cursor: pointer;
-  background: var(--pc-surface-lowest);
-  color: var(--pc-on-surface-var);
-}
-.md-hcard-warn {
-  margin: 10px 0 2px;
-  padding: 10px 12px;
-  border-radius: 14px;
-  background: rgba(255, 152, 0, 0.1);
-  font-size: 0.79rem;
-  line-height: 1.6;
-  color: var(--pc-on-surface-var);
-  overflow-wrap: anywhere;
-}
-.md-hcard-warn-t { margin-bottom: 3px; font-weight: 700; color: var(--pc-on-surface); }
-.md-hcard-adv {
-  background: var(--pc-surface);
-}
-.md-hcard-adv .md-hcard-tt {
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--pc-on-surface-var);
-  opacity: 0.82;
-}
-.md-hcard-adv .md-hcard-ts { opacity: 0.7; }
-.md-hcard-adv .md-hcard-ar { opacity: 0.45; }
-.md-hcard-adv .md-hcard-in { padding-bottom: 0; }
-.md-hcard-adv.md-hcard-open .md-hcard-in { padding-bottom: 10px; }
 
 /* Help / About dialog content */
-.md-help-section {
-  padding: 12px 0;
-}
-.md-help-section + .md-help-section {
-  border-top: 1px solid var(--line);
-}
 .md-about-dlg .md-help-section + .md-help-section {
   border-top: none;
-}
-.md-help-divider {
-  border: none;
-  border-top: 1px solid var(--line);
-  margin: 0;
-}
-.md-help-title {
-  font-size: 0.92rem;
-  font-weight: 700;
-  color: var(--ink);
-  margin-bottom: 4px;
-}
-.md-help-desc {
-  font-size: 0.82rem;
-  color: var(--muted);
-  line-height: 1.5;
-  margin-bottom: 4px;
-}
-.md-help-dep {
-  font-size: 0.78rem;
-  color: var(--muted);
-  line-height: 1.4;
-  margin-bottom: 8px;
-}
-.md-help-link {
-  text-decoration: none;
-  margin-bottom: 10px;
 }
 .md-about-links {
   display: flex;
@@ -3679,94 +3574,7 @@ html[data-theme='dark'] .md-hcard-badge-gui { color: #c9b3ff; }
 .md-about-links .md-help-link {
   margin-bottom: 0;
 }
-.md-help-cfg-label {
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: var(--muted);
-  margin-bottom: 4px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-.md-help-cfg-wrap {
-  position: relative;
-}
-.md-help-code {
-  font-size: 0.76rem;
-  line-height: 1.55;
-  padding: 10px 12px;
-  margin: 0 0 4px;
-  border-radius: 10px;
-  background: rgba(127, 127, 127, 0.06);
-  color: var(--ink);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  word-break: break-word;
-  font-family: 'Cascadia Code', 'Fira Code', 'JetBrains Mono', 'SF Mono', 'Consolas', monospace;
-}
-html[data-theme='dark'] .md-help-code {
-  background: rgba(255, 255, 255, 0.04);
-}
 /* long blocks (command catalogue, task script) scroll instead of growing */
-.md-help-code--scroll {
-  max-height: 240px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-.md-help-subtitle {
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: var(--ink);
-  opacity: 0.75;
-  margin: 10px 0 2px;
-}
-.md-help-copy {
-  position: absolute;
-  top: 6px;
-  right: 8px;
-  padding: 3px 10px;
-  border: none;
-  border-radius: 6px;
-  font-size: 0.72rem;
-  font-weight: 700;
-  cursor: pointer;
-  background: rgba(127, 127, 127, 0.15);
-  color: var(--muted);
-  transition: opacity 0.15s;
-}
-.md-help-copy:active {
-  opacity: 0.8;
-}
-html[data-theme='dark'] .md-help-copy {
-  background: rgba(255, 255, 255, 0.1);
-}
-.md-help-param {
-  font-size: 0.78rem;
-  color: var(--muted);
-  line-height: 1.6;
-  margin-bottom: 2px;
-}
-.md-help-param code {
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: var(--ink);
-  margin-right: 8px;
-}
-.md-help-note {
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: rgba(127, 127, 127, 0.06);
-  font-size: 0.78rem;
-  color: var(--muted);
-  line-height: 1.5;
-  margin-top: 8px;
-}
-html[data-theme='dark'] .md-help-note {
-  background: rgba(255, 255, 255, 0.04);
-}
-.md-help-note code {
-  font-size: 0.75rem;
-  color: var(--ink);
-}
 
 /* Symbol icon (settings items, list items) */
 .md-symbol {
@@ -3835,21 +3643,11 @@ html[data-theme='dark'] .md-help-note {
   background: linear-gradient(135deg, var(--n3-hero-blue-a), var(--n3-hero-blue-b));
   cursor: default;
 }
-html[data-theme='dark'] .md-hero {
-  background: linear-gradient(135deg, var(--n3-hero-blue-a), var(--n3-hero-blue-b));
-  box-shadow: var(--md-shadow);
-}
 /* Per-tab hero tints: 电脑=粉, 组网=绿, 设置=蓝 */
 .md-hero-purple {
   background: linear-gradient(135deg, var(--n3-hero-pink-a), var(--n3-hero-pink-b)) !important;
 }
-html[data-theme='dark'] .md-hero-purple {
-  background: linear-gradient(135deg, var(--n3-hero-pink-a), var(--n3-hero-pink-b)) !important;
-}
 .md-hero-blue {
-  background: linear-gradient(135deg, var(--n3-hero-blue-a), var(--n3-hero-blue-b)) !important;
-}
-html[data-theme='dark'] .md-hero-blue {
   background: linear-gradient(135deg, var(--n3-hero-blue-a), var(--n3-hero-blue-b)) !important;
 }
 .md-hero-title {
@@ -3878,10 +3676,6 @@ html[data-theme='dark'] .md-hero-blue {
   border-radius: 16px;
   border: 0;
   background: var(--n3-surface);
-  box-shadow: none;
-}
-html[data-theme='dark'] .md-hero-metric {
-  background: #111214;
   box-shadow: none;
 }
 .md-hero-mv {
@@ -4981,10 +4775,6 @@ html[data-theme='dark'] .pc-metric {
   font-size: 14px;
   line-height: 22px;
 }
-.md-help-sheet .md-help-tabs {
-  flex: none;
-  padding: 2px 4px 10px;
-}
 
 
 .pc-manager-item-edit {
@@ -5103,6 +4893,10 @@ html[data-theme='dark'] .pc-metric {
 
 /* 展开 / 收起 / 面板互切的动画实现在 script 的 animatePcBody（内联 height 过渡），此处无需额外规则 */
 </style>
+
+
+
+
 
 
 
