@@ -100,14 +100,18 @@ declare global {
   const commandKeyFor: typeof import('./composables/c_pc_commands_api')['commandKeyFor']
   const commandManager: typeof import('./composables/c_pc_command_manager')['commandManager']
   const commitManagerCommands: typeof import('./composables/c_pc_command_manager')['commitManagerCommands']
+  const compressDeflate: typeof import('./composables/c_global_config_io')['compressDeflate']
   const computeMgrDropFromY: typeof import('./composables/c_pc_command_manager')['computeMgrDropFromY']
   const computed: typeof import('vue')['computed']
   const confirmDeleteNet: typeof import('./composables/c_net_tab')['confirmDeleteNet']
+  const confirmImport: typeof import('./composables/c_global_config_io')['confirmImport']
   const confirmRunCommand: typeof import('./composables/c_pc_exec_flow')['confirmRunCommand']
   const confirmStopTask: typeof import('./composables/c_pc_tasks')['confirmStopTask']
   const connectBounce: typeof import('./composables/c_net_tab')['connectBounce']
   const consumePendingMobileVpnTileAction: typeof import('./composables/mobile_vpn')['consumePendingMobileVpnTileAction']
+  const copiedIdx: typeof import('./composables/c_common_help_doc')['copiedIdx']
   const copyExecResult: typeof import('./composables/c_pc_exec_flow')['copyExecResult']
+  const copyHelpCfg: typeof import('./composables/c_common_help_doc')['copyHelpCfg']
   const costCls: typeof import('./composables/c_net_tab')['costCls']
   const costLabel: typeof import('./composables/c_net_tab')['costLabel']
   const cpuChartSeries: typeof import('./composables/c_pc_devices')['cpuChartSeries']
@@ -129,6 +133,8 @@ declare global {
   const currentLuciRouter: typeof import('./composables/c_router_tab')['currentLuciRouter']
   const currentNet: typeof import('./composables/c_net_tab')['currentNet']
   const customRef: typeof import('vue')['customRef']
+  const decodeExportData: typeof import('./composables/c_global_config_io')['decodeExportData']
+  const decompressDeflate: typeof import('./composables/c_global_config_io')['decompressDeflate']
   const defaultTab: typeof import('./composables/c_global_tabs')['defaultTab']
   const defineAsyncComponent: typeof import('vue')['defineAsyncComponent']
   const defineComponent: typeof import('vue')['defineComponent']
@@ -150,6 +156,8 @@ declare global {
   const doCreateSession: typeof import('./composables/c_pc_session_flow')['doCreateSession']
   const doDeleteNet: typeof import('./composables/c_net_tab')['doDeleteNet']
   const doDisconnect: typeof import('./composables/c_net_tab')['doDisconnect']
+  const doExport: typeof import('./composables/c_global_config_io')['doExport']
+  const doImportFromClipboard: typeof import('./composables/c_global_config_io')['doImportFromClipboard']
   const doShutdown: typeof import('./composables/c_pc_devices')['doShutdown']
   const doWake: typeof import('./composables/c_pc_devices')['doWake']
   const editingNetToml: typeof import('./composables/c_net_tab')['editingNetToml']
@@ -173,6 +181,7 @@ declare global {
   const execSheetEl: typeof import('./composables/c_pc_exec_flow')['execSheetEl']
   const execSleep: typeof import('./composables/c_pc_exec_flow')['execSleep']
   const executeAgentCommand: typeof import('./composables/c_pc_commands_api')['executeAgentCommand']
+  const executeImport: typeof import('./composables/c_global_config_io')['executeImport']
   const executeVpnTileAction: typeof import('./composables/mobile_vpn_tile')['executeVpnTileAction']
   const expandedOnlineDevices: typeof import('./composables/c_pc_devices')['expandedOnlineDevices']
   const expireWolIntents: typeof import('./composables/c_pc_devices')['expireWolIntents']
@@ -193,6 +202,7 @@ declare global {
   const formatTransferBytes: typeof import('./composables/c_common_transfer')['formatTransferBytes']
   const formatTransferDuration: typeof import('./composables/c_common_transfer')['formatTransferDuration']
   const formatXLabel: typeof import('./composables/c_net_tab')['formatXLabel']
+  const fromBase64Url: typeof import('./composables/c_global_config_io')['fromBase64Url']
   const gbStr: typeof import('./composables/c_pc_devices')['gbStr']
   const generateMenuItem: typeof import('./composables/tray')['generateMenuItem']
   const generateNetworkConfig: typeof import('./composables/backend')['generateNetworkConfig']
@@ -218,12 +228,21 @@ declare global {
   const handleNativeTransfer: typeof import('./composables/c_common_transfer')['handleNativeTransfer']
   const handleRouterTransfer: typeof import('./composables/c_common_transfer')['handleRouterTransfer']
   const hasGPU: typeof import('./composables/c_pc_devices')['hasGPU']
+  const helpCardsOf: typeof import('./composables/c_common_help_doc')['helpCardsOf']
+  const helpCfgOf: typeof import('./composables/c_common_help_doc')['helpCfgOf']
+  const helpOpen: typeof import('./composables/c_common_help_doc')['helpOpen']
+  const helpTab: typeof import('./composables/c_common_help_doc')['helpTab']
+  const helpTipOf: typeof import('./composables/c_common_help_doc')['helpTipOf']
   const historyStartLabel: typeof import('./composables/c_pc_devices')['historyStartLabel']
+  const hl: typeof import('./composables/c_common_help_doc')['hl']
   const httpCancel: typeof import('./composables/backend')['httpCancel']
   const httpGet: typeof import('./composables/backend')['httpGet']
   const httpPost: typeof import('./composables/backend')['httpPost']
   const httpRequest: typeof import('./composables/backend')['httpRequest']
   const importFromClipboard: typeof import('./composables/c_pc_devices')['importFromClipboard']
+  const importPendingData: typeof import('./composables/c_global_config_io')['importPendingData']
+  const importText: typeof import('./composables/c_global_config_io')['importText']
+  const importTextareaRef: typeof import('./composables/c_global_config_io')['importTextareaRef']
   const initMobileVpnService: typeof import('./composables/mobile_vpn')['initMobileVpnService']
   const initRpcConnection: typeof import('./composables/backend')['initRpcConnection']
   const initService: typeof import('./composables/backend')['initService']
@@ -317,6 +336,7 @@ declare global {
   const netInstId: typeof import('./composables/c_net_tab')['netInstId']
   const netList: typeof import('./composables/c_pc_devices')['netList']
   const netLoading: typeof import('./composables/c_net_tab')['netLoading']
+  const netName: typeof import('./composables/c_net_tab')['netName']
   const netPeerInlineIp: typeof import('./composables/c_net_tab')['netPeerInlineIp']
   const netPeerTitle: typeof import('./composables/c_net_tab')['netPeerTitle']
   const netPeerVersion: typeof import('./composables/c_net_tab')['netPeerVersion']
@@ -341,6 +361,7 @@ declare global {
   const onBeforeUpdate: typeof import('vue')['onBeforeUpdate']
   const onDeactivated: typeof import('vue')['onDeactivated']
   const onDeviceHeadClick: typeof import('./composables/c_pc_devices')['onDeviceHeadClick']
+  const onDocClick: typeof import('./composables/c_net_tab')['onDocClick']
   const onErrorCaptured: typeof import('vue')['onErrorCaptured']
   const onLuciDocClick: typeof import('./composables/c_router_tab')['onLuciDocClick']
   const onMgrDragMove: typeof import('./composables/c_pc_command_manager')['onMgrDragMove']
@@ -354,6 +375,7 @@ declare global {
   const onRenderTriggered: typeof import('vue')['onRenderTriggered']
   const onScopeDispose: typeof import('vue')['onScopeDispose']
   const onServerPrefetch: typeof import('vue')['onServerPrefetch']
+  const onSheetEsc: typeof import('./composables/c_global_sheets')['onSheetEsc']
   const onUnmounted: typeof import('vue')['onUnmounted']
   const onUpdated: typeof import('vue')['onUpdated']
   const onWatcherCleanup: typeof import('vue')['onWatcherCleanup']
@@ -361,6 +383,8 @@ declare global {
   const openCommandManager: typeof import('./composables/c_pc_command_manager')['openCommandManager']
   const openCommandsPanel: typeof import('./composables/c_pc_devices')['openCommandsPanel']
   const openExecFlow: typeof import('./composables/c_pc_exec_flow')['openExecFlow']
+  const openHelpUrl: typeof import('./composables/c_common_help_doc')['openHelpUrl']
+  const openImportDlg: typeof import('./composables/c_global_config_io')['openImportDlg']
   const openLuciEditorFn: typeof import('./composables/c_router_tab')['openLuciEditorFn']
   const openNetEditor: typeof import('./composables/c_net_tab')['openNetEditor']
   const openTasksSheet: typeof import('./composables/c_pc_tasks')['openTasksSheet']
@@ -422,6 +446,7 @@ declare global {
   const setDefaultTab: typeof import('./composables/c_global_tabs')['setDefaultTab']
   const setDeviceCommandsInToml: typeof import('./composables/c_pc_commands_api')['setDeviceCommandsInToml']
   const setExecPane: typeof import('./composables/c_pc_exec_flow')['setExecPane']
+  const setHelpTab: typeof import('./composables/c_common_help_doc')['setHelpTab']
   const setI18nLocale: typeof import('./composables/c_common_i18n')['setI18nLocale']
   const setLoggingLevel: typeof import('./composables/backend')['setLoggingLevel']
   const setMapStoreSuffix: typeof import('pinia')['setMapStoreSuffix']
@@ -430,8 +455,12 @@ declare global {
   const setMobileVpnTileActionHandler: typeof import('./composables/mobile_vpn')['setMobileVpnTileActionHandler']
   const setPcBodyRef: typeof import('./composables/c_pc_devices')['setPcBodyRef']
   const setServiceStatus: typeof import('./composables/backend')['setServiceStatus']
+  const setShowAboutDlg: typeof import('./composables/c_common_help_doc')['setShowAboutDlg']
   const setShowDebug: typeof import('./composables/c_global_tabs')['setShowDebug']
   const setShowDeleteConfirm: typeof import('./composables/c_net_tab')['setShowDeleteConfirm']
+  const setShowHelpDlg: typeof import('./composables/c_common_help_doc')['setShowHelpDlg']
+  const setShowImportConfirm: typeof import('./composables/c_global_config_io')['setShowImportConfirm']
+  const setShowImportDlg: typeof import('./composables/c_global_config_io')['setShowImportDlg']
   const setShowLuciEditor: typeof import('./composables/c_router_tab')['setShowLuciEditor']
   const setShowLuciMenu: typeof import('./composables/c_router_tab')['setShowLuciMenu']
   const setShowNetEditor: typeof import('./composables/c_net_tab')['setShowNetEditor']
@@ -449,8 +478,12 @@ declare global {
   const shallowReadonly: typeof import('vue')['shallowReadonly']
   const shallowRef: typeof import('vue')['shallowRef']
   const sheetScrollHost: typeof import('./composables/c_global_sheets')['sheetScrollHost']
+  const showAboutDlg: typeof import('./composables/c_common_help_doc')['showAboutDlg']
   const showDebug: typeof import('./composables/c_global_tabs')['showDebug']
   const showDeleteConfirm: typeof import('./composables/c_net_tab')['showDeleteConfirm']
+  const showHelpDlg: typeof import('./composables/c_common_help_doc')['showHelpDlg']
+  const showImportConfirm: typeof import('./composables/c_global_config_io')['showImportConfirm']
+  const showImportDlg: typeof import('./composables/c_global_config_io')['showImportDlg']
   const showLuciEditor: typeof import('./composables/c_router_tab')['showLuciEditor']
   const showLuciMenu: typeof import('./composables/c_router_tab')['showLuciMenu']
   const showNetEditor: typeof import('./composables/c_net_tab')['showNetEditor']
@@ -501,12 +534,14 @@ declare global {
   const tasksTimer: typeof import('./composables/c_pc_tasks')['tasksTimer']
   const tcpPing: typeof import('./composables/backend')['tcpPing']
   const themeMode: typeof import('./composables/c_global_theme')['themeMode']
+  const toBase64Url: typeof import('./composables/c_global_config_io')['toBase64Url']
   const toRaw: typeof import('vue')['toRaw']
   const toRawCommandList: typeof import('./composables/c_pc_command_manager')['toRawCommandList']
   const toRef: typeof import('vue')['toRef']
   const toRefs: typeof import('vue')['toRefs']
   const toValue: typeof import('vue')['toValue']
   const toggleDevicePanel: typeof import('./composables/c_pc_devices')['toggleDevicePanel']
+  const toggleHelpCard: typeof import('./composables/c_common_help_doc')['toggleHelpCard']
   const trafficChartMax: typeof import('./composables/c_net_tab')['trafficChartMax']
   const trafficChartSeries: typeof import('./composables/c_net_tab')['trafficChartSeries']
   const trafficHistory: typeof import('./composables/c_net_tab')['trafficHistory']
@@ -669,14 +704,18 @@ declare module 'vue' {
     readonly commandKeyFor: UnwrapRef<typeof import('./composables/c_pc_commands_api')['commandKeyFor']>
     readonly commandManager: UnwrapRef<typeof import('./composables/c_pc_command_manager')['commandManager']>
     readonly commitManagerCommands: UnwrapRef<typeof import('./composables/c_pc_command_manager')['commitManagerCommands']>
+    readonly compressDeflate: UnwrapRef<typeof import('./composables/c_global_config_io')['compressDeflate']>
     readonly computeMgrDropFromY: UnwrapRef<typeof import('./composables/c_pc_command_manager')['computeMgrDropFromY']>
     readonly computed: UnwrapRef<typeof import('vue')['computed']>
     readonly confirmDeleteNet: UnwrapRef<typeof import('./composables/c_net_tab')['confirmDeleteNet']>
+    readonly confirmImport: UnwrapRef<typeof import('./composables/c_global_config_io')['confirmImport']>
     readonly confirmRunCommand: UnwrapRef<typeof import('./composables/c_pc_exec_flow')['confirmRunCommand']>
     readonly confirmStopTask: UnwrapRef<typeof import('./composables/c_pc_tasks')['confirmStopTask']>
     readonly connectBounce: UnwrapRef<typeof import('./composables/c_net_tab')['connectBounce']>
     readonly consumePendingMobileVpnTileAction: UnwrapRef<typeof import('./composables/mobile_vpn')['consumePendingMobileVpnTileAction']>
+    readonly copiedIdx: UnwrapRef<typeof import('./composables/c_common_help_doc')['copiedIdx']>
     readonly copyExecResult: UnwrapRef<typeof import('./composables/c_pc_exec_flow')['copyExecResult']>
+    readonly copyHelpCfg: UnwrapRef<typeof import('./composables/c_common_help_doc')['copyHelpCfg']>
     readonly costCls: UnwrapRef<typeof import('./composables/c_net_tab')['costCls']>
     readonly costLabel: UnwrapRef<typeof import('./composables/c_net_tab')['costLabel']>
     readonly cpuChartSeries: UnwrapRef<typeof import('./composables/c_pc_devices')['cpuChartSeries']>
@@ -698,6 +737,8 @@ declare module 'vue' {
     readonly currentLuciRouter: UnwrapRef<typeof import('./composables/c_router_tab')['currentLuciRouter']>
     readonly currentNet: UnwrapRef<typeof import('./composables/c_net_tab')['currentNet']>
     readonly customRef: UnwrapRef<typeof import('vue')['customRef']>
+    readonly decodeExportData: UnwrapRef<typeof import('./composables/c_global_config_io')['decodeExportData']>
+    readonly decompressDeflate: UnwrapRef<typeof import('./composables/c_global_config_io')['decompressDeflate']>
     readonly defaultTab: UnwrapRef<typeof import('./composables/c_global_tabs')['defaultTab']>
     readonly defineAsyncComponent: UnwrapRef<typeof import('vue')['defineAsyncComponent']>
     readonly defineComponent: UnwrapRef<typeof import('vue')['defineComponent']>
@@ -719,6 +760,8 @@ declare module 'vue' {
     readonly doCreateSession: UnwrapRef<typeof import('./composables/c_pc_session_flow')['doCreateSession']>
     readonly doDeleteNet: UnwrapRef<typeof import('./composables/c_net_tab')['doDeleteNet']>
     readonly doDisconnect: UnwrapRef<typeof import('./composables/c_net_tab')['doDisconnect']>
+    readonly doExport: UnwrapRef<typeof import('./composables/c_global_config_io')['doExport']>
+    readonly doImportFromClipboard: UnwrapRef<typeof import('./composables/c_global_config_io')['doImportFromClipboard']>
     readonly doShutdown: UnwrapRef<typeof import('./composables/c_pc_devices')['doShutdown']>
     readonly doWake: UnwrapRef<typeof import('./composables/c_pc_devices')['doWake']>
     readonly editingNetToml: UnwrapRef<typeof import('./composables/c_net_tab')['editingNetToml']>
@@ -742,6 +785,7 @@ declare module 'vue' {
     readonly execSheetEl: UnwrapRef<typeof import('./composables/c_pc_exec_flow')['execSheetEl']>
     readonly execSleep: UnwrapRef<typeof import('./composables/c_pc_exec_flow')['execSleep']>
     readonly executeAgentCommand: UnwrapRef<typeof import('./composables/c_pc_commands_api')['executeAgentCommand']>
+    readonly executeImport: UnwrapRef<typeof import('./composables/c_global_config_io')['executeImport']>
     readonly executeVpnTileAction: UnwrapRef<typeof import('./composables/mobile_vpn_tile')['executeVpnTileAction']>
     readonly expandedOnlineDevices: UnwrapRef<typeof import('./composables/c_pc_devices')['expandedOnlineDevices']>
     readonly expireWolIntents: UnwrapRef<typeof import('./composables/c_pc_devices')['expireWolIntents']>
@@ -762,6 +806,7 @@ declare module 'vue' {
     readonly formatTransferBytes: UnwrapRef<typeof import('./composables/c_common_transfer')['formatTransferBytes']>
     readonly formatTransferDuration: UnwrapRef<typeof import('./composables/c_common_transfer')['formatTransferDuration']>
     readonly formatXLabel: UnwrapRef<typeof import('./composables/c_net_tab')['formatXLabel']>
+    readonly fromBase64Url: UnwrapRef<typeof import('./composables/c_global_config_io')['fromBase64Url']>
     readonly gbStr: UnwrapRef<typeof import('./composables/c_pc_devices')['gbStr']>
     readonly generateMenuItem: UnwrapRef<typeof import('./composables/tray')['generateMenuItem']>
     readonly generateNetworkConfig: UnwrapRef<typeof import('./composables/backend')['generateNetworkConfig']>
@@ -787,12 +832,21 @@ declare module 'vue' {
     readonly handleNativeTransfer: UnwrapRef<typeof import('./composables/c_common_transfer')['handleNativeTransfer']>
     readonly handleRouterTransfer: UnwrapRef<typeof import('./composables/c_common_transfer')['handleRouterTransfer']>
     readonly hasGPU: UnwrapRef<typeof import('./composables/c_pc_devices')['hasGPU']>
+    readonly helpCardsOf: UnwrapRef<typeof import('./composables/c_common_help_doc')['helpCardsOf']>
+    readonly helpCfgOf: UnwrapRef<typeof import('./composables/c_common_help_doc')['helpCfgOf']>
+    readonly helpOpen: UnwrapRef<typeof import('./composables/c_common_help_doc')['helpOpen']>
+    readonly helpTab: UnwrapRef<typeof import('./composables/c_common_help_doc')['helpTab']>
+    readonly helpTipOf: UnwrapRef<typeof import('./composables/c_common_help_doc')['helpTipOf']>
     readonly historyStartLabel: UnwrapRef<typeof import('./composables/c_pc_devices')['historyStartLabel']>
+    readonly hl: UnwrapRef<typeof import('./composables/c_common_help_doc')['hl']>
     readonly httpCancel: UnwrapRef<typeof import('./composables/backend')['httpCancel']>
     readonly httpGet: UnwrapRef<typeof import('./composables/backend')['httpGet']>
     readonly httpPost: UnwrapRef<typeof import('./composables/backend')['httpPost']>
     readonly httpRequest: UnwrapRef<typeof import('./composables/backend')['httpRequest']>
     readonly importFromClipboard: UnwrapRef<typeof import('./composables/c_pc_devices')['importFromClipboard']>
+    readonly importPendingData: UnwrapRef<typeof import('./composables/c_global_config_io')['importPendingData']>
+    readonly importText: UnwrapRef<typeof import('./composables/c_global_config_io')['importText']>
+    readonly importTextareaRef: UnwrapRef<typeof import('./composables/c_global_config_io')['importTextareaRef']>
     readonly initMobileVpnService: UnwrapRef<typeof import('./composables/mobile_vpn')['initMobileVpnService']>
     readonly initRpcConnection: UnwrapRef<typeof import('./composables/backend')['initRpcConnection']>
     readonly initService: UnwrapRef<typeof import('./composables/backend')['initService']>
@@ -886,6 +940,7 @@ declare module 'vue' {
     readonly netInstId: UnwrapRef<typeof import('./composables/c_net_tab')['netInstId']>
     readonly netList: UnwrapRef<typeof import('./composables/c_pc_devices')['netList']>
     readonly netLoading: UnwrapRef<typeof import('./composables/c_net_tab')['netLoading']>
+    readonly netName: UnwrapRef<typeof import('./composables/c_net_tab')['netName']>
     readonly netPeerInlineIp: UnwrapRef<typeof import('./composables/c_net_tab')['netPeerInlineIp']>
     readonly netPeerTitle: UnwrapRef<typeof import('./composables/c_net_tab')['netPeerTitle']>
     readonly netPeerVersion: UnwrapRef<typeof import('./composables/c_net_tab')['netPeerVersion']>
@@ -910,6 +965,7 @@ declare module 'vue' {
     readonly onBeforeUpdate: UnwrapRef<typeof import('vue')['onBeforeUpdate']>
     readonly onDeactivated: UnwrapRef<typeof import('vue')['onDeactivated']>
     readonly onDeviceHeadClick: UnwrapRef<typeof import('./composables/c_pc_devices')['onDeviceHeadClick']>
+    readonly onDocClick: UnwrapRef<typeof import('./composables/c_net_tab')['onDocClick']>
     readonly onErrorCaptured: UnwrapRef<typeof import('vue')['onErrorCaptured']>
     readonly onLuciDocClick: UnwrapRef<typeof import('./composables/c_router_tab')['onLuciDocClick']>
     readonly onMgrDragMove: UnwrapRef<typeof import('./composables/c_pc_command_manager')['onMgrDragMove']>
@@ -923,6 +979,7 @@ declare module 'vue' {
     readonly onRenderTriggered: UnwrapRef<typeof import('vue')['onRenderTriggered']>
     readonly onScopeDispose: UnwrapRef<typeof import('vue')['onScopeDispose']>
     readonly onServerPrefetch: UnwrapRef<typeof import('vue')['onServerPrefetch']>
+    readonly onSheetEsc: UnwrapRef<typeof import('./composables/c_global_sheets')['onSheetEsc']>
     readonly onUnmounted: UnwrapRef<typeof import('vue')['onUnmounted']>
     readonly onUpdated: UnwrapRef<typeof import('vue')['onUpdated']>
     readonly onWatcherCleanup: UnwrapRef<typeof import('vue')['onWatcherCleanup']>
@@ -930,6 +987,8 @@ declare module 'vue' {
     readonly openCommandManager: UnwrapRef<typeof import('./composables/c_pc_command_manager')['openCommandManager']>
     readonly openCommandsPanel: UnwrapRef<typeof import('./composables/c_pc_devices')['openCommandsPanel']>
     readonly openExecFlow: UnwrapRef<typeof import('./composables/c_pc_exec_flow')['openExecFlow']>
+    readonly openHelpUrl: UnwrapRef<typeof import('./composables/c_common_help_doc')['openHelpUrl']>
+    readonly openImportDlg: UnwrapRef<typeof import('./composables/c_global_config_io')['openImportDlg']>
     readonly openLuciEditorFn: UnwrapRef<typeof import('./composables/c_router_tab')['openLuciEditorFn']>
     readonly openNetEditor: UnwrapRef<typeof import('./composables/c_net_tab')['openNetEditor']>
     readonly openTasksSheet: UnwrapRef<typeof import('./composables/c_pc_tasks')['openTasksSheet']>
@@ -991,6 +1050,7 @@ declare module 'vue' {
     readonly setDefaultTab: UnwrapRef<typeof import('./composables/c_global_tabs')['setDefaultTab']>
     readonly setDeviceCommandsInToml: UnwrapRef<typeof import('./composables/c_pc_commands_api')['setDeviceCommandsInToml']>
     readonly setExecPane: UnwrapRef<typeof import('./composables/c_pc_exec_flow')['setExecPane']>
+    readonly setHelpTab: UnwrapRef<typeof import('./composables/c_common_help_doc')['setHelpTab']>
     readonly setI18nLocale: UnwrapRef<typeof import('./composables/c_common_i18n')['setI18nLocale']>
     readonly setLoggingLevel: UnwrapRef<typeof import('./composables/backend')['setLoggingLevel']>
     readonly setMapStoreSuffix: UnwrapRef<typeof import('pinia')['setMapStoreSuffix']>
@@ -999,8 +1059,12 @@ declare module 'vue' {
     readonly setMobileVpnTileActionHandler: UnwrapRef<typeof import('./composables/mobile_vpn')['setMobileVpnTileActionHandler']>
     readonly setPcBodyRef: UnwrapRef<typeof import('./composables/c_pc_devices')['setPcBodyRef']>
     readonly setServiceStatus: UnwrapRef<typeof import('./composables/backend')['setServiceStatus']>
+    readonly setShowAboutDlg: UnwrapRef<typeof import('./composables/c_common_help_doc')['setShowAboutDlg']>
     readonly setShowDebug: UnwrapRef<typeof import('./composables/c_global_tabs')['setShowDebug']>
     readonly setShowDeleteConfirm: UnwrapRef<typeof import('./composables/c_net_tab')['setShowDeleteConfirm']>
+    readonly setShowHelpDlg: UnwrapRef<typeof import('./composables/c_common_help_doc')['setShowHelpDlg']>
+    readonly setShowImportConfirm: UnwrapRef<typeof import('./composables/c_global_config_io')['setShowImportConfirm']>
+    readonly setShowImportDlg: UnwrapRef<typeof import('./composables/c_global_config_io')['setShowImportDlg']>
     readonly setShowLuciEditor: UnwrapRef<typeof import('./composables/c_router_tab')['setShowLuciEditor']>
     readonly setShowLuciMenu: UnwrapRef<typeof import('./composables/c_router_tab')['setShowLuciMenu']>
     readonly setShowNetEditor: UnwrapRef<typeof import('./composables/c_net_tab')['setShowNetEditor']>
@@ -1018,8 +1082,12 @@ declare module 'vue' {
     readonly shallowReadonly: UnwrapRef<typeof import('vue')['shallowReadonly']>
     readonly shallowRef: UnwrapRef<typeof import('vue')['shallowRef']>
     readonly sheetScrollHost: UnwrapRef<typeof import('./composables/c_global_sheets')['sheetScrollHost']>
+    readonly showAboutDlg: UnwrapRef<typeof import('./composables/c_common_help_doc')['showAboutDlg']>
     readonly showDebug: UnwrapRef<typeof import('./composables/c_global_tabs')['showDebug']>
     readonly showDeleteConfirm: UnwrapRef<typeof import('./composables/c_net_tab')['showDeleteConfirm']>
+    readonly showHelpDlg: UnwrapRef<typeof import('./composables/c_common_help_doc')['showHelpDlg']>
+    readonly showImportConfirm: UnwrapRef<typeof import('./composables/c_global_config_io')['showImportConfirm']>
+    readonly showImportDlg: UnwrapRef<typeof import('./composables/c_global_config_io')['showImportDlg']>
     readonly showLuciEditor: UnwrapRef<typeof import('./composables/c_router_tab')['showLuciEditor']>
     readonly showLuciMenu: UnwrapRef<typeof import('./composables/c_router_tab')['showLuciMenu']>
     readonly showNetEditor: UnwrapRef<typeof import('./composables/c_net_tab')['showNetEditor']>
@@ -1070,12 +1138,14 @@ declare module 'vue' {
     readonly tasksTimer: UnwrapRef<typeof import('./composables/c_pc_tasks')['tasksTimer']>
     readonly tcpPing: UnwrapRef<typeof import('./composables/backend')['tcpPing']>
     readonly themeMode: UnwrapRef<typeof import('./composables/c_global_theme')['themeMode']>
+    readonly toBase64Url: UnwrapRef<typeof import('./composables/c_global_config_io')['toBase64Url']>
     readonly toRaw: UnwrapRef<typeof import('vue')['toRaw']>
     readonly toRawCommandList: UnwrapRef<typeof import('./composables/c_pc_command_manager')['toRawCommandList']>
     readonly toRef: UnwrapRef<typeof import('vue')['toRef']>
     readonly toRefs: UnwrapRef<typeof import('vue')['toRefs']>
     readonly toValue: UnwrapRef<typeof import('vue')['toValue']>
     readonly toggleDevicePanel: UnwrapRef<typeof import('./composables/c_pc_devices')['toggleDevicePanel']>
+    readonly toggleHelpCard: UnwrapRef<typeof import('./composables/c_common_help_doc')['toggleHelpCard']>
     readonly trafficChartMax: UnwrapRef<typeof import('./composables/c_net_tab')['trafficChartMax']>
     readonly trafficChartSeries: UnwrapRef<typeof import('./composables/c_net_tab')['trafficChartSeries']>
     readonly trafficHistory: UnwrapRef<typeof import('./composables/c_net_tab')['trafficHistory']>

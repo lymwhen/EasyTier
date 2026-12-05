@@ -431,3 +431,12 @@ export function setShowDeleteConfirm(v: boolean) {
 export function setShowSwitchMenu(v: boolean) {
   showSwitchMenu.value = v
 }
+
+export function netName(): string { const n = currentNet.value; return n ? ((n.config as any).instance_name || n.config.network_name || tt('unnamed')) : tt('noNetwork') }
+
+/* Esc：按 z-index 从最上层往下关；执行流在进度段由 closeExecFlow 自行拒绝 */
+
+export function onDocClick(e: MouseEvent) {
+  const t = e.target as HTMLElement; if (!t.closest('.md-switch-menu') && !t.closest('.md-switch-btn'))
+    showSwitchMenu.value = false
+}

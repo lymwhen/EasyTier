@@ -1,6 +1,14 @@
 // Fork-only 抽屉基建：通用确认卡状态 + v-sheet-drag 手势层（结构调整 A2 自 pages/home.vue 原样外置）。
 // 注意：针对 PrimeVue/Dialog 内部元素的全局规则仍在 home.vue 非 scoped style 块（见 CLAUDE.md 关键坑）。
 import { reactive } from 'vue'
+import { showAboutDlg, showHelpDlg } from './c_common_help_doc'
+import { showImportConfirm, showImportDlg } from './c_global_config_io'
+import { showDeleteConfirm, showNetEditor } from './c_net_tab'
+import { commandManager } from './c_pc_command_manager'
+import { showWolEditor } from './c_pc_devices'
+import { closeExecFlow, execFlow } from './c_pc_exec_flow'
+import { closeTasksSheet, tasksSheet } from './c_pc_tasks'
+import { showLuciEditor } from './c_router_tab'
 
 export const actionConfirm = reactive({
   visible: false,
@@ -265,4 +273,30 @@ export const vSheetDrag = {
     sheet.addEventListener('pointercancel', onCancel)
     sheet.addEventListener('touchmove', onTouchMove, { passive: false, capture: true })
   },
+}
+
+// --- 全局 Esc 关闭栈（A3c 自 home.vue 外置；按 z-index 从上往下） ---
+export function onSheetEsc(e: KeyboardEvent) {
+  if (e.key !== 'Escape')
+    return
+  const closers: Array<{ isOpen: () => boolean, close: () => void }> = [
+    { isOpen: () => actionConfirm.visible, close: () => closeActionConfirm() },
+    { isOpen: () => execFlow.visible, close: () => closeExecFlow() },
+    { isOpen: () => tasksSheet.visible, close: () => closeTasksSheet() },
+    { isOpen: () => commandManager.visible, close: () => { commandManager.visible = false } },
+    { isOpen: () => showImportConfirm.value, close: () => { showImportConfirm.value = false } },
+    { isOpen: () => showDeleteConfirm.value, close: () => { showDeleteConfirm.value = false } },
+    { isOpen: () => showImportDlg.value, close: () => { showImportDlg.value = false } },
+    { isOpen: () => showHelpDlg.value, close: () => { showHelpDlg.value = false } },
+    { isOpen: () => showAboutDlg.value, close: () => { showAboutDlg.value = false } },
+    { isOpen: () => showLuciEditor.value, close: () => { showLuciEditor.value = false } },
+    { isOpen: () => showNetEditor.value, close: () => { showNetEditor.value = false } },
+    { isOpen: () => showWolEditor.value, close: () => { showWolEditor.value = false } },
+  ]
+  for (const c of closers) {
+    if (c.isOpen()) {
+      c.close()
+      return
+    }
+  }
 }

@@ -1,5 +1,11 @@
 // Fork-only「帮助/关于」静态内容（结构调整 A1 从 pages/home.vue 原样外置）。仅数据与类型，UI 状态留在页面。
 
+import { writeText } from '@tauri-apps/plugin-clipboard-manager'
+import { openUrl } from '@tauri-apps/plugin-opener'
+// --- 帮助抽屉 UI 状态（A3c 自 home.vue 外置） ---
+import { reactive, ref, watch } from 'vue'
+import { locale } from './c_common_i18n'
+
 export const ABOUT_EASYTIER_URL = 'https://github.com/EasyTier/EasyTier'
 export const ABOUT_WOLPLUS_URL = 'https://github.com/animegasan/luci-app-wolplus'
 export const ABOUT_THIS_URL = 'https://github.com/lymwhen/EasyTier'
@@ -356,3 +362,58 @@ export const HELP_DOC: HelpDocTab[] = [
     ],
   },
 ]
+
+// ==================== Help Dialog ====================
+export const showHelpDlg = ref(false)
+export const showAboutDlg = ref(false)
+
+export async function openHelpUrl(url: string) {
+  try {
+    await openUrl(url)
+  }
+  catch {
+    window.open(url, '_system')
+  }
+}
+
+export const helpTab = ref('pc')
+export const helpOpen = reactive<Record<string, boolean>>({})
+export const hl = (p?: HL) => (!p ? '' : (locale.value === 'cn' ? p[1] : p[0]))
+export const helpCardsOf = (id: string) => HELP_DOC.find(x => x.id === id)?.cards ?? []
+export const helpTipOf = (id: string) => hl(HELP_DOC.find(x => x.id === id)?.tip)
+export const helpCfgOf = (c: HelpDocCard) => (c.cfg === 'luci' ? HELP_CFG_LUCI : HELP_CFG_WOL)
+export function toggleHelpCard(id: string) {
+  helpOpen[id] = !helpOpen[id]
+}
+
+// Folding state is not remembered: every card starts collapsed next time.
+watch(showHelpDlg, (v) => {
+  if (!v) {
+    for (const k of Object.keys(helpOpen))
+      delete helpOpen[k]
+  }
+})
+
+export const copiedIdx = ref<string | number>('')
+export async function copyHelpCfg(text: string, idx: string | number) {
+  try {
+    await writeText(text)
+    copiedIdx.value = idx
+    setTimeout(() => { copiedIdx.value = -1 }, 2000)
+  }
+  catch {
+    /* ignore */
+  }
+}
+
+export function setShowHelpDlg(v: boolean) {
+  showHelpDlg.value = v
+}
+
+export function setShowAboutDlg(v: boolean) {
+  showAboutDlg.value = v
+}
+
+export function setHelpTab(v: string) {
+  helpTab.value = v
+}

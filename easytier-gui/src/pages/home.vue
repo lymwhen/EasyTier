@@ -1,42 +1,27 @@
 <script setup lang="ts">
 import { listen } from '@tauri-apps/api/event'
-import { writeText } from '@tauri-apps/plugin-clipboard-manager'
-import { openUrl } from '@tauri-apps/plugin-opener'
 import { type } from '@tauri-apps/plugin-os'
 import { I18nUtils } from 'easytier-frontend-lib'
 import pkg from '~/../package.json'
-import { deleteNetworkInstance, generateNetworkConfig, initRpcConnection, parseNetworkConfig } from '~/composables/backend'
-import {
-  ABOUT_APP_RELEASE_URL,
-  ABOUT_ASSISTANT_URL,
-  ABOUT_DEPS_RELEASE_URL,
-  ABOUT_EASYTIER_URL,
-  ABOUT_THIS_URL,
-  ABOUT_WOLPLUS_DEP_URL,
-  ABOUT_WOLPLUS_URL,
-  HELP_CFG_LUCI,
-  HELP_CFG_WOL,
-  HELP_CMD_SAMPLES,
-  HELP_DOC,
-  type HelpDocCard,
-  type HL,
-} from '~/composables/c_common_help_doc'
+import { initRpcConnection } from '~/composables/backend'
+import { ABOUT_APP_RELEASE_URL, ABOUT_ASSISTANT_URL, ABOUT_DEPS_RELEASE_URL, ABOUT_EASYTIER_URL, ABOUT_THIS_URL, ABOUT_WOLPLUS_DEP_URL, ABOUT_WOLPLUS_URL, copiedIdx, copyHelpCfg, HELP_CMD_SAMPLES, HELP_DOC, helpCardsOf, helpCfgOf, helpOpen, helpTab, helpTipOf, hl, openHelpUrl, setHelpTab, setShowAboutDlg, setShowHelpDlg, showAboutDlg, showHelpDlg, toggleHelpCard } from '~/composables/c_common_help_doc'
 import { setI18nLocale, tt } from '~/composables/c_common_i18n'
 import { handleRouterTransfer, onNativeTransferEvent, type RouterTransferPayload } from '~/composables/c_common_transfer'
 import { showSnack, snackMsg, snackShow, snackTimer, snackType } from '~/composables/c_global_snack'
 import { activeTab, defaultTab, setDefaultTab, setShowDebug, settingsIconStyle, showDebug, switchTab, type Tab } from '~/composables/c_global_tabs'
-import { buildDetail, confirmDeleteNet, connectBounce, costCls, costLabel, currentNet, doConnectWithBounce, doDeleteNet, doDisconnect, editingNetToml, formatBytes, formatXLabel, getWolPathType, loadNetworks, natLabel, netConnecting, netDiscovering, netExpanded, netIfaceIpv4, netIfaceIpv6, netIndex, netInstId, netLoading, netPeerInlineIp, netPeers, netPeerTitle, netPeerVersion, netRunning, netSelfIp, netSelfNat, netServers, netTrafficSpeed, networks, openAddNet, openNetEditor, peerKey, peerPrefixes, peerProtocols, qualityText, refreshNet, saveNetConfig, savingNet, setShowDeleteConfirm, setShowNetEditor, setShowSwitchMenu, showDeleteConfirm, showNetEditor, showSwitchMenu, sortedPeers, sortedServers, startNetPeriod, stopNetPeriod, type StoredNet, switchToNet, TRAFFIC_DOWN_COLOR, TRAFFIC_MAX_POINTS, TRAFFIC_UP_COLOR, trafficChartMax, trafficChartSeries, trafficHistory } from '~/composables/c_net_tab'
-import { cancelDeviceLongPress, canRunComputerCommands, canWakeDevice, checkAllWolStatus, checkingWol, clearWolIntent, collapseDevicePanel, cpuChartSeries, cpuCores, cpuModel, curCpuPct, curDiskSpeed, curGpuPct, curMemPct, curNetSpeed, devicePanel, diskChartMax, diskChartSeries, diskFillColor, diskList, dkTotalPct, doShutdown, doWake, fetchStats, formatChartMemory, formatChartPercent, formatSpeedBps, formatSystemUptime, getWolEffectiveState, getWolPhaseLabel, gpuChartSeries, gpuModel, hasGPU, historyStartLabel, importFromClipboard, isWolBusyState, loadWolConfig, memGBChartSeries, memLabel, memTotal, memUsed, moveDeviceLongPress, netChartMax, netChartSeries, netList, netTextareaRef, onDeviceHeadClick, onPcBodyTransitionEnd, openCommandsPanel, openWolEditorFn, pcHeadMode, readClipboard, saveWolConfig, sessionBusy, setPcBodyRef, setShowWolEditor, showWolEditor, sortedWol, startDeviceLongPress, startWolLoop, STATS_MAX_POINTS, statsError, statsHistory, statsLoading, statsTimer, stopWolLoop, toggleDevicePanel, wolDebug, wolDevices, wolIntents, wolOnlineCount, wolOnlineRouterCount, wolRouterIps, wolTextareaRef, wolToml } from '~/composables/c_pc_devices'
+import { buildDetail, confirmDeleteNet, connectBounce, costCls, costLabel, doConnectWithBounce, doDeleteNet, doDisconnect, editingNetToml, formatBytes, formatXLabel, getWolPathType, loadNetworks, natLabel, netConnecting, netDiscovering, netExpanded, netIfaceIpv4, netIfaceIpv6, netIndex, netInstId, netLoading, netName, netPeerInlineIp, netPeers, netPeerTitle, netPeerVersion, netRunning, netSelfIp, netSelfNat, netServers, netTrafficSpeed, networks, onDocClick, openAddNet, openNetEditor, peerKey, peerPrefixes, peerProtocols, qualityText, refreshNet, saveNetConfig, savingNet, setShowDeleteConfirm, setShowNetEditor, setShowSwitchMenu, showDeleteConfirm, showNetEditor, showSwitchMenu, sortedPeers, sortedServers, startNetPeriod, stopNetPeriod, switchToNet, TRAFFIC_DOWN_COLOR, TRAFFIC_MAX_POINTS, TRAFFIC_UP_COLOR, trafficChartMax, trafficChartSeries, trafficHistory } from '~/composables/c_net_tab'
+import { cancelDeviceLongPress, canRunComputerCommands, canWakeDevice, checkAllWolStatus, checkingWol, clearWolIntent, collapseDevicePanel, cpuChartSeries, cpuCores, cpuModel, curCpuPct, curDiskSpeed, curGpuPct, curMemPct, curNetSpeed, devicePanel, diskChartMax, diskChartSeries, diskFillColor, diskList, dkTotalPct, doShutdown, doWake, fetchStats, formatChartMemory, formatChartPercent, formatSpeedBps, formatSystemUptime, getWolEffectiveState, getWolPhaseLabel, gpuChartSeries, gpuModel, hasGPU, historyStartLabel, importFromClipboard, isWolBusyState, loadWolConfig, memGBChartSeries, memLabel, memTotal, memUsed, moveDeviceLongPress, netChartMax, netChartSeries, netList, netTextareaRef, onDeviceHeadClick, onPcBodyTransitionEnd, openCommandsPanel, openWolEditorFn, pcHeadMode, saveWolConfig, sessionBusy, setPcBodyRef, setShowWolEditor, showWolEditor, sortedWol, startDeviceLongPress, startWolLoop, STATS_MAX_POINTS, statsError, statsHistory, statsLoading, statsTimer, stopWolLoop, toggleDevicePanel, wolDebug, wolDevices, wolIntents, wolOnlineCount, wolOnlineRouterCount, wolRouterIps, wolTextareaRef, wolToml } from '~/composables/c_pc_devices'
 import { canCreateSession, doCreateSession } from '~/composables/c_pc_session_flow'
 import { currentLuciRouter, loadLuciConfig, luciIdx, luciIframeKey, luciIframeSrc, luciRouters, luciToml, onLuciDocClick, openLuciEditorFn, proxyUrl, refreshLuciIframe, saveLuciConfig, setShowLuciEditor, setShowLuciMenu, showLuciEditor, showLuciMenu, startLuciProxy, stopLuciProxyFn, switchLuciRouter } from '~/composables/c_router_tab'
 import { bootstrapAndroidStorageKeepLocal } from '~/composables/c_global_android_compat'
-import { acceptActionConfirm, actionConfirm, closeActionConfirm, growSheetTextarea } from '~/composables/c_global_sheets'
+import { acceptActionConfirm, actionConfirm, closeActionConfirm, growSheetTextarea, onSheetEsc } from '~/composables/c_global_sheets'
 import { applyStoredTheme as applyTheme, setThemeMode, themeMode } from '~/composables/c_global_theme'
 import { listenGlobalEvents } from '~/composables/event'
 import { initMobileVpnService } from '~/composables/mobile_vpn'
 import { acceptExecConfirm, cancelCommandExecution, closeExecFlow, confirmRunCommand, copyExecResult, execFlow, execPaneConfirm, execPaneProgress, execPaneResult, execSheetEl, stopActiveExecution } from '~/composables/c_pc_exec_flow'
 import { cmdInputEl, cmdPageIndex, cmdPagesOf, commandManager, curCommands, deleteManagerCommand, managerCommands, managerDevice, managerDirty, managerFormValid, mgrDrag, mgrLifted, mgrPageIndex, mgrPageItems, mgrPages, mgrPlaceholder, modeHintText, openCommandManager, resetManagerForm, startEditCommand, startMgrDrag, stepCmdPage, stepMgrPage, submitManagerCommand } from '~/composables/c_pc_command_manager'
 import { closeTasksSheet, confirmStopTask, formatTaskElapsed, openTasksSheet, refreshAgentTasks, taskName, tasksSheet } from '~/composables/c_pc_tasks'
+import { confirmImport, doExport, doImportFromClipboard, executeImport, importText, importTextareaRef, openImportDlg, setShowImportConfirm, setShowImportDlg, showImportConfirm, showImportDlg } from '~/composables/c_global_config_io'
 
 const router = useRouter()
 const { locale } = useI18n()
@@ -59,277 +44,6 @@ async function toggleLang() {
 
 // ==================== Network Tab ====================
 // ==================== Router Tab (LuCI proxy) ====================
-// ==================== Help Dialog ====================
-const showHelpDlg = ref(false)
-const showAboutDlg = ref(false)
-
-async function openHelpUrl(url: string) {
-  try {
-    await openUrl(url)
-  }
-  catch {
-    window.open(url, '_system')
-  }
-}
-
-const helpTab = ref('pc')
-const helpOpen = reactive<Record<string, boolean>>({})
-const hl = (p?: HL) => (!p ? '' : (locale.value === 'cn' ? p[1] : p[0]))
-const helpCardsOf = (id: string) => HELP_DOC.find(x => x.id === id)?.cards ?? []
-const helpTipOf = (id: string) => hl(HELP_DOC.find(x => x.id === id)?.tip)
-const helpCfgOf = (c: HelpDocCard) => (c.cfg === 'luci' ? HELP_CFG_LUCI : HELP_CFG_WOL)
-function toggleHelpCard(id: string) {
-  helpOpen[id] = !helpOpen[id]
-}
-
-// Folding state is not remembered: every card starts collapsed next time.
-watch(showHelpDlg, (v) => {
-  if (!v) {
-    for (const k of Object.keys(helpOpen))
-      delete helpOpen[k]
-  }
-})
-
-const copiedIdx = ref<string | number>('')
-async function copyHelpCfg(text: string, idx: string | number) {
-  try {
-    await writeText(text)
-    copiedIdx.value = idx
-    setTimeout(() => { copiedIdx.value = -1 }, 2000)
-  }
-  catch {
-    /* ignore */
-  }
-}
-
-// ==================== Theme State Machine ====================
-// ==================== One-Click Config (Export/Import) ====================
-const showImportDlg = ref(false)
-const showImportConfirm = ref(false)
-const importText = ref('')
-const importPendingData = ref<any>(null)
-const importTextareaRef = ref<any>(null)
-watch(showWolEditor, (v) => {
-  if (v)
-    nextTick(() => wolTextareaRef.value?.focus())
-})
-watch(showNetEditor, (v) => {
-  if (v)
-    nextTick(() => netTextareaRef.value?.focus())
-})
-watch(showImportDlg, (v) => {
-  if (v)
-    nextTick(() => importTextareaRef.value?.focus())
-})
-
-function toBase64Url(bytes: Uint8Array): string {
-  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
-  let result = ''
-  const len = bytes.length
-  for (let i = 0; i < len; i += 3) {
-    const b0 = bytes[i]; const b1 = i + 1 < len ? bytes[i + 1] : 0; const b2 = i + 2 < len ? bytes[i + 2] : 0
-    result += chars[(b0 >> 2) & 0x3F]
-    result += chars[((b0 & 0x3) << 4) | ((b1 >> 4) & 0xF)]
-    if (i + 1 < len)
-      result += chars[((b1 & 0xF) << 2) | ((b2 >> 6) & 0x3)]
-    if (i + 2 < len)
-      result += chars[b2 & 0x3F]
-  }
-  return result
-}
-
-function fromBase64Url(str: string): Uint8Array {
-  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
-  const lookup = new Uint8Array(128)
-  for (let i = 0; i < 64; i++) lookup[chars.charCodeAt(i)] = i
-  const len = str.length
-  const bytes = new Uint8Array(Math.floor(len * 3 / 4))
-  let j = 0
-  for (let i = 0; i < len; i += 4) {
-    const c0 = lookup[str.charCodeAt(i)]; const c1 = i + 1 < len ? lookup[str.charCodeAt(i + 1)] : 0
-    const c2 = i + 2 < len ? lookup[str.charCodeAt(i + 2)] : 0; const c3 = i + 3 < len ? lookup[str.charCodeAt(i + 3)] : 0
-    bytes[j++] = (c0 << 2) | (c1 >> 4)
-    if (i + 2 < len)
-      bytes[j++] = ((c1 & 0xF) << 4) | (c2 >> 2)
-    if (i + 3 < len)
-      bytes[j++] = ((c2 & 0x3) << 6) | c3
-  }
-  return j < bytes.length ? bytes.slice(0, j) : bytes
-}
-
-async function compressDeflate(text: string): Promise<Uint8Array> {
-  const blob = new Blob([text])
-  const cs = new CompressionStream('deflate')
-  const stream = blob.stream().pipeThrough(cs)
-  const reader = stream.getReader()
-  const chunks: Uint8Array[] = []
-  while (true) {
-    const { done, value } = await reader.read()
-    if (done)
-      break
-    chunks.push(value)
-  }
-  const total = chunks.reduce((s, c) => s + c.length, 0)
-  const result = new Uint8Array(total)
-  let offset = 0
-  for (const c of chunks) { result.set(c, offset); offset += c.length }
-  return result
-}
-
-async function decompressDeflate(bytes: Uint8Array): Promise<string> {
-  const blob = new Blob([bytes])
-  const ds = new DecompressionStream('deflate')
-  const stream = blob.stream().pipeThrough(ds)
-  const reader = stream.getReader()
-  const chunks: Uint8Array[] = []
-  while (true) {
-    const { done, value } = await reader.read()
-    if (done)
-      break
-    chunks.push(value)
-  }
-  const total = chunks.reduce((s, c) => s + c.length, 0)
-  const result = new Uint8Array(total)
-  let offset = 0
-  for (const c of chunks) { result.set(c, offset); offset += c.length }
-  return new TextDecoder().decode(result)
-}
-
-async function decodeExportData(raw: string): Promise<any> {
-  const trimmed = raw.trim()
-  if (trimmed.startsWith('ETGC:2:')) {
-    const bytes = fromBase64Url(trimmed.slice(7))
-    const json = await decompressDeflate(bytes)
-    return JSON.parse(json)
-  }
-  throw new Error('Invalid format')
-}
-
-async function doExport() {
-  const nets: StoredNet[] = JSON.parse(localStorage.getItem('networkList') || '[]')
-  const netTomls: string[] = []
-  for (const n of nets) {
-    if (n.rawToml) { netTomls.push(n.rawToml); continue }
-    if (n.config) {
-      try { netTomls.push(await parseNetworkConfig(n.config)) }
-      catch { /* skip */ }
-    }
-  }
-  const data = {
-    v: 1,
-    wol: wolToml.value,
-    luci: luciToml.value,
-    net: netTomls,
-  }
-  const json = JSON.stringify(data)
-  const compressed = await compressDeflate(json)
-  const encoded = `ETGC:2:${toBase64Url(compressed)}`
-  try { await writeText(encoded) }
-  catch { /* ignore */ }
-  showSnack(tt('exportedToClipboard'))
-}
-
-function openImportDlg() {
-  importText.value = ''
-  showImportDlg.value = true
-}
-
-async function doImportFromClipboard() {
-  const text = await readClipboard()
-  if (!text) { showSnack(tt('clipboardEmpty')); return }
-  importText.value = text
-}
-
-async function confirmImport() {
-  let data: any
-  try { data = await decodeExportData(importText.value) }
-  catch { showSnack(tt('importFailed')); return }
-  if (!data || typeof data.v !== 'number' || typeof data.wol !== 'string' || typeof data.luci !== 'string' || !Array.isArray(data.net) || !data.net.every((s: any) => typeof s === 'string')) {
-    showSnack(tt('importFailed')); return
-  }
-  importPendingData.value = data
-  showImportConfirm.value = true
-}
-
-async function executeImport() {
-  const data = importPendingData.value
-  if (!data)
-    return
-  showImportConfirm.value = false
-  showImportDlg.value = false
-
-  if (netRunning.value)
-    await doDisconnect()
-
-  localStorage.setItem('wolDevicesToml', data.wol)
-  wolToml.value = data.wol
-  loadWolConfig()
-
-  localStorage.setItem('luciRoutersToml', data.luci)
-  luciToml.value = data.luci
-  loadLuciConfig()
-  if (activeTab.value === 'luci' && luciRouters.value.length > 0) {
-    luciIdx.value = 0
-    startLuciProxy(luciRouters.value[0])
-  }
-
-  // Delete all old network instances
-  const oldList: StoredNet[] = JSON.parse(localStorage.getItem('networkList') || '[]')
-  for (const n of oldList) {
-    try { await deleteNetworkInstance(n.config.instance_id) }
-    catch { /* */ }
-  }
-  // Generate new network configs from TOML
-  const newList: StoredNet[] = []
-  for (const toml of data.net) {
-    if (!toml.trim())
-      continue
-    try {
-      const config = await generateNetworkConfig(toml)
-      newList.push({ config, source: 'user', rawToml: toml })
-    }
-    catch { /* skip invalid */ }
-  }
-  localStorage.setItem('networkList', JSON.stringify(newList))
-  loadNetworks()
-
-  importPendingData.value = null
-  showSnack(tt('importSuccess'))
-}
-
-function netName(): string { const n = currentNet.value; return n ? ((n.config as any).instance_name || n.config.network_name || tt('unnamed')) : tt('noNetwork') }
-
-/* Esc：按 z-index 从最上层往下关；执行流在进度段由 closeExecFlow 自行拒绝 */
-function onSheetEsc(e: KeyboardEvent) {
-  if (e.key !== 'Escape')
-    return
-  const closers: Array<{ isOpen: () => boolean, close: () => void }> = [
-    { isOpen: () => actionConfirm.visible, close: () => closeActionConfirm() },
-    { isOpen: () => execFlow.visible, close: () => closeExecFlow() },
-    { isOpen: () => tasksSheet.visible, close: () => closeTasksSheet() },
-    { isOpen: () => commandManager.visible, close: () => { commandManager.visible = false } },
-    { isOpen: () => showImportConfirm.value, close: () => { showImportConfirm.value = false } },
-    { isOpen: () => showDeleteConfirm.value, close: () => { showDeleteConfirm.value = false } },
-    { isOpen: () => showImportDlg.value, close: () => { showImportDlg.value = false } },
-    { isOpen: () => showHelpDlg.value, close: () => { showHelpDlg.value = false } },
-    { isOpen: () => showAboutDlg.value, close: () => { showAboutDlg.value = false } },
-    { isOpen: () => showLuciEditor.value, close: () => { showLuciEditor.value = false } },
-    { isOpen: () => showNetEditor.value, close: () => { showNetEditor.value = false } },
-    { isOpen: () => showWolEditor.value, close: () => { showWolEditor.value = false } },
-  ]
-  for (const c of closers) {
-    if (c.isOpen()) {
-      c.close()
-      return
-    }
-  }
-}
-
-function onDocClick(e: MouseEvent) {
-  const t = e.target as HTMLElement; if (!t.closest('.md-switch-menu') && !t.closest('.md-switch-btn'))
-    showSwitchMenu.value = false
-}
-
 onMounted(async () => {
   applyTheme()
 
@@ -1209,7 +923,7 @@ onUnmounted(() => {
                   {{ locale === 'cn' ? '异地组网和远程设备管理' : 'Virtual networking & remote device management' }}
                 </div>
               </div>
-              <button class="md-settings-btn md-settings-btn-primary" style="white-space:nowrap" @click="showAboutDlg = true">
+              <button class="md-settings-btn md-settings-btn-primary" style="white-space:nowrap" @click="setShowAboutDlg(true)">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" /></svg>
                 v{{ pkg.version }}
               </button>
@@ -1363,7 +1077,7 @@ onUnmounted(() => {
               </button>
             </div>
           </div>
-          <div class="md-card md-settings-card" @click="showHelpDlg = true">
+          <div class="md-card md-settings-card" @click="setShowHelpDlg(true)">
             <div class="md-row">
               <div class="md-symbol" :style="settingsIconStyle('help')">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><line x1="12" y1="17" x2="12.01" y2="17" /></svg>
@@ -1842,9 +1556,9 @@ onUnmounted(() => {
     </div>
 
     <!-- Import Config Dialog -->
-    <div v-if="showImportDlg" class="md-sheet-scrim" @click.self="showImportDlg = false">
+    <div v-if="showImportDlg" class="md-sheet-scrim" @click.self="setShowImportDlg(false)">
       <div class="md-sheet" role="dialog" aria-modal="true" :aria-label="tt('importConfig')">
-        <div v-sheet-drag="{ close: () => showImportDlg = false }" class="md-sheet-handle" aria-hidden="true" />
+        <div v-sheet-drag="{ close: () => setShowImportDlg(false) }" class="md-sheet-handle" aria-hidden="true" />
         <div class="md-sheet-head">
           <div class="md-sheet-titles">
             <div class="md-sheet-title">
@@ -1862,7 +1576,7 @@ onUnmounted(() => {
             {{ tt('importFromClipboard') }}
           </button>
           <div class="flex-1" />
-          <button class="md-dlg-btn" @click="showImportDlg = false">
+          <button class="md-dlg-btn" @click="setShowImportDlg(false)">
             {{ tt('cancel') }}
           </button>
           <button class="pc-btn-filled" @click="confirmImport">
@@ -1873,9 +1587,9 @@ onUnmounted(() => {
     </div>
 
     <!-- Import Confirm Dialog -->
-    <div v-if="showImportConfirm" class="md-sheet-scrim" @click.self="showImportConfirm = false">
+    <div v-if="showImportConfirm" class="md-sheet-scrim" @click.self="setShowImportConfirm(false)">
       <div class="md-sheet" role="dialog" aria-modal="true" :aria-label="tt('importConfig')">
-        <div v-sheet-drag="{ close: () => showImportConfirm = false }" class="md-sheet-handle" aria-hidden="true" />
+        <div v-sheet-drag="{ close: () => setShowImportConfirm(false) }" class="md-sheet-handle" aria-hidden="true" />
         <div class="md-sheet-head">
           <div class="md-sheet-titles">
             <div class="md-sheet-title">
@@ -1890,7 +1604,7 @@ onUnmounted(() => {
         </div>
         <div class="md-sheet-ft">
           <div class="flex-1" />
-          <button class="md-dlg-btn" @click="showImportConfirm = false">
+          <button class="md-dlg-btn" @click="setShowImportConfirm(false)">
             {{ tt('cancel') }}
           </button>
           <button class="pc-btn-filled" @click="executeImport">
@@ -1901,9 +1615,9 @@ onUnmounted(() => {
     </div>
 
     <!-- Help Dialog -->
-    <div v-if="showHelpDlg" class="md-sheet-scrim" @click.self="showHelpDlg = false">
+    <div v-if="showHelpDlg" class="md-sheet-scrim" @click.self="setShowHelpDlg(false)">
       <div class="md-sheet md-help-sheet" role="dialog" aria-modal="true" :aria-label="tt('help')">
-        <div v-sheet-drag="{ close: () => showHelpDlg = false }" class="md-sheet-handle" aria-hidden="true" />
+        <div v-sheet-drag="{ close: () => setShowHelpDlg(false) }" class="md-sheet-handle" aria-hidden="true" />
         <div class="md-sheet-head">
           <div class="md-sheet-titles">
             <div class="md-sheet-title">
@@ -1912,7 +1626,7 @@ onUnmounted(() => {
           </div>
         </div>
         <div class="md-help-tabs" role="tablist">
-          <button v-for="t in HELP_DOC" :key="t.id" type="button" role="tab" class="md-help-chip" :class="{ 'md-help-chip-on': helpTab === t.id }" :aria-selected="helpTab === t.id" @click="helpTab = t.id">
+          <button v-for="t in HELP_DOC" :key="t.id" type="button" role="tab" class="md-help-chip" :class="{ 'md-help-chip-on': helpTab === t.id }" :aria-selected="helpTab === t.id" @click="setHelpTab(t.id)">
             {{ hl(t.tab) }}
           </button>
         </div>
@@ -1991,7 +1705,7 @@ onUnmounted(() => {
         </div>
         <div class="md-sheet-ft">
           <div class="flex-1" />
-          <button class="md-dlg-btn" @click="showHelpDlg = false">
+          <button class="md-dlg-btn" @click="setShowHelpDlg(false)">
             {{ tt('close') }}
           </button>
         </div>
@@ -1999,9 +1713,9 @@ onUnmounted(() => {
     </div>
 
     <!-- About Dialog -->
-    <div v-if="showAboutDlg" class="md-sheet-scrim" @click.self="showAboutDlg = false">
+    <div v-if="showAboutDlg" class="md-sheet-scrim" @click.self="setShowAboutDlg(false)">
       <div class="md-sheet md-about-dlg" role="dialog" aria-modal="true" :aria-label="tt('about')">
-        <div v-sheet-drag="{ close: () => showAboutDlg = false }" class="md-sheet-handle" aria-hidden="true" />
+        <div v-sheet-drag="{ close: () => setShowAboutDlg(false) }" class="md-sheet-handle" aria-hidden="true" />
         <div class="md-sheet-head">
           <div class="md-sheet-titles">
             <div class="md-sheet-title">
@@ -2041,7 +1755,7 @@ onUnmounted(() => {
               <code>{{ p.split(' — ')[0] }}</code> — {{ p.split(' — ').slice(1).join(' — ') }}
             </div>
             <div class="md-about-links">
-              <a class="md-settings-btn md-settings-btn-primary md-help-link" @click.prevent="showHelpDlg = true; showAboutDlg = false">
+              <a class="md-settings-btn md-settings-btn-primary md-help-link" @click.prevent="setShowHelpDlg(true); setShowAboutDlg(false)">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-2.9 2.5-2.9 4" /><line x1="12" y1="17.5" x2="12.01" y2="17.5" /></svg>
                 {{ tt('aboutHelpBtn') }}
               </a>
@@ -2109,7 +1823,7 @@ onUnmounted(() => {
         </div>
         <div class="md-sheet-ft">
           <div class="flex-1" />
-          <button class="md-dlg-btn" @click="showAboutDlg = false">
+          <button class="md-dlg-btn" @click="setShowAboutDlg(false)">
             {{ tt('close') }}
           </button>
         </div>
@@ -6209,6 +5923,12 @@ html[data-theme='dark'] .pc-btn-filled.danger {
 
 /* 展开 / 收起 / 面板互切的动画实现在 script 的 animatePcBody（内联 height 过渡），此处无需额外规则 */
 </style>
+
+
+
+
+
+
 
 
 
