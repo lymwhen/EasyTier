@@ -37,7 +37,7 @@ Detail: see `docs/project.md`（项目详细架构）。构建细节: `docs/本�
   内置钮（`.p-dialog-header-actions` 内的 `.p-dialog-close-button`）照样渲染，配合 `display:block` 的 header 会被挤成
   chip 下方一行「左侧一个关闭钮 + 右侧空白」。自绘标题栏时同时用 `:closable="false"` 与 CSS 兜底隐藏 `.p-dialog-header-actions`。
 - **关键坑**：针对 PrimeVue 内部元素（`.p-dialog-header`、`.p-dialog-content`，以及 `:pt` 挂上去的类如 `md-dialog-content`）的样式
-  **必须写在 home.vue 的全局 `<style>` 块**（抽屉共享骨架 `.md-sheet*` 与 `.pc-output/.pc-btn-filled` 等已因组件化统一提升为全局，`components/c/` 抽屉子组件依赖 home 的这块全局样式，脱离 home.vue 单独复用组件会丢样式）。写进 `<style scoped>` 会编译成带 `[data-v-...]` 的后代选择器，
+  **必须写在 `src/styles/c-global.css`**（结构调整 A5 起 home.vue 的 `<style>` 块仅剩该文件的 @import；原 scoped 样式已全量提升为全局，抽屉共享骨架 `.md-sheet*`、PrimeVue 内部元素 `.p-dialog*` 规则均在此文件，`components/c/` 子组件依赖它，脱离 home.vue 单独复用组件会丢样式）。写进 `<style scoped>` 会编译成带 `[data-v-...]` 的后代选择器，
   而子组件内部元素没有该 scope 属性 → 规则**静默失效**（表现：改了没反应，误判为"没解决"）。
   只有本组件模板里的元素（chip、卡片、代码块）才用 scoped 规则。
 - 两级卡片要一眼可分：普通卡 `--pc-surface` 实色 + 实线描边；**进阶卡透明 + 虚线描边，标题、副标题、箭头一并减淡**
@@ -92,7 +92,8 @@ All project documentation is in `docs/` directory:
 ## File Map
 | Path | Role |
 |------|------|
-| `easytier-gui/src/pages/home.vue` | **页面壳层**：Tab 装配 + 抽屉编排 + 全局样式；逻辑已拆入 c_* 模块（结构调整 A0–A4），继续开发请以模块为主战场 |
+| `easytier-gui/src/pages/home.vue` | **页面壳层（~140 行）**：onMounted 编排 + 底部导航 + 组件装配 + 样式 @import；逻辑在 `composables/c_*`，视图在 `components/c/`（结构调整 A0–A5 已全部完成） |
+| `easytier-gui/src/styles/c-global.css` | 全部定制样式（~3.7k 行，非 scoped；前缀隔离，上游页面无同名类） |
 | `easytier-gui/src/composables/backend.ts` | Tauri IPC wrappers (`httpGet`, `httpPost`, `httpRequest`, `httpCancel`, `tcpPing`, etc.) |
 | `easytier-gui/src/composables/c_pc_commands_api.ts` | PC remote command API client (`execute`/`status`/`tasks`/`stop`, Bearer auth; per-device commands live inline in `devices.toml` `[[device]] commands = [...]`, Bearer token from the `token` key, requests carry an abortable requestId) |
 | `easytier-gui/src/composables/c_*.ts` | Fork 自研前端模块（总前缀 `c_` + 功能域）：`c_common_*`：i18n/ipc/transfer/help_doc；`c_global_*`：sheets/snack/tabs/theme/config_io/android_compat；`c_pc_*`：devices（设备/电源/性能统计）/status/sessions/session_flow/commands_api/exec_flow/command_manager/tasks；`c_net_tab`；`c_router_tab` |

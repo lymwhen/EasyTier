@@ -566,7 +566,8 @@ interface HttpRequestResult {
 | `easytier-gui/src/composables/c_global_{sheets,snack,tabs,theme,config_io}.ts` | 结构调整 A2/A3a/A3c 新增：抽屉手势与 Esc 栈、snackbar、Tab 状态、主题状态机、一键导出导入 |
 | `easytier-gui/src/composables/c_pc_{devices,session_flow,exec_flow,command_manager,tasks}.ts` | 结构调整 A3a/A3b 新增：设备与电源/性能、会话创建流、执行流状态机、命令管理、后台任务台账 |
 | `easytier-gui/src/composables/c_net_tab.ts` / `c_router_tab.ts` | 结构调整 A3a 新增：组网 Tab 与 LuCI 代理 Tab 前端逻辑 |
-| `easytier-gui/src/components/c/CExecFlowSheet.vue` | 结构调整 A4-1 首个抽出的抽屉组件（依赖 home.vue 全局块的共享骨架样式） |
+| `easytier-gui/src/components/c/CExecFlowSheet.vue` | 首个抽出的抽屉组件；A4 批次继续新增 CActionConfirmSheet/CAppDialogs/CSnackbar/CTasksSheet/CCommandManagerSheet/CHelpSheet/CAboutSheet/CDeviceEditorSheet/CNetworkEditorSheet/CRouterEditorSheet/CPcTab/CNetworkTab/CRouterTab/CSettingsTab，共 16 个组件，home.vue 收敛为 ~140 行壳层 |
+| `easytier-gui/src/styles/c-global.css` | 结构调整 A5：全部定制样式从 home.vue scoped/global 块提升为单一全局样式文件（前缀隔离已核查上游无冲突） |
 | `easytier-gui/src/composables/c_pc_status.test.ts` | 在线状态转换单测 |
 | `easytier-gui/src/composables/c_pc_commands_api.ts` | App 命令存储、Token 和 Agent API 封装 |
 | `easytier-gui/src/composables/backend.ts` | 通用 `httpRequest` |

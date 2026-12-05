@@ -3,10 +3,10 @@ import { snackMsg, snackShow, snackType } from '~/composables/c_global_snack'
 </script>
 
 <template>
-    <div v-if="snackShow" class="md-snackbar" :class="`md-snack-${snackType}`">
-      <span class="md-snack-indicator" aria-hidden="true" />
-      <span class="md-snack-message">{{ snackMsg }}</span>
-    </div>
+  <div v-if="snackShow" class="md-snackbar" :class="`md-snack-${snackType}`">
+    <span class="md-snack-indicator" aria-hidden="true" />
+    <span class="md-snack-message">{{ snackMsg }}</span>
+  </div>
 </template>
 
 <style scoped>
