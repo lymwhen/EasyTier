@@ -17,7 +17,7 @@ Detail: see `docs/project.md`（项目详细架构）。构建细节: `docs/本�
   配套的 `script/register-gui-launcher-task.ps1` 也已从仓库删除；手动注册步骤只写在 `docs/远程GUI启动.md` 的「过时方案」一节。
 - **命令三种类型必须一致表述**：即时=`INSTANT` 拿日志；服务=`LONG_RUNNING` 脱离代理常驻并进台账；
   应用=`INTERACTIVE`（代理 `WTSQueryUserToken` + `CreateProcessAsUser` 投进用户会话，命令树进台账可一键停止，
-  需 LocalSystem 运行与最新代理）；「计划任务 + `INSTANT`」路线已过时，App 不再提供任何入口或提示，只在文档存档。
+  需 LocalSystem 运行与最新代理，**`rdp_user` 必填——勾选「需要用户会话」的即时/服务命令同样必填**：App 执行确认弹窗写明目标用户的桌面会话，未配置时禁用「执行」仅留「关闭」）；「计划任务 + `INSTANT`」路线已过时，App 不再提供任何入口或提示，只在文档存档。
 - **命令一律写进临时 .bat 交给 cmd 执行**（即时/服务与 INTERACTIVE 同源），所以引号与批处理规则必须这样表述：只给可执行文件路径加双引号、
   参数写在引号外（整条包住会被当成一个超长文件名并报 `is not recognized`）；`&` 串联、`|` 管道、`>` 重定向、`^` 转义、字面 `%` 写 `%%`；
   `%LOCALAPPDATA%` 在 INTERACTIVE 下展开为目标用户目录（可整体加引号），在 INSTANT/LONG_RUNNING 下是服务账户目录，应用路径建议写绝对路径。

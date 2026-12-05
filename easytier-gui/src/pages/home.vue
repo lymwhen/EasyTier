@@ -1726,6 +1726,7 @@ const execFlow = reactive({
   confirmTitle: '',
   confirmSubtitle: '',
   confirmCode: '',
+  confirmBlocked: false,
 })
 const execSheetEl = ref<HTMLElement | null>(null)
 const execPaneConfirm = ref<HTMLElement | null>(null)
@@ -1748,12 +1749,12 @@ const commandManager = reactive({
 const MODE_HINTS_CN: Record<CommandMode, string> = {
   INSTANT: '立即执行并等待结束，回传完整日志；超过 15 秒会被强制结束。',
   LONG_RUNNING: '以后台服务方式脱离代理启动，代理退出后仍在运行，可在「后台任务」里停止。',
-  INTERACTIVE: '把程序投递到用户的桌面会话；命令填可执行文件完整路径，路径含空格时只给路径加英文双引号，参数写在引号外面。',
+  INTERACTIVE: '把程序投递到 rdp_user 用户的桌面会话（应用类命令必须配置 rdp_user，执行确认里会显示目标用户）；命令填可执行文件完整路径，路径含空格时只给路径加英文双引号，参数写在引号外面。',
 }
 const MODE_HINTS_EN: Record<CommandMode, string> = {
   INSTANT: 'Runs now, waits for the exit and returns the full log; the agent kills the tree after 15 seconds.',
   LONG_RUNNING: 'Started detached from the agent so it keeps running in the background; stop it from Background tasks.',
-  INTERACTIVE: 'Delivers the app into the user desktop session; the command is the full exe path - quote only the executable when it contains spaces and keep the arguments outside the quotes.',
+  INTERACTIVE: 'Delivers the app into the rdp_user desktop session (rdp_user is required for App commands and shown in the run confirmation); the command is the full exe path - quote only the executable when it contains spaces and keep the arguments outside the quotes.',
 }
 const modeHintText = computed(() => (locale.value === 'cn' ? MODE_HINTS_CN[commandManager.mode] : MODE_HINTS_EN[commandManager.mode]))
 
@@ -1964,6 +1965,7 @@ function closeExecFlow() {
   stopActiveExecution()
   finishExecution()
   execFlow.visible = false
+  execFlow.confirmBlocked = false
   execRunContext = null
 }
 
@@ -2095,7 +2097,7 @@ async function runAgentCommand(w: SortedWolDevice, command: AppCommand) {
         ? await getAgentCommandStatus(request, taskId, requestId)
         : await executeAgentCommand(
           request,
-          appMode ? { command: command.command, mode: command.mode, user: w.rdp_user || '' } : command,
+          appMode ? { command: command.command, mode: command.mode, user: w.rdp_user?.trim() || '' } : command,
           requestId,
         )
       if (execution !== activeExecution || execution.cancelled)
@@ -2256,20 +2258,32 @@ function confirmRunCommand(w: SortedWolDevice, command: AppCommand) {
   const cn = locale.value === 'cn'
   const long = command.mode === 'LONG_RUNNING'
   const appMode = command.mode === 'INTERACTIVE'
+  const user = w.rdp_user?.trim() || ''
   execFlow.confirmIcon = appMode ? 'session' : (long ? 'dns' : 'bolt')
   execFlow.confirmTitle = appMode
     ? (cn ? `在 ${w.name} 上启动「${command.name}」？` : `Launch “${command.name}” on ${w.name}?`)
     : (cn ? `在 ${w.name} 上执行「${command.name}」？` : `Run “${command.name}” on ${w.name}?`)
-  execFlow.confirmSubtitle = appMode
-    ? (cn
-        ? '应用会开在该用户的桌面会话里，窗口与输出不回显在这里；未配置 rdp_user 时由代理挑选当前可见会话'
-        : 'The app opens inside that user desktop session; no window or output comes back here. Without rdp_user the agent picks the visible session')
-    : long
-      ? (cn ? '命令将在电脑上后台长期运行，可在“后台任务”中查看或停止' : 'The command keeps running in the background; view or stop it under Background tasks')
-      : (cn ? '命令将在电脑上立即执行，完成后显示输出' : 'The command runs immediately; the output is shown when it finishes')
+  // 应用类与勾选「需要用户会话」的命令都以 rdp_user 为目标会话：必填，未配置时确认段禁用「执行」
+  const needUser = appMode || command.session === true
+  execFlow.confirmBlocked = needUser && !user
+  execFlow.confirmSubtitle = execFlow.confirmBlocked
+    ? (appMode
+        ? (cn
+            ? '应用类命令必须配置 rdp_user：应用会开在该用户的桌面会话里。请在「电脑配置」中为该设备填写 rdp_user 后再执行。'
+            : 'App commands require rdp_user: the app opens inside that user desktop session. Fill in rdp_user for this device under PC settings before running.')
+        : (cn
+            ? '该命令勾选了「需要用户会话」，必须配置 rdp_user：会先创建该用户的桌面会话再执行命令。请在「电脑配置」中为该设备填写 rdp_user 后再执行。'
+            : 'This command needs a user session, so rdp_user is required: a desktop session for that user is created first, then the command runs. Fill in rdp_user for this device under PC settings before running.'))
+    : appMode
+      ? (cn
+          ? `应用会开在 ${user} 的桌面会话里，窗口与输出不回显在这里`
+          : `The app opens inside ${user}'s desktop session; no window or output comes back here`)
+      : long
+        ? (cn ? '命令将在电脑上后台长期运行，可在“后台任务”中查看或停止' : 'The command keeps running in the background; view or stop it under Background tasks')
+        : (cn ? '命令将在电脑上立即执行，完成后显示输出' : 'The command runs immediately; the output is shown when it finishes')
   execFlow.confirmCode = command.command
   openExecFlow('confirm')
-  if (command.session === true || appMode)
+  if (needUser && !execFlow.confirmBlocked)
     void enrichExecConfirm(w, command.session === true)
 }
 
@@ -2286,10 +2300,7 @@ async function enrichExecConfirm(w: SortedWolDevice, willCreateSession = false) 
   }
   if (!execRunContext || execRunContext.w.deviceId !== w.deviceId || execFlow.pane !== 'confirm')
     return
-  if (!user) {
-    execFlow.confirmSubtitle += cn ? '设备未配置 rdp_user，将无法创建会话。' : ' (no rdp_user configured — session step will fail)'
-    return
-  }
+  // 未配置 rdp_user 的情况已在确认段拦下（禁用「执行」），走到这里必有用户名
   if (snapshot && userSessions(snapshot, user).length > 0) {
     if (willCreateSession)
       execFlow.confirmSubtitle = cn ? `${user} 的桌面会话已存在，将跳过创建直接执行。` : `Session for ${user} exists, so the create step is skipped.`
@@ -2310,8 +2321,8 @@ async function enrichExecConfirm(w: SortedWolDevice, willCreateSession = false) 
   }
   if (willCreateSession) {
     execFlow.confirmSubtitle += cn
-      ? '将先通过路由器代理静默 RDP 登录创建用户会话，再执行命令。'
-      : ' A user session is created first via the router agent (silent RDP login), then the command runs.'
+      ? `将先通过路由器代理静默 RDP 登录创建 ${user} 的桌面会话，再执行命令。`
+      : ` A desktop session for ${user} is created first via the router agent (silent RDP login), then the command runs.`
     return
   }
   execFlow.confirmSubtitle += cn
@@ -2321,7 +2332,7 @@ async function enrichExecConfirm(w: SortedWolDevice, willCreateSession = false) 
 
 function acceptExecConfirm() {
   const ctx = execRunContext
-  if (!ctx)
+  if (!ctx || execFlow.confirmBlocked)
     return
   void runAgentCommand(ctx.w, ctx.command)
 }
@@ -3471,7 +3482,7 @@ const HELP_CMD_SAMPLES = `commands = [
   { name = "Nginx", command = "D:\\\\tools\\\\nginx\\\\nginx.exe", mode = "LONG_RUNNING" },
   { name = "Emby server", command = "C:\\\\emby\\\\EmbyServer.exe -nointeractive", mode = "LONG_RUNNING" },
 
-  # --- desktop app: started inside the user desktop session, listed in the ledger ---
+  # --- desktop app: requires rdp_user, opens inside that user desktop session ---
   { name = "Orca", command = "C:\\\\Users\\\\me\\\\AppData\\\\Local\\\\Programs\\\\orca\\\\Orca.exe", mode = "INTERACTIVE" },
   { name = "VS Code", command = "\"C:\\\\Program Files\\\\Microsoft VS Code\\\\Code.exe\"", mode = "INTERACTIVE" },
 ]`
@@ -3552,7 +3563,7 @@ const HELP_DOC: HelpDocTab[] = [
         sub: ['Has a window and needs a logged-on user', '带图形界面，需要用户已登录'],
         items: [
           { l: ['Why', '前提'], t: ['The agent runs as a service in session 0, where a window has no desktop. It copies the logged-on user token and starts the process inside that session, so the window lands on the desktop.', '代理是 Session 0 里的服务，图形界面没有可绘制的桌面。它会复制该用户的登录令牌并在其会话里起进程，窗口直接出现在桌面上。'] },
-          { l: ['Mode', '用法'], t: ['Pick App as the execution mode and put the full exe path in the command field, arguments allowed. Tick Create session when the PC may be unattended.', '执行模式选「应用」，命令栏填 exe 完整路径（可带参数）。电脑可能无人登录时，再勾选「创建会话」。'] },
+          { l: ['Mode', '用法'], t: ['Pick App as the execution mode and put the full exe path in the command field, arguments allowed - App commands need rdp_user on the device and open inside that user desktop session. Tick Create session when the PC may be unattended.', '执行模式选「应用」，命令栏填 exe 完整路径（可带参数）；应用类命令要求设备已配置 rdp_user，应用会开在该用户的桌面会话里，未配置时无法执行。电脑可能无人登录时，再勾选「创建会话」。'] },
           { l: ['Environment', '环境变量'], t: ['The process gets the environment a real logon builds: machine plus user PATH from the registry, that user USERPROFILE / APPDATA / LOCALAPPDATA / TEMP, and medium integrity - like a double-click.', '进程拿到与登录一致的环境：注册表里的机器 + 用户 PATH、该用户的 USERPROFILE / APPDATA / LOCALAPPDATA / TEMP，以及中等完整性级别，与双击打开一致。'] },
           { l: ['Ledger', '台账'], t: ['The launch is recorded as a process tree, so it keeps showing under Background tasks until it exits, and the whole tree can be stopped from there.', '应用以命令树记账，退出前会一直出现在「后台任务」里，可整棵停止。'] },
           { l: ['Quoting', '路径引号'], t: ['Quote only the executable and write the arguments outside the quotes. Wrapping the whole line makes cmd look for one impossibly long file name and it reports is not recognized; an argument that itself contains spaces gets its own quotes.', '只给可执行文件加引号，参数写在引号外面。把整条命令一起包住，cmd 会当成一个超长文件名去找，直接报 is not recognized；参数本身含空格时，那个参数再单独加引号。'] },
@@ -3576,6 +3587,7 @@ const HELP_DOC: HelpDocTab[] = [
         sub: ['Bring up a user session when nobody is logged in', '在无人登录时把用户会话拉起来'],
         items: [
           { l: ['Entry', '入口'], t: ['The session button at the bottom of the expanded command panel.', '展开「命令」面板底部的「会话」。'] },
+          { l: ['Requires', '前置'], t: ['rdp_user names the Windows account whose session is brought up; commands ticking "requires user session" are blocked in their confirmation until it is set.', '设备须先配置 rdp_user，它就是要拉起会话的 Windows 账号；勾选「需要用户会话」的命令同样强制要求，未配置时执行确认会禁用执行。'] },
           { l: ['How', '机制'], t: ['The router performs a silent RDP login on your behalf: NLA stays enabled and the PC needs no change at all.', '由路由器发起一次静默 RDP 登录：NLA 全程保留，电脑侧零改动。'] },
           { l: ['The dialog', '确认框'], t: ['On a single-session machine the other user gets disconnected while their processes keep running; multi-session setups are unaffected.', '单会话主机会断开对方会话（其进程继续运行）；多会话环境互不影响。'] },
           { l: ['Order', '顺序'], t: ['Cold machine: wake → wait until online → session → desktop app. Remote Desktop must be enabled; Windows Home has no RDP server.', '冷启动：开机 → 等在线 → 会话 → 再起应用。前提是本机已开启远程桌面，Windows Home 无服务端不可用。'] },
@@ -3611,7 +3623,7 @@ const HELP_DOC: HelpDocTab[] = [
           { l: ['ip · agent_port', 'ip · agent_port'], t: ['Where the agent is reached for status, performance, shutdown and commands; the port defaults to 32249.', '访问电脑代理的地址与端口，默认 32249，状态、性能、关机、命令都走它。'] },
           { l: ['interface · router_ip', 'interface · router_ip'], t: ['Which router interface sends the packet and which router owns this machine.', '发唤醒包的网口，以及这台电脑归属哪台路由器。'] },
           { l: ['token', 'token'], t: ['Must equal the token in the agent configuration on the PC. Only shutdown, performance, commands and session state need it - the status check is public, so a device without a token still shows as online (and its shutdown button is greyed out).', '需与电脑代理配置文件里的 token 完全一致。只有关机、性能、命令、会话态需要它；状态查询免鉴权，因此留空也能看到在线，只是关机按钮为灰色。'] },
-          { l: ['rdp_user · rdp_password', 'rdp_user · rdp_password'], t: ['The Windows credentials used when creating a session.', '创建会话时登录桌面所用的 Windows 凭据。'] },
+          { l: ['rdp_user · rdp_password', 'rdp_user · rdp_password'], t: ['The Windows credentials used when creating a session. App commands require rdp_user - without it the run confirmation blocks the command.', '创建会话时登录桌面所用的 Windows 凭据；「应用」类命令必须配置 rdp_user，未配置时确认弹窗会禁用执行。'] },
         ],
         cfg: 'wol',
       },
@@ -5601,9 +5613,9 @@ onUnmounted(() => {
             <pre v-if="execFlow.confirmCode" class="cmd-confirm-code mono">{{ execFlow.confirmCode }}</pre>
             <div class="cmd-confirm-actions">
               <button class="md-dlg-btn" type="button" @click="closeExecFlow">
-                {{ tt('cancel') }}
+                {{ execFlow.confirmBlocked ? tt('close') : tt('cancel') }}
               </button>
-              <button class="pc-btn-filled" type="button" @click="acceptExecConfirm">
+              <button class="pc-btn-filled" type="button" :disabled="execFlow.confirmBlocked" @click="acceptExecConfirm">
                 {{ locale === 'cn' ? '执行' : 'Run' }}
               </button>
             </div>
@@ -5785,7 +5797,7 @@ onUnmounted(() => {
                 <span>{{ locale === 'cn' ? '需要用户会话' : 'Requires user session' }}</span>
               </label>
             </div>
-            <div class="pc-field-hint">{{ locale === 'cn' ? '如果用户需要启动带界面的应用，通常需要用户会话。' : 'Launching an app with a window usually needs a user session.' }}</div>
+            <div class="pc-field-hint">{{ locale === 'cn' ? '勾选后命令将在 rdp_user 的桌面会话里执行（必要时先创建）。应用类命令与本选项都要求设备已配置 rdp_user，否则无法执行。' : 'The command then runs inside the rdp_user desktop session, created first when needed. App commands and this option both require rdp_user, otherwise the command cannot run.' }}</div>
           </div>
 
           <label class="pc-field">
