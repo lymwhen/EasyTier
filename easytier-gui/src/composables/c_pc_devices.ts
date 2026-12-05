@@ -1275,3 +1275,53 @@ export async function authedPost(url: string, token: string, timeoutSecs: number
 export function setShowWolEditor(v: boolean) {
   showWolEditor.value = v
 }
+
+export let longPressTimer: ReturnType<typeof setTimeout> | null = null
+export let longPressStart: { x: number, y: number } | null = null
+export let suppressNextDeviceClick = false
+export function canRunComputerCommands(w: SortedWolDevice) {
+  return getWolEffectiveState(w) === 'online'
+}
+export function startDeviceLongPress(event: PointerEvent, w: SortedWolDevice) {
+  if (event.pointerType !== 'touch' || event.button !== 0)
+    return
+  if ((event.target as Element | null)?.closest('button'))
+    return
+  cancelDeviceLongPress()
+  longPressStart = { x: event.clientX, y: event.clientY }
+  longPressTimer = setTimeout(() => {
+    suppressNextDeviceClick = true
+    const deviceId = wolDeviceKey(w)
+    animatePcBody(deviceId, () => {
+      devicePanel[deviceId] = 'commands'
+      manageStatsPoll()
+    })
+    longPressTimer = null
+    longPressStart = null
+  }, 500)
+}
+
+export function moveDeviceLongPress(event: PointerEvent) {
+  if (!longPressTimer || !longPressStart)
+    return
+  if (Math.hypot(event.clientX - longPressStart.x, event.clientY - longPressStart.y) > 10) {
+    cancelDeviceLongPress()
+  }
+}
+
+export function cancelDeviceLongPress() {
+  if (longPressTimer)
+    clearTimeout(longPressTimer)
+  longPressTimer = null
+  longPressStart = null
+}
+
+export function onDeviceHeadClick(w: SortedWolDevice) {
+  if (suppressNextDeviceClick) {
+    suppressNextDeviceClick = false
+    return
+  }
+  // 单层卡片：名称/IP 行只负责“已展开时收起”，展开由右侧三段按钮驱动
+  if (devicePanel[wolDeviceKey(w)])
+    collapseDevicePanel(w)
+}
