@@ -14,7 +14,7 @@ import {
   WOL_SHUTDOWN_DEADLINE_MS,
   WOL_SHUTDOWN_OFFLINE_HITS,
   WOL_WAKE_DEADLINE_MS,
-} from './wol_status'
+} from './c_pc_status'
 
 describe('wol status', () => {
   it('shows checking until the first router and device probes finish', () => {

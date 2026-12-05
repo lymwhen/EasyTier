@@ -7,7 +7,7 @@ import {
   parseCommandsInline,
   setDeviceCommandsInToml,
   stopAgentTask,
-} from './computer_commands'
+} from './c_pc_commands_api'
 
 vi.mock('./backend', () => ({ httpRequest: vi.fn() }))
 

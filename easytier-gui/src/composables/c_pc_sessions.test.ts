@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { otherUserNames, userSessions, sessionUserMatches } from './wol_sessions'
+import { otherUserNames, userSessions, sessionUserMatches } from './c_pc_sessions'
 
 // 直接取本机 agent /api/v1/session/state 的真实形态：
 // Services 无用户 / Console 属于别人 / 目标用户处于 Disconnected / Listen 无用户

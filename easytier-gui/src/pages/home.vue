@@ -6,7 +6,7 @@ import { openUrl } from '@tauri-apps/plugin-opener'
 import { type } from '@tauri-apps/plugin-os'
 import { I18nUtils, Utils } from 'easytier-frontend-lib'
 import pkg from '~/../package.json'
-import { bootstrapAndroidStorageKeepLocal } from '~/composables/android_compat'
+import { bootstrapAndroidStorageKeepLocal } from '~/composables/c_global_android_compat'
 import { collectNetworkInfo, deleteNetworkInstance, generateNetworkConfig, httpCancel, httpRequest, initRpcConnection, luciGetLastPath, luciProxyStart, luciProxyStop, parseNetworkConfig, runNetworkInstance, updateNetworkConfigState } from '~/composables/backend'
 import {
   agentJson,
@@ -22,12 +22,12 @@ import {
   type RawTomlCommand,
   setDeviceCommandsInToml,
   stopAgentTask,
-} from '~/composables/computer_commands'
+} from '~/composables/c_pc_commands_api'
 import { loadLastNetworkInstanceId, saveLastNetworkInstanceId } from '~/composables/config'
 import { listenGlobalEvents } from '~/composables/event'
 import { initMobileVpnService } from '~/composables/mobile_vpn'
-import { resolveTheme, applyTheme as setTheme } from '~/composables/theme'
-import { type AgentSessionSnapshot, otherUserNames, userSessions } from '~/composables/wol_sessions'
+import { resolveTheme, applyTheme as setTheme } from '~/composables/c_global_theme'
+import { type AgentSessionSnapshot, otherUserNames, userSessions } from '~/composables/c_pc_sessions'
 import {
   applyWolAuthError,
   applyWolFailure,
@@ -49,7 +49,7 @@ import {
   type WolIntentKind,
   type WolRouterStatus,
   type WolStatusResponse,
-} from '~/composables/wol_status'
+} from '~/composables/c_pc_status'
 
 const router = useRouter()
 const { locale } = useI18n()
@@ -4788,7 +4788,7 @@ onUnmounted(() => {
                             {{ curCpuPct(w.deviceId).toFixed(0) }}<small>%</small>
                           </div>
                         </div>
-                        <ComputerChart
+                        <CComputerChart
                           :series="cpuChartSeries(w.deviceId)"
                           :max="100"
                           :name="locale === 'cn' ? 'CPU 使用率' : 'CPU usage'"
@@ -4818,7 +4818,7 @@ onUnmounted(() => {
                             {{ curGpuPct(w.deviceId).toFixed(0) }}<small>%</small>
                           </div>
                         </div>
-                        <ComputerChart
+                        <CComputerChart
                           :series="gpuChartSeries(w.deviceId)"
                           :max="100"
                           :name="locale === 'cn' ? 'GPU 使用率' : 'GPU usage'"
@@ -4852,7 +4852,7 @@ onUnmounted(() => {
                           <span>{{ locale === 'cn' ? '已用' : 'Used' }} <b>{{ memUsed(w.deviceId) }}G / {{ memTotal(w.deviceId) }}G</b></span>
                           <span>{{ locale === 'cn' ? '可用' : 'Available' }} <b>{{ Math.max(0, Number(memTotal(w.deviceId)) - Number(memUsed(w.deviceId))).toFixed(1) }}G</b></span>
                         </div>
-                        <ComputerChart
+                        <CComputerChart
                           :series="memGBChartSeries(w.deviceId)"
                           :max="Math.max(0.1, Number(memTotal(w.deviceId)) || 1)"
                           :name="locale === 'cn' ? '内存占用' : 'Memory usage'"
@@ -4888,7 +4888,7 @@ onUnmounted(() => {
                           <span class="pc-key" style="--pc-key: var(--pc-series-1)">{{ locale === 'cn' ? '读取' : 'Read' }} <b>{{ formatSpeedBps(curDiskSpeed(w.deviceId, dk.name).r) }}</b></span>
                           <span class="pc-key" style="--pc-key: var(--pc-series-2)">{{ locale === 'cn' ? '写入' : 'Write' }} <b>{{ formatSpeedBps(curDiskSpeed(w.deviceId, dk.name).w) }}</b></span>
                         </div>
-                        <ComputerChart
+                        <CComputerChart
                           :series="diskChartSeries(w.deviceId, dk.name)"
                           :max="diskChartMax(w.deviceId, dk.name)"
                           :name="locale === 'cn' ? '硬盘读写速度' : 'Disk throughput'"
@@ -4928,7 +4928,7 @@ onUnmounted(() => {
                           <span class="pc-key" style="--pc-key: var(--pc-series-1)">{{ locale === 'cn' ? '下行' : 'Down' }} <b>{{ formatSpeedBps(curNetSpeed(w.deviceId, nc.name).r) }}</b></span>
                           <span class="pc-key" style="--pc-key: var(--pc-series-2)">{{ locale === 'cn' ? '上行' : 'Up' }} <b>{{ formatSpeedBps(curNetSpeed(w.deviceId, nc.name).s) }}</b></span>
                         </div>
-                        <ComputerChart
+                        <CComputerChart
                           :series="netChartSeries(w.deviceId, nc.name)"
                           :max="netChartMax(w.deviceId, nc.name)"
                           :name="locale === 'cn' ? '网络流量' : 'Network traffic'"
@@ -5098,7 +5098,7 @@ onUnmounted(() => {
                   <span class="md-traffic-label" :style="{ color: TRAFFIC_DOWN_COLOR }">&#8595; {{ netTrafficSpeed.down || '--' }}</span>
                 </div>
               </div>
-              <ComputerChart
+              <CComputerChart
                 :series="trafficChartSeries()"
                 :max="trafficChartMax()"
                 :name="locale === 'cn' ? '组网流量' : 'Network traffic'"

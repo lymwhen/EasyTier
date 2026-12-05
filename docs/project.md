@@ -21,9 +21,9 @@ Tauri v2 Android App，集成 EasyTier 组网与 WOL 电脑设备管理。
 | 文件 | 变更 | 必要性 |
 |------|------|--------|
 | `easytier-gui/src/pages/home.vue` | **[新增]** WOL/网络/路由器/设置四个 Tab 主界面；电脑卡片稳定 ID、居中的展开工作区、路由器传输状态提示；v2.7.1 适配：启动时先加载配置再做 RPC 初始化（try/catch 容错），Android 分支调用 `bootstrapAndroidStorageKeepLocal`，`safeLastNetworkId` 兜底；命令表单顺序固定为名称→执行模式→创建会话→命令，模式与会话各占一个字段并带小标题与一句话说明；三页统一 Material You 空状态（md-empty）、路由器页底色沿用电脑页；「关于」定为产品层导览（定位、主要功能、下一步指引），文案不再出现内部配置文件名；「帮助」改为 chip（电脑/路由器/组网/设置）+ accordion 卡片，正文由 `HELP_DOC` 数据驱动，覆盖命令三种类型（即时、服务、应用=`INTERACTIVE` 会话投递，含路径引号与批处理规则）、命令示例集、字段说明、首次运行权限、安全与排错；配置弹窗标题改为「电脑配置」/「路由器配置」，`rtoken` 归位到路由器配置；移除 `?raw` 内嵌的计划任务脚本（该方案已过时，脚本已从仓库删除，步骤只留在 `docs/远程GUI启动.md`）；新增 `.md-help-code--scroll` / `.md-help-subtitle` 样式；修复 helpWolParams 中误写双反斜杠转义导致参数行合并；`rdp_user` 对「应用」类命令与勾选「需要用户会话」的命令必填：执行确认弹窗显示目标用户桌面会话，未配置时禁用「执行」仅留「关闭」 | 必要 — 项目核心 |
-| `easytier-gui/src/composables/android_compat.ts` | **[新增]** Fork 适配层：复用上游 `bootstrapAndroidManagement` 完成 native 加密存储迁移与状态注册后，恢复 localStorage 明文键，维持 fork 以 localStorage 为配置真源的模型 | 必要 — v2.7.1 起 Android 的 `init_rpc_connection`/`loadLastNetworkInstanceId` 依赖该存储初始化，否则启动链抛错致配置不显示 |
+| `easytier-gui/src/composables/c_global_android_compat.ts` | **[新增]** Fork 适配层：复用上游 `bootstrapAndroidManagement` 完成 native 加密存储迁移与状态注册后，恢复 localStorage 明文键，维持 fork 以 localStorage 为配置真源的模型 | 必要 — v2.7.1 起 Android 的 `init_rpc_connection`/`loadLastNetworkInstanceId` 依赖该存储初始化，否则启动链抛错致配置不显示 |
 | `easytier-gui/src/App.vue` | 主题初始化 + 窗口标题 + Toast + RouterView（Splash 已移除） | 必要 — 初始化流程 |
-| `easytier-gui/src/composables/theme.ts` | `Theme` 收敛为浅色/深色，保留自动/浅色/深色切换解析；深色统一使用纯黑主题 | 必要 — 主题切换逻辑 |
+| `easytier-gui/src/composables/c_global_theme.ts` | `Theme` 收敛为浅色/深色，保留自动/浅色/深色切换解析；深色统一使用纯黑主题 | 必要 — 主题切换逻辑 |
 | `easytier-gui/src/composables/backend.ts` | 新增 `httpGet`/`httpPost`/`tcpPing`/`luciProxy*` IPC 封装 | 必要 — 前端 HTTP/代理调用 |
 | `easytier-gui/src/composables/event.ts` | `onSaveConfigs` 改为合并本地网络配置，避免覆盖用户配置；接入上游 `normalizeConfigSource`；v2.7.1 合并时叠加上游 android 早退守卫并保留上游新增 `VPN_SERVICE_CONFIG_CHANGED` 事件 | 必要 — 修复配置覆盖 |
 | `easytier-gui/src-tauri/src/lib.rs` | 新增 `http_get`/`http_post`/`tcp_ping` 命令 + LuCI 流式反向代理、文件传输进度事件、长传输超时控制 | 必要 — 后端 HTTP/代理支持 |
@@ -123,7 +123,7 @@ Tauri v2 Android App，集成 EasyTier 组网与 WOL 电脑设备管理。
 <tr><td>Peer / 服务器卡片展示 — n3 ListItem：头像 + 名称 + 延迟，IP/流量与 P2P、协议、NAT 标签分两行；无 hover；点击整卡按电脑页 grid 动画展开，展开区只显示版本号</td><td>全平台</td></tr>
 <tr><td>网络质量颜色分级 — 绿（正常）/ 蓝（loss>3% 或 lat>50）/ 橙（loss>5% 或 lat>100）/ 红（loss>10% 或 lat>300）；NAT 标签：绿/绿/绿/蓝/橙对应 Open/NAT1/NAT2/NAT3/NAT4</td><td>全平台</td></tr>
 <tr><td>Peer 排序 — 路由器优先（hostname 匹配 <code>/route|wrt|路由|home|家/i</code>），其余按 IP 排序；服务器按 hostname 字母排序</td><td>全平台</td></tr>
-<tr><td>实时速率图表 — 复用电脑页 `ComputerChart.vue`，仅绘制折线不绘制面积；上下行颜色与设备列表流量一致，2 分钟窗口（40 点 / 3 秒采样），不采用 n3 图表样式；连接重建时速率防负值 + 清空旧数据</td><td>全平台</td></tr>
+<tr><td>实时速率图表 — 复用电脑页 `CComputerChart.vue`，仅绘制折线不绘制面积；上下行颜色与设备列表流量一致，2 分钟窗口（40 点 / 3 秒采样），不采用 n3 图表样式；连接重建时速率防负值 + 清空旧数据</td><td>全平台</td></tr>
 <tr><td>多网络管理 — 切换/新增/删除网络，当前网络标记 ✓，底部 "Add Network" 入口；网络配置 TOML 编辑器（含剪贴板导入）</td><td>全平台</td></tr>
 <tr><td>连接状态条 — 本机 IP + 设备名 + 版本号 + 红色断开按钮；连接中显示 "Connecting..."；netDiscovering 12 秒内空列表显示 "Waiting for peers..."</td><td>全平台</td></tr>
 <tr><td>3 秒自动刷新 Peer 数据；连接时自动检测全部 WOL 设备状态</td><td>全平台</td></tr>
@@ -384,7 +384,7 @@ const expandedDeviceIds = reactive(new Set<string>())
 
 #### 性能图表
 
-新增 `ComputerChart.vue`，统一实现 CPU、GPU、内存、磁盘和网络图表：
+新增 `CComputerChart.vue`，统一实现 CPU、GPU、内存、磁盘和网络图表：
 
 - SVG `viewBox="0 0 100 100"`，`preserveAspectRatio="none"`
 - 图表高度 `96px`
@@ -560,10 +560,10 @@ interface HttpRequestResult {
 
 | 文件 | 改动 |
 |------|------|
-| `easytier-gui/src/components/ComputerChart.vue` | 新增 n2 响应式图表组件 |
-| `easytier-gui/src/composables/wol_status.ts` | 纯状态转换、首次探测、失败宽限和多路由器语义 |
-| `easytier-gui/src/composables/wol_status.test.ts` | 在线状态转换单测 |
-| `easytier-gui/src/composables/computer_commands.ts` | App 命令存储、Token 和 Agent API 封装 |
+| `easytier-gui/src/components/c/CComputerChart.vue` | 新增 n2 响应式图表组件 |
+| `easytier-gui/src/composables/c_pc_status.ts` | 纯状态转换、首次探测、失败宽限和多路由器语义 |
+| `easytier-gui/src/composables/c_pc_status.test.ts` | 在线状态转换单测 |
+| `easytier-gui/src/composables/c_pc_commands_api.ts` | App 命令存储、Token 和 Agent API 封装 |
 | `easytier-gui/src/composables/backend.ts` | 通用 `httpRequest` |
 | `easytier-gui/src-tauri/src/lib.rs` | 通用 HTTP Bridge |
 | `easytier-gui/src/pages/home.vue` | n2 列表、状态重构、多展开、图表和命令 UI |
@@ -599,13 +599,13 @@ interface HttpRequestResult {
 
 **已连接态**：
 - 总览信息卡片：n3 绿色渐变 + 网络名称 + 虚拟IP副标题 + NAT标签 + 已连接状态 + 三统计项（节点数/服务器数/累计流量）
-- 速率图表：复用电脑页 `ComputerChart.vue`，40 点 / 2 分钟，支持单样本水平线和历史回溯
+- 速率图表：复用电脑页 `CComputerChart.vue`，40 点 / 2 分钟，支持单样本水平线和历史回溯
 - 网络设备列表：n3 ListItem + 无 hover + 点击展开版本号
 - 服务器列表：同设备卡片布局，按主机名字母排序
 - 连接状态下隐藏编辑和切换网络按钮
 - 断开按钮在标题栏以红色断链图标展示
 
-**速率图表**：复用电脑页 `ComputerChart.vue` 的网格、十字准线、提示框和动态 X 轴，不采用 n3 的图表样式。图表上方左侧显示累计流量、右侧显示实时速度；上下行颜色与设备列表流量一致，只画折线不画面积。
+**速率图表**：复用电脑页 `CComputerChart.vue` 的网格、十字准线、提示框和动态 X 轴，不采用 n3 的图表样式。图表上方左侧显示累计流量、右侧显示实时速度；上下行颜色与设备列表流量一致，只画折线不画面积。
 
 **网络设备列表**：n3 ListItem，显示头像、名称、延迟、IP、流量和 P2P/协议/NAT 标签；点击整卡展开版本号，无 hover。
 

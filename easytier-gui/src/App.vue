@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { resolveTheme, applyTheme } from '~/composables/theme'
+import { resolveTheme, applyTheme } from '~/composables/c_global_theme'
 import pkg from '~/../package.json'
 
 applyTheme(resolveTheme(
