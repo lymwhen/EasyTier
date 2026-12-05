@@ -23,7 +23,7 @@ Detail: see `docs/project.md`（项目详细架构）。构建细节: `docs/本�
   `%LOCALAPPDATA%` 在 INTERACTIVE 下展开为目标用户目录（可整体加引号），在 INSTANT/LONG_RUNNING 下是服务账户目录，应用路径建议写绝对路径。
 - **命令表单顺序与提示**：名称 → 执行模式 → 创建会话 → 命令；模式与会话各占一个 `.pc-field` 并带小标题，下方用 `.pc-field-hint`
   （12px / 400 / 副标题色 / opacity .78）给一句话说明，模式说明随选中项切换，应用模式必须带上路径引号要求。
-- **i18n 字典约定**：`home.vue` 中每个键的值必须是 `[英文, 中文]` 两个元素；列表项用 `\n` 分隔写在同一个字符串里，
+- **i18n 字典约定**：`composables/c_common_i18n.ts` 中每个键的值必须是 `[英文, 中文]` 两个元素；列表项用 `\n` 分隔写在同一个字符串里，
   写成多个元素会触发 TS2322，误写成 `\\n` 会让 `split('\n')` 失效把多条并成一行。
 
 ### 帮助弹窗 UI 约定（必须遵守）
@@ -37,7 +37,7 @@ Detail: see `docs/project.md`（项目详细架构）。构建细节: `docs/本�
   内置钮（`.p-dialog-header-actions` 内的 `.p-dialog-close-button`）照样渲染，配合 `display:block` 的 header 会被挤成
   chip 下方一行「左侧一个关闭钮 + 右侧空白」。自绘标题栏时同时用 `:closable="false"` 与 CSS 兜底隐藏 `.p-dialog-header-actions`。
 - **关键坑**：针对 PrimeVue 内部元素（`.p-dialog-header`、`.p-dialog-content`，以及 `:pt` 挂上去的类如 `md-dialog-content`）的样式
-  **必须写在 home.vue 的全局 `<style>` 块**。写进 `<style scoped>` 会编译成带 `[data-v-...]` 的后代选择器，
+  **必须写在 home.vue 的全局 `<style>` 块**（抽屉共享骨架 `.md-sheet*` 与 `.pc-output/.pc-btn-filled` 等已因组件化统一提升为全局，`components/c/` 抽屉子组件依赖 home 的这块全局样式，脱离 home.vue 单独复用组件会丢样式）。写进 `<style scoped>` 会编译成带 `[data-v-...]` 的后代选择器，
   而子组件内部元素没有该 scope 属性 → 规则**静默失效**（表现：改了没反应，误判为"没解决"）。
   只有本组件模板里的元素（chip、卡片、代码块）才用 scoped 规则。
 - 两级卡片要一眼可分：普通卡 `--pc-surface` 实色 + 实线描边；**进阶卡透明 + 虚线描边，标题、副标题、箭头一并减淡**
@@ -56,7 +56,7 @@ Detail: see `docs/project.md`（项目详细架构）。构建细节: `docs/本�
 ### 抽屉式弹窗交互约定（必须遵守）
 
 - 弹窗一律是底部抽屉（`.md-sheet` / `.cmd-confirm-card`，窄屏贴底拉通、宽屏 640px 居中）。**标题右侧禁止放 ❌ 关闭按钮**：
-  关闭手段只有 底部动作区按钮 / 点遮罩 / 下拉手势 / Esc 四种，新增抽屉必须登记进 `onSheetEsc` 的 `closers`（按 z-index 从上层往下）。
+  关闭手段只有 底部动作区按钮 / 点遮罩 / 下拉手势 / Esc 四种，新增抽屉必须登记进 `c_global_sheets.ts` 里 `onSheetEsc` 的 `closers`（按 z-index 从上层往下）。
 - 下拉手势由局部指令 `v-sheet-drag` 提供（响应区 = 整个面板，`.md-sheet-handle` 是保底的“必定可抓”区）。
   命中 `SHEET_DRAG_INTERACTIVE`（button/input/textarea/label/pre/`[data-no-drag]` 等自带交互的元素）时完全不介入；
   命中 `sheetScrollHost()` 找到的滚动容器时，`scrollTop > 0` 直接让位给滚动，停在顶部才在 14px 行程后接管
@@ -92,9 +92,12 @@ All project documentation is in `docs/` directory:
 ## File Map
 | Path | Role |
 |------|------|
-| `easytier-gui/src/pages/home.vue` | **Main dev target** — WOL / Network / Settings tabs |
+| `easytier-gui/src/pages/home.vue` | **页面壳层**：Tab 装配 + 抽屉编排 + 全局样式；逻辑已拆入 c_* 模块（结构调整 A0–A4），继续开发请以模块为主战场 |
 | `easytier-gui/src/composables/backend.ts` | Tauri IPC wrappers (`httpGet`, `httpPost`, `httpRequest`, `httpCancel`, `tcpPing`, etc.) |
 | `easytier-gui/src/composables/c_pc_commands_api.ts` | PC remote command API client (`execute`/`status`/`tasks`/`stop`, Bearer auth; per-device commands live inline in `devices.toml` `[[device]] commands = [...]`, Bearer token from the `token` key, requests carry an abortable requestId) |
+| `easytier-gui/src/composables/c_*.ts` | Fork 自研前端模块（总前缀 `c_` + 功能域）：`c_common_*`：i18n/ipc/transfer/help_doc；`c_global_*`：sheets/snack/tabs/theme/config_io/android_compat；`c_pc_*`：devices（设备/电源/性能统计）/status/sessions/session_flow/commands_api/exec_flow/command_manager/tasks；`c_net_tab`；`c_router_tab` |
+| `easytier-gui/src/components/c/` | Fork 视图组件目录（`CComputerChart.vue`、`CExecFlowSheet.vue`…）；`home.vue` 全局 style 块中的 `.md-sheet*` 共享骨架是这些抽屉组件的样式依赖 |
+| `easytier-gui/src-tauri/src/c_http_bridge.rs` / `c_luci_proxy.rs` | Fork 后端模块（HTTP 桥 / LuCI 流式反代理 + 下载缓存），`lib.rs` 仅存 mod 声明与 generate_handler 限定名（对上游 diff +13 行） |
 | `easytier-gui/src-tauri/src/lib.rs` | Rust Tauri commands (`http_get`, `http_post`, `http_request` + `http_cancel`, `tcp_ping`) — `http_request` accepts `requestId`, in-flight requests can be aborted via `http_cancel` |
 | `easytier-gui/src-tauri/Cargo.toml` | Rust deps (reqwest with `socks` feature) |
 | `easytier-gui/src-tauri/gen/android/.../MainActivity.kt` | Android activity (theme bridge for status bar) |

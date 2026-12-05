@@ -20,13 +20,13 @@ Tauri v2 Android App，集成 EasyTier 组网与 WOL 电脑设备管理。
 
 | 文件 | 变更 | 必要性 |
 |------|------|--------|
-| `easytier-gui/src/pages/home.vue` | **[新增]** WOL/网络/路由器/设置四个 Tab 主界面；电脑卡片稳定 ID、居中的展开工作区、路由器传输状态提示；v2.7.1 适配：启动时先加载配置再做 RPC 初始化（try/catch 容错），Android 分支调用 `bootstrapAndroidStorageKeepLocal`，`safeLastNetworkId` 兜底；命令表单顺序固定为名称→执行模式→创建会话→命令，模式与会话各占一个字段并带小标题与一句话说明；三页统一 Material You 空状态（md-empty）、路由器页底色沿用电脑页；「关于」定为产品层导览（定位、主要功能、下一步指引），文案不再出现内部配置文件名；「帮助」改为 chip（电脑/路由器/组网/设置）+ accordion 卡片，正文由 `HELP_DOC` 数据驱动，覆盖命令三种类型（即时、服务、应用=`INTERACTIVE` 会话投递，含路径引号与批处理规则）、命令示例集、字段说明、首次运行权限、安全与排错；配置弹窗标题改为「电脑配置」/「路由器配置」，`rtoken` 归位到路由器配置；移除 `?raw` 内嵌的计划任务脚本（该方案已过时，脚本已从仓库删除，步骤只留在 `docs/远程GUI启动.md`）；新增 `.md-help-code--scroll` / `.md-help-subtitle` 样式；修复 helpWolParams 中误写双反斜杠转义导致参数行合并；`rdp_user` 对「应用」类命令与勾选「需要用户会话」的命令必填：执行确认弹窗显示目标用户桌面会话，未配置时禁用「执行」仅留「关闭」 | 必要 — 项目核心 |
+| `easytier-gui/src/pages/home.vue` | **[新增]** WOL/网络/路由器/设置四个 Tab 主界面（结构调整 A 后为壳层：Tab 装配 + 抽屉编排 + 全局样式，逻辑在 `composables/c_*` 模块，视图组件在 `components/c/`；以下历史变更仍适用）；电脑卡片稳定 ID、居中的展开工作区、路由器传输状态提示；v2.7.1 适配：启动时先加载配置再做 RPC 初始化（try/catch 容错），Android 分支调用 `bootstrapAndroidStorageKeepLocal`，`safeLastNetworkId` 兜底；命令表单顺序固定为名称→执行模式→创建会话→命令，模式与会话各占一个字段并带小标题与一句话说明；三页统一 Material You 空状态（md-empty）、路由器页底色沿用电脑页；「关于」定为产品层导览（定位、主要功能、下一步指引），文案不再出现内部配置文件名；「帮助」改为 chip（电脑/路由器/组网/设置）+ accordion 卡片，正文由 `HELP_DOC` 数据驱动，覆盖命令三种类型（即时、服务、应用=`INTERACTIVE` 会话投递，含路径引号与批处理规则）、命令示例集、字段说明、首次运行权限、安全与排错；配置弹窗标题改为「电脑配置」/「路由器配置」，`rtoken` 归位到路由器配置；移除 `?raw` 内嵌的计划任务脚本（该方案已过时，脚本已从仓库删除，步骤只留在 `docs/远程GUI启动.md`）；新增 `.md-help-code--scroll` / `.md-help-subtitle` 样式；修复 helpWolParams 中误写双反斜杠转义导致参数行合并；`rdp_user` 对「应用」类命令与勾选「需要用户会话」的命令必填：执行确认弹窗显示目标用户桌面会话，未配置时禁用「执行」仅留「关闭」 | 必要 — 项目核心 |
 | `easytier-gui/src/composables/c_global_android_compat.ts` | **[新增]** Fork 适配层：复用上游 `bootstrapAndroidManagement` 完成 native 加密存储迁移与状态注册后，恢复 localStorage 明文键，维持 fork 以 localStorage 为配置真源的模型 | 必要 — v2.7.1 起 Android 的 `init_rpc_connection`/`loadLastNetworkInstanceId` 依赖该存储初始化，否则启动链抛错致配置不显示 |
 | `easytier-gui/src/App.vue` | 主题初始化 + 窗口标题 + Toast + RouterView（Splash 已移除） | 必要 — 初始化流程 |
 | `easytier-gui/src/composables/c_global_theme.ts` | `Theme` 收敛为浅色/深色，保留自动/浅色/深色切换解析；深色统一使用纯黑主题 | 必要 — 主题切换逻辑 |
-| `easytier-gui/src/composables/backend.ts` | 新增 `httpGet`/`httpPost`/`tcpPing`/`luciProxy*` IPC 封装 | 必要 — 前端 HTTP/代理调用 |
+| `easytier-gui/src/composables/backend.ts` | ~~新增 httpGet/httpPost/tcpPing/luciProxy* IPC 封装~~ 结构调整 C 起**已还原上游原版**，fork 封装迁至 `composables/c_common_ipc.ts`（新增） | 必要 — 上游零差异 |
 | `easytier-gui/src/composables/event.ts` | `onSaveConfigs` 改为合并本地网络配置，避免覆盖用户配置；接入上游 `normalizeConfigSource`；v2.7.1 合并时叠加上游 android 早退守卫并保留上游新增 `VPN_SERVICE_CONFIG_CHANGED` 事件 | 必要 — 修复配置覆盖 |
-| `easytier-gui/src-tauri/src/lib.rs` | 新增 `http_get`/`http_post`/`tcp_ping` 命令 + LuCI 流式反向代理、文件传输进度事件、长传输超时控制 | 必要 — 后端 HTTP/代理支持 |
+| `easytier-gui/src-tauri/src/lib.rs` | 结构调整 B 后仅存 +13 行钩子（mod 声明 ×2、opener 插件、generate_handler 限定名 ×8）；原 +1764 行实现迁至新增 `src-tauri/src/c_http_bridge.rs`、`c_luci_proxy.rs` | 必要 — 后端 HTTP/代理支持 |
 | `easytier-gui/src-tauri/Cargo.toml` | 新增 `reqwest(socks,stream)`/`hyper`/`http-body-util`/`hyper-util`/`bytes`/`futures-util` + `tauri-plugin-opener`/`tauri-plugin-positioner` 依赖 | 必要 — Rust 侧流式 HTTP 客户端 + 代理服务器 + 跨平台浏览器/托盘定位 |
 | `easytier-gui/index.html` | viewport 添加 `maximum-scale=1.0, user-scalable=no` | 必要 — 禁用 Android 双指缩放 |
 | `easytier-gui/src-tauri/tauri.conf.json` | 插件权限配置：`shell.open` scope、clipboard-manager 权限 | 必要 — 跨平台浏览器打开 + 剪贴板 |
@@ -562,6 +562,11 @@ interface HttpRequestResult {
 |------|------|
 | `easytier-gui/src/components/c/CComputerChart.vue` | 新增 n2 响应式图表组件 |
 | `easytier-gui/src/composables/c_pc_status.ts` | 纯状态转换、首次探测、失败宽限和多路由器语义 |
+| `easytier-gui/src/composables/c_common_{i18n,ipc,transfer,help_doc}.ts` | 结构调整 A1/A3c/C 新增：i18n 字典与 tt/ttx、fork IPC 封装、传输提示、帮助/关于内容 |
+| `easytier-gui/src/composables/c_global_{sheets,snack,tabs,theme,config_io}.ts` | 结构调整 A2/A3a/A3c 新增：抽屉手势与 Esc 栈、snackbar、Tab 状态、主题状态机、一键导出导入 |
+| `easytier-gui/src/composables/c_pc_{devices,session_flow,exec_flow,command_manager,tasks}.ts` | 结构调整 A3a/A3b 新增：设备与电源/性能、会话创建流、执行流状态机、命令管理、后台任务台账 |
+| `easytier-gui/src/composables/c_net_tab.ts` / `c_router_tab.ts` | 结构调整 A3a 新增：组网 Tab 与 LuCI 代理 Tab 前端逻辑 |
+| `easytier-gui/src/components/c/CExecFlowSheet.vue` | 结构调整 A4-1 首个抽出的抽屉组件（依赖 home.vue 全局块的共享骨架样式） |
 | `easytier-gui/src/composables/c_pc_status.test.ts` | 在线状态转换单测 |
 | `easytier-gui/src/composables/c_pc_commands_api.ts` | App 命令存储、Token 和 Agent API 封装 |
 | `easytier-gui/src/composables/backend.ts` | 通用 `httpRequest` |
