@@ -295,6 +295,10 @@ git push origin vX.Y.Z-cN
 取不到再用 git describe 的上一个 tag；列出区间内 --no-merges 提交并附 Full Changelog 链接；
 区间内无提交才退回 --generate-notes。
 
+**已知坑（v2.7.1-c8 新增）**：tag 未推送时先建 Release，GitHub 会立刻在目标 commit 上创建**轻量 tag**；
+若因 gh token 缺 `workflow` scope 改用 `gh api POST /repos/.../releases` 再想换成附注 tag，删除该轻量 tag 时
+**GitHub 会连带删除挂在其上的 Release**——正确做法：删 tag → 推附注 tag → 重新 POST 创建 Release（赶在 release job
+上传资产前），并取消由轻量 tag 触发的那条重复 Release (Tag) run。
 **已知坑（v2.7.1-c1/c2/c5 曾中招）**：--generate-notes 只统计**已合并的 Pull Request**。
 本 fork 直接 push main、无合并 PR，用它创建 Release 只会得到一行 "Full Changelog"。
 想要 c3 那种分类精修日志，必须走标准流程。
