@@ -380,4 +380,15 @@ html[data-theme='dark'] .cmd-confirm-card {
   justify-content: flex-end;
   margin-top: 8px;
 }
+.exec-flow-pane > .cmd-confirm-actions,
+.exec-step.done .exec-step-icon,
+.exec-step.done .exec-step-check,
+
+/* session checkbox in command manager */
+.pc-mode-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
 </style>

@@ -7,21 +7,21 @@ import { initRpcConnection } from '~/composables/backend'
 import { ABOUT_APP_RELEASE_URL, ABOUT_ASSISTANT_URL, ABOUT_DEPS_RELEASE_URL, ABOUT_EASYTIER_URL, ABOUT_THIS_URL, ABOUT_WOLPLUS_DEP_URL, ABOUT_WOLPLUS_URL, copiedIdx, copyHelpCfg, HELP_CMD_SAMPLES, HELP_DOC, helpCardsOf, helpCfgOf, helpOpen, helpTab, helpTipOf, hl, openHelpUrl, setHelpTab, setShowAboutDlg, setShowHelpDlg, showAboutDlg, showHelpDlg, toggleHelpCard } from '~/composables/c_common_help_doc'
 import { setI18nLocale, tt } from '~/composables/c_common_i18n'
 import { handleRouterTransfer, onNativeTransferEvent, type RouterTransferPayload } from '~/composables/c_common_transfer'
-import { showSnack, snackMsg, snackShow, snackTimer, snackType } from '~/composables/c_global_snack'
+import { showSnack, snackTimer } from '~/composables/c_global_snack'
 import { activeTab, defaultTab, setDefaultTab, setShowDebug, settingsIconStyle, showDebug, switchTab, type Tab } from '~/composables/c_global_tabs'
-import { buildDetail, confirmDeleteNet, connectBounce, costCls, costLabel, doConnectWithBounce, doDeleteNet, doDisconnect, editingNetToml, formatBytes, formatXLabel, getWolPathType, loadNetworks, natLabel, netConnecting, netDiscovering, netExpanded, netIfaceIpv4, netIfaceIpv6, netIndex, netInstId, netLoading, netName, netPeerInlineIp, netPeers, netPeerTitle, netPeerVersion, netRunning, netSelfIp, netSelfNat, netServers, netTrafficSpeed, networks, onDocClick, openAddNet, openNetEditor, peerKey, peerPrefixes, peerProtocols, qualityText, refreshNet, saveNetConfig, savingNet, setShowDeleteConfirm, setShowNetEditor, setShowSwitchMenu, showDeleteConfirm, showNetEditor, showSwitchMenu, sortedPeers, sortedServers, startNetPeriod, stopNetPeriod, switchToNet, TRAFFIC_DOWN_COLOR, TRAFFIC_MAX_POINTS, TRAFFIC_UP_COLOR, trafficChartMax, trafficChartSeries, trafficHistory } from '~/composables/c_net_tab'
+import { buildDetail, confirmDeleteNet, connectBounce, costCls, costLabel, doConnectWithBounce, doDisconnect, editingNetToml, formatBytes, formatXLabel, getWolPathType, loadNetworks, natLabel, netConnecting, netDiscovering, netExpanded, netIfaceIpv4, netIfaceIpv6, netIndex, netInstId, netLoading, netName, netPeerInlineIp, netPeers, netPeerTitle, netPeerVersion, netRunning, netSelfIp, netSelfNat, netServers, netTrafficSpeed, networks, onDocClick, openAddNet, openNetEditor, peerKey, peerPrefixes, peerProtocols, qualityText, refreshNet, saveNetConfig, savingNet, setShowNetEditor, setShowSwitchMenu, showNetEditor, showSwitchMenu, sortedPeers, sortedServers, startNetPeriod, stopNetPeriod, switchToNet, TRAFFIC_DOWN_COLOR, TRAFFIC_MAX_POINTS, TRAFFIC_UP_COLOR, trafficChartMax, trafficChartSeries, trafficHistory } from '~/composables/c_net_tab'
 import { cancelDeviceLongPress, canRunComputerCommands, canWakeDevice, checkAllWolStatus, checkingWol, clearWolIntent, collapseDevicePanel, cpuChartSeries, cpuCores, cpuModel, curCpuPct, curDiskSpeed, curGpuPct, curMemPct, curNetSpeed, devicePanel, diskChartMax, diskChartSeries, diskFillColor, diskList, dkTotalPct, doShutdown, doWake, fetchStats, formatChartMemory, formatChartPercent, formatSpeedBps, formatSystemUptime, getWolEffectiveState, getWolPhaseLabel, gpuChartSeries, gpuModel, hasGPU, historyStartLabel, importFromClipboard, isWolBusyState, loadWolConfig, memGBChartSeries, memLabel, memTotal, memUsed, moveDeviceLongPress, netChartMax, netChartSeries, netList, netTextareaRef, onDeviceHeadClick, onPcBodyTransitionEnd, openCommandsPanel, openWolEditorFn, pcHeadMode, saveWolConfig, sessionBusy, setPcBodyRef, setShowWolEditor, showWolEditor, sortedWol, startDeviceLongPress, startWolLoop, STATS_MAX_POINTS, statsError, statsHistory, statsLoading, statsTimer, stopWolLoop, toggleDevicePanel, wolDebug, wolDevices, wolIntents, wolOnlineCount, wolOnlineRouterCount, wolRouterIps, wolTextareaRef, wolToml } from '~/composables/c_pc_devices'
 import { canCreateSession, doCreateSession } from '~/composables/c_pc_session_flow'
 import { currentLuciRouter, loadLuciConfig, luciIdx, luciIframeKey, luciIframeSrc, luciRouters, luciToml, onLuciDocClick, openLuciEditorFn, proxyUrl, refreshLuciIframe, saveLuciConfig, setShowLuciEditor, setShowLuciMenu, showLuciEditor, showLuciMenu, startLuciProxy, stopLuciProxyFn, switchLuciRouter } from '~/composables/c_router_tab'
 import { bootstrapAndroidStorageKeepLocal } from '~/composables/c_global_android_compat'
-import { acceptActionConfirm, actionConfirm, closeActionConfirm, growSheetTextarea, onSheetEsc } from '~/composables/c_global_sheets'
+import { growSheetTextarea, onSheetEsc } from '~/composables/c_global_sheets'
 import { applyStoredTheme as applyTheme, setThemeMode, themeMode } from '~/composables/c_global_theme'
 import { listenGlobalEvents } from '~/composables/event'
 import { initMobileVpnService } from '~/composables/mobile_vpn'
 import { confirmRunCommand, stopActiveExecution } from '~/composables/c_pc_exec_flow'
-import { cmdInputEl, cmdPageIndex, cmdPagesOf, commandManager, curCommands, deleteManagerCommand, managerCommands, managerDevice, managerDirty, managerFormValid, mgrDrag, mgrLifted, mgrPageIndex, mgrPageItems, mgrPages, mgrPlaceholder, modeHintText, openCommandManager, resetManagerForm, startEditCommand, startMgrDrag, stepCmdPage, stepMgrPage, submitManagerCommand } from '~/composables/c_pc_command_manager'
-import { closeTasksSheet, confirmStopTask, formatTaskElapsed, openTasksSheet, refreshAgentTasks, taskName, tasksSheet } from '~/composables/c_pc_tasks'
-import { confirmImport, doExport, doImportFromClipboard, executeImport, importText, importTextareaRef, openImportDlg, setShowImportConfirm, setShowImportDlg, showImportConfirm, showImportDlg } from '~/composables/c_global_config_io'
+import { cmdPageIndex, cmdPagesOf, curCommands, openCommandManager, stepCmdPage } from '~/composables/c_pc_command_manager'
+import { closeTasksSheet, openTasksSheet } from '~/composables/c_pc_tasks'
+import { doExport, openImportDlg } from '~/composables/c_global_config_io'
 
 const router = useRouter()
 const { locale } = useI18n()
@@ -1210,319 +1210,13 @@ onUnmounted(() => {
 
     <CExecFlowSheet />
 
-    <!-- Manage custom commands bottom sheet -->
-    <div v-if="commandManager.visible" class="md-sheet-scrim" @click.self="commandManager.visible = false">
-      <div class="md-sheet" role="dialog" aria-modal="true" :aria-label="locale === 'cn' ? '管理自定义命令' : 'Manage custom commands'">
-        <div v-sheet-drag="{ close: () => commandManager.visible = false }" class="md-sheet-handle" aria-hidden="true" />
-        <div class="md-sheet-head">
-          <div class="md-sheet-titles">
-            <div class="md-sheet-title">
-              {{ locale === 'cn' ? '管理自定义命令' : 'Manage custom commands' }}
-            </div>
-            <div class="md-sheet-sub">
-              {{ managerDevice?.name }} · {{ managerDevice?.status.os || '--' }}
-            </div>
-          </div>
-        </div>
+    <CCommandManagerSheet />
 
-        <div class="md-sheet-body">
-          <div v-if="!managerCommands.length" class="pc-command-empty">
-            <p>{{ locale === 'cn' ? '暂无命令' : 'No commands' }}</p>
-          </div>
-          <div v-else class="pc-manager-list">
-            <div
-              v-if="mgrPlaceholder()"
-              class="pc-mgr-placeholder"
-              :style="{ top: `${mgrDrag.phTop}px`, height: `${mgrDrag.phHeight}px` }"
-              aria-hidden="true"
-            />
-            <div
-              v-if="mgrDrag.active && mgrDrag.dropTop !== null"
-              class="pc-mgr-drop-line"
-              :style="{ top: `${mgrDrag.dropTop}px` }"
-              aria-hidden="true"
-            />
-            <div
-              v-for="(row, i) in mgrPageItems"
-              :key="row.cmd.id || row.idx"
-              class="pc-manager-item"
-              :class="{ 'pc-manager-item-edit': commandManager.editingIndex === row.idx, 'pc-mgr-lift': mgrLifted(i) }"
-              :style="mgrLifted(i) ? { transform: `translateY(${mgrDrag.dy}px)` } : null"
-              role="button"
-              tabindex="0"
-              @click="startEditCommand(row.cmd, row.idx)"
-              @keydown.enter.prevent="startEditCommand(row.cmd, row.idx)"
-            >
-              <span class="pc-mgr-grip" aria-hidden="true" @pointerdown.prevent.stop="startMgrDrag(i, $event)" @click.stop>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" /></svg>
-              </span>
-              <span class="pc-menu-icon" aria-hidden="true">
-                <svg v-if="row.cmd.mode === 'LONG_RUNNING'" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7.5 6q-.625 0-1.062.438T6 7.5t.438 1.063T7.5 9t1.063-.437T9 7.5t-.437-1.062T7.5 6m0 10q-.625 0-1.062.438T6 17.5t.438 1.063T7.5 19t1.063-.437T9 17.5t-.437-1.062T7.5 16M4 3h16q.425 0 .713.288T21 4v7q0 .425-.288.713T20 12H4q-.425 0-.712-.288T3 11V4q0-.425.288-.712T4 3m0 10h16q.425 0 .713.288T21 14v7q0 .425-.288.713T20 22H4q-.425 0-.712-.288T3 21v-7q0-.425.288-.712T4 13" /></svg>
-                <svg v-else-if="row.cmd.mode === 'INTERACTIVE'" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M21 2H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h7l-1 2H7v2h10v-2h-2l-1-2h7c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2m0 14H3V4h18v12" /></svg>
-                <svg v-else width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M9 15H5.9q-.6 0-.888-.537t.063-1.038l7.475-10.75q.25-.35.65-.487t.825.012t.625.525t.15.8L14 10h3.875q.65 0 .913.575t-.163 1.075L10.4 21.5q-.275.325-.675.425t-.775-.075t-.587-.537t-.163-.788z" /></svg>
-              </span>
-              <div class="pc-command-text">
-                <span>{{ row.cmd.name }}</span>
-                <small class="mono" :title="row.cmd.command">{{ row.cmd.command }}</small>
-              </div>
-              <button class="pc-icon-btn pc-danger-icon" type="button" :aria-label="locale === 'cn' ? `删除 ${row.cmd.name}` : `Delete ${row.cmd.name}`" @click.stop="deleteManagerCommand(row.idx)">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" /></svg>
-              </button>
-            </div>
-          </div>
+    <CTasksSheet />
 
-          <div v-if="mgrPages().length > 1" class="pc-cmd-pager pc-mgr-pager">
-            <button class="pc-pager-btn sl" :class="{ 'pc-pager-btn-hot': mgrDrag.active && mgrDrag.hotPager === 'prev' }" type="button" data-mgr-dir="-1" :aria-label="locale === 'cn' ? '上一页' : 'Previous page'" @click.stop="stepMgrPage(-1)">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
-            </button>
-            <span class="pc-pager-text mono">{{ mgrPageIndex() + 1 }} / {{ mgrPages().length }}</span>
-            <button class="pc-pager-btn sl" :class="{ 'pc-pager-btn-hot': mgrDrag.active && mgrDrag.hotPager === 'next' }" type="button" data-mgr-dir="1" :aria-label="locale === 'cn' ? '下一页' : 'Next page'" @click.stop="stepMgrPage(1)">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
-            </button>
-          </div>
+    <CActionConfirmSheet />
 
-          <div class="pc-manager-title">
-            {{ commandManager.editingIndex >= 0 ? (locale === 'cn' ? '编辑命令' : 'Edit command') : (locale === 'cn' ? '新建命令' : 'New command') }}
-          </div>
-          <div v-if="commandManager.error" class="pc-run-error">
-            {{ commandManager.error }}
-          </div>
-
-          <label class="pc-field">
-            <span>{{ locale === 'cn' ? '名称' : 'Name' }}</span>
-            <input v-model="commandManager.name" maxlength="24" autocomplete="off" :placeholder="locale === 'cn' ? '例如：重启资源管理器' : 'Example: Flush DNS cache'">
-          </label>
-
-          <div class="pc-field">
-            <span>{{ locale === 'cn' ? '执行模式' : 'Execution mode' }}</span>
-            <div class="pc-mode-row">
-              <div class="pc-mode-seg" role="group" :aria-label="locale === 'cn' ? '执行模式' : 'Execution mode'">
-                <button type="button" :aria-checked="commandManager.mode === 'INSTANT'" @click="commandManager.mode = 'INSTANT'">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 15H5.9q-.6 0-.888-.537t.063-1.038l7.475-10.75q.25-.35.65-.487t.825.012t.625.525t.15.8L14 10h3.875q.65 0 .913.575t-.163 1.075L10.4 21.5q-.275.325-.675.425t-.775-.075t-.587-.537t-.163-.788z" /></svg>
-                  {{ locale === 'cn' ? '即时' : 'Instant' }}
-                </button>
-                <button type="button" :aria-checked="commandManager.mode === 'LONG_RUNNING'" @click="commandManager.mode = 'LONG_RUNNING'">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.5 6q-.625 0-1.062.438T6 7.5t.438 1.063T7.5 9t1.063-.437T9 7.5t-.437-1.062T7.5 6m0 10q-.625 0-1.062.438T6 17.5t.438 1.063T7.5 19t1.063-.437T9 17.5t-.437-1.062T7.5 16M4 3h16q.425 0 .713.288T21 4v7q0 .425-.288.713T20 12H4q-.425 0-.712-.288T3 11V4q0-.425.288-.712T4 3m0 10h16q.425 0 .713.288T21 14v7q0 .425-.288.713T20 22H4q-.425 0-.712-.288T3 21v-7q0-.425.288-.712T4 13" /></svg>
-                  {{ locale === 'cn' ? '长期' : 'Long-running' }}
-                </button>
-                <button type="button" :aria-checked="commandManager.mode === 'INTERACTIVE'" @click="commandManager.mode = 'INTERACTIVE'">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 2H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h7l-1 2H7v2h10v-2h-2l-1-2h7c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2m0 14H3V4h18v12" /></svg>
-                  {{ locale === 'cn' ? '应用' : 'App' }}
-                </button>
-              </div>
-            </div>
-            <div class="pc-field-hint">{{ modeHintText }}</div>
-          </div>
-
-          <div class="pc-field">
-            <span>{{ locale === 'cn' ? '用户会话' : 'User session' }}</span>
-            <div class="pc-mode-row">
-              <label class="pc-session-check" :class="{ on: commandManager.session }">
-                <input v-model="commandManager.session" type="checkbox">
-                <span class="pc-session-box" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg></span>
-                <span>{{ locale === 'cn' ? '需要用户会话' : 'Requires user session' }}</span>
-              </label>
-            </div>
-            <div class="pc-field-hint">{{ locale === 'cn' ? '勾选后命令将在 rdp_user 的桌面会话里执行（必要时先创建）。应用类命令与本选项都要求设备已配置 rdp_user，否则无法执行。' : 'The command then runs inside the rdp_user desktop session, created first when needed. App commands and this option both require rdp_user, otherwise the command cannot run.' }}</div>
-          </div>
-
-          <label class="pc-field">
-            <span>{{ locale === 'cn' ? '命令' : 'Command' }}</span>
-            <textarea ref="cmdInputEl" v-model="commandManager.command" rows="2" maxlength="300" class="mono" spellcheck="false" :placeholder="locale === 'cn' ? '例如：taskkill /f /im explorer.exe & start explorer.exe' : 'Example: ping -n 4 127.0.0.1'" />
-          </label>
-        </div>
-
-        <div class="md-sheet-ft">
-          <button v-if="commandManager.editingIndex >= 0" class="md-dlg-btn" type="button" @click="resetManagerForm">
-            {{ locale === 'cn' ? '取消修改' : 'Discard edits' }}
-          </button>
-          <button v-else-if="managerDirty" class="md-dlg-btn" type="button" @click="resetManagerForm">
-            {{ locale === 'cn' ? '清空' : 'Clear' }}
-          </button>
-          <div class="flex-1" />
-          <button v-if="commandManager.editingIndex >= 0" class="pc-btn-filled" type="button" :disabled="!managerFormValid()" @click="submitManagerCommand">
-            {{ locale === 'cn' ? '保存修改' : 'Save changes' }}
-          </button>
-          <button v-else-if="managerDirty" class="pc-btn-filled" type="button" :disabled="!managerFormValid()" @click="submitManagerCommand">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z" /></svg>
-            {{ locale === 'cn' ? '新增' : 'Add' }}
-          </button>
-          <button v-else class="pc-btn-filled" type="button" @click="commandManager.visible = false">
-            {{ locale === 'cn' ? '完成' : 'Done' }}
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Background tasks bottom sheet -->
-    <div v-if="tasksSheet.visible" class="md-sheet-scrim" @click.self="closeTasksSheet">
-      <div class="md-sheet" role="dialog" aria-modal="true" :aria-label="locale === 'cn' ? '后台任务' : 'Background tasks'">
-        <div v-sheet-drag="{ close: closeTasksSheet }" class="md-sheet-handle" aria-hidden="true" />
-        <div class="md-sheet-head">
-          <div class="md-sheet-titles">
-            <div class="md-sheet-title">
-              {{ locale === 'cn' ? '后台任务' : 'Background tasks' }}
-            </div>
-            <div class="md-sheet-sub">
-              {{ tasksSheet.deviceName }} · {{ locale === 'cn' ? '每 3 秒自动刷新' : 'auto-refreshes every 3s' }}
-            </div>
-          </div>
-        </div>
-
-        <div class="md-sheet-body">
-          <div v-if="tasksSheet.error" class="pc-run-error">
-            {{ tasksSheet.error }}
-          </div>
-          <div v-if="!tasksSheet.tasks.length" class="pc-command-empty">
-            <p>{{ locale === 'cn' ? '没有运行中的任务' : 'No running tasks' }}</p>
-          </div>
-          <div v-else class="pc-manager-list">
-            <div v-for="task in tasksSheet.tasks" :key="task.taskId" class="pc-manager-item pc-task-item">
-              <span class="pc-menu-icon" aria-hidden="true">
-                <svg v-if="task.mode === 'LONG_RUNNING'" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7.5 6q-.625 0-1.062.438T6 7.5t.438 1.063T7.5 9t1.063-.437T9 7.5t-.437-1.062T7.5 6m0 10q-.625 0-1.062.438T6 17.5t.438 1.063T7.5 19t1.063-.437T9 17.5t-.437-1.062T7.5 16M4 3h16q.425 0 .713.288T21 4v7q0 .425-.288.713T20 12H4q-.425 0-.712-.288T3 11V4q0-.425.288-.712T4 3m0 10h16q.425 0 .713.288T21 14v7q0 .425-.288.713T20 22H4q-.425 0-.712-.288T3 21v-7q0-.425.288-.712T4 13" /></svg>
-                <svg v-else-if="task.mode === 'INTERACTIVE'" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M21 2H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h7l-1 2H7v2h10v-2h-2l-1-2h7c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2m0 14H3V4h18v12" /></svg>
-                <svg v-else width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M9 15H5.9q-.6 0-.888-.537t.063-1.038l7.475-10.75q.25-.35.65-.487t.825.012t.625.525t.15.8L14 10h3.875q.65 0 .913.575t-.163 1.075L10.4 21.5q-.275.325-.675.425t-.775-.075t-.587-.537t-.163-.788z" /></svg>
-              </span>
-              <div class="pc-task-main">
-                <span v-if="taskName(task)" class="pc-task-name">{{ taskName(task) }}</span>
-                <span class="pc-task-cmd mono" :title="task.command">{{ task.command }}</span>
-                <span class="pc-task-sub">PID {{ task.pid }} · {{ locale === 'cn' ? '已运行' : 'up' }} {{ formatTaskElapsed(task.elapsedSecs) }}</span>
-              </div>
-              <button class="pc-icon-btn pc-danger-icon" type="button" :aria-label="locale === 'cn' ? '停止该任务' : 'Stop task'" @click.stop="confirmStopTask(task)">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 16h6q.425 0 .713-.288T16 15V9q0-.425-.288-.712T15 8H9q-.425 0-.712.288T8 9v6q0 .425.288.713T9 16m3 6q-2.075 0-3.9-.788t-3.175-2.137T2.788 15.9T2 12t.788-3.9t2.137-3.175T8.1 2.788T12 2t3.9.788t3.175 2.137T21.213 8.1T22 12t-.788 3.9t-2.137 3.175t-3.175 2.138T12 22" /></svg>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div class="md-sheet-ft">
-          <button class="pc-tonal-btn" type="button" :disabled="tasksSheet.loading" @click="refreshAgentTasks()">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.65 6.35a7.95 7.95 0 0 0-6.48-2.31c-4.24.37-7.57 3.9-7.14 8.14.35 3.86 3.61 6.84 7.48 6.84 1.24 0 2.41-.32 3.44-.87l-1.43-1.43a5.1 5.1 0 0 1-7.27-4.94c.24-2.71 2.49-4.86 5.21-4.93.27-.01.52 0 .77.03 1.1.16 2.1.67 2.88 1.42L12 13h8V5z" /></svg>
-            {{ locale === 'cn' ? '刷新' : 'Refresh' }}
-          </button>
-          <div class="flex-1" />
-          <button class="pc-btn-filled" type="button" @click="closeTasksSheet">
-            {{ tt('close') }}
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Shared action confirmation dialog (run / shutdown / stop) -->
-    <div v-if="actionConfirm.visible" class="cmd-confirm-scrim" @click.self="closeActionConfirm">
-      <div class="cmd-confirm-card" role="alertdialog" aria-modal="true" :aria-label="actionConfirm.title">
-        <div v-sheet-drag="{ close: closeActionConfirm }" class="md-sheet-handle" aria-hidden="true" />
-        <span class="cmd-confirm-icon" :class="{ danger: actionConfirm.danger }" aria-hidden="true">
-          <svg v-if="actionConfirm.iconKind === 'power'" width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><path d="M13 3h-2v10h2V3zm4.83 2.17-1.42 1.42C17.99 7.86 19 9.81 19 12c0 3.87-3.13 7-7 7s-7-3.13-7-7c0-2.19 1.01-4.14 2.58-5.42L6.17 5.17C4.23 6.82 3 9.26 3 12c0 4.97 4.03 9 9 9s9-4.03 9-9c0-2.74-1.23-5.18-3.17-6.83z" /></svg>
-          <svg v-else-if="actionConfirm.iconKind === 'dns'" width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><path d="M7.5 6q-.625 0-1.062.438T6 7.5t.438 1.063T7.5 9t1.063-.437T9 7.5t-.437-1.062T7.5 6m0 10q-.625 0-1.062.438T6 17.5t.438 1.063T7.5 19t1.063-.437T9 17.5t-.437-1.062T7.5 16M4 3h16q.425 0 .713.288T21 4v7q0 .425-.288.713T20 12H4q-.425 0-.712-.288T3 11V4q0-.425.288-.712T4 3m0 10h16q.425 0 .713.288T21 14v7q0 .425-.288.713T20 22H4q-.425 0-.712-.288T3 21v-7q0-.425.288-.712T4 13" /></svg>
-          <svg v-else-if="actionConfirm.iconKind === 'session'" width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><path d="M13 21q-.425 0-.712-.288T12 20t.288-.712T13 19h6V5h-6q-.425 0-.712-.288T12 4t.288-.712T13 3h6q.825 0 1.413.588T21 5v14q0 .825-.587 1.413T19 21zm-1.825-8H4q-.425 0-.712-.288T3 12t.288-.712T4 11h7.175L9.3 9.125q-.275-.275-.275-.675t.275-.7t.7-.313t.725.288L14.3 11.3q.3.3.3.7t-.3.7l-3.575 3.575q-.3.3-.712.288T9.3 16.25q-.275-.3-.262-.712t.287-.688z" /></svg>
-          <svg v-else-if="actionConfirm.iconKind === 'trash'" width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" /></svg>
-          <svg v-else width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><path d="M9 15H5.9q-.6 0-.888-.537t.063-1.038l7.475-10.75q.25-.35.65-.487t.825.012t.625.525t.15.8L14 10h3.875q.65 0 .913.575t-.163 1.075L10.4 21.5q-.275.325-.675.425t-.775-.075t-.587-.537t-.163-.788z" /></svg>
-        </span>
-        <h3 class="cmd-confirm-title">
-          {{ actionConfirm.title }}
-        </h3>
-        <p v-if="actionConfirm.subtitle" class="cmd-confirm-text">
-          {{ actionConfirm.subtitle }}
-        </p>
-        <pre v-if="actionConfirm.code" class="cmd-confirm-code mono">{{ actionConfirm.code }}</pre>
-        <div class="cmd-confirm-actions">
-          <button class="md-dlg-btn" type="button" @click="closeActionConfirm">
-            {{ tt('cancel') }}
-          </button>
-          <button class="pc-btn-filled" :class="{ danger: actionConfirm.danger }" type="button" @click="acceptActionConfirm">
-            {{ actionConfirm.okText }}
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Delete Confirm Dialog -->
-    <div v-if="showDeleteConfirm" class="md-sheet-scrim" @click.self="setShowDeleteConfirm(false)">
-      <div class="md-sheet" role="dialog" aria-modal="true" :aria-label="tt('delete')">
-        <div v-sheet-drag="{ close: () => setShowDeleteConfirm(false) }" class="md-sheet-handle" aria-hidden="true" />
-        <div class="md-sheet-head">
-          <div class="md-sheet-titles">
-            <div class="md-sheet-title">
-              {{ tt('delete') }}
-            </div>
-          </div>
-        </div>
-        <div class="md-sheet-body">
-          <p class="md-sheet-msg">
-            {{ tt('deleteNetworkConfirm') }}
-          </p>
-        </div>
-        <div class="md-sheet-ft">
-          <div class="flex-1" />
-          <button class="md-dlg-btn" @click="setShowDeleteConfirm(false)">
-            {{ tt('cancel') }}
-          </button>
-          <button class="pc-btn-filled danger" @click="doDeleteNet">
-            {{ tt('confirm') }}
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Import Config Dialog -->
-    <div v-if="showImportDlg" class="md-sheet-scrim" @click.self="setShowImportDlg(false)">
-      <div class="md-sheet" role="dialog" aria-modal="true" :aria-label="tt('importConfig')">
-        <div v-sheet-drag="{ close: () => setShowImportDlg(false) }" class="md-sheet-handle" aria-hidden="true" />
-        <div class="md-sheet-head">
-          <div class="md-sheet-titles">
-            <div class="md-sheet-title">
-              {{ tt('importConfig') }}
-            </div>
-          </div>
-        </div>
-        <div class="md-sheet-body">
-          <div class="md-sheet-field">
-            <textarea ref="importTextareaRef" v-model="importText" rows="16" class="md-sheet-textarea" spellcheck="false" placeholder="{ &quot;v&quot;: 1, &quot;wol&quot;: &quot;...&quot;, &quot;luci&quot;: &quot;...&quot;, &quot;net&quot;: [&quot;...&quot;] }" @focus="growSheetTextarea($event.target)" @input="growSheetTextarea($event.target)" />
-          </div>
-        </div>
-        <div class="md-sheet-ft">
-          <button class="md-dlg-btn" @click="doImportFromClipboard">
-            {{ tt('importFromClipboard') }}
-          </button>
-          <div class="flex-1" />
-          <button class="md-dlg-btn" @click="setShowImportDlg(false)">
-            {{ tt('cancel') }}
-          </button>
-          <button class="pc-btn-filled" @click="confirmImport">
-            {{ tt('save') }}
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Import Confirm Dialog -->
-    <div v-if="showImportConfirm" class="md-sheet-scrim" @click.self="setShowImportConfirm(false)">
-      <div class="md-sheet" role="dialog" aria-modal="true" :aria-label="tt('importConfig')">
-        <div v-sheet-drag="{ close: () => setShowImportConfirm(false) }" class="md-sheet-handle" aria-hidden="true" />
-        <div class="md-sheet-head">
-          <div class="md-sheet-titles">
-            <div class="md-sheet-title">
-              {{ tt('importConfig') }}
-            </div>
-          </div>
-        </div>
-        <div class="md-sheet-body">
-          <p class="md-sheet-msg">
-            {{ tt('importConfirmMsg') }}
-          </p>
-        </div>
-        <div class="md-sheet-ft">
-          <div class="flex-1" />
-          <button class="md-dlg-btn" @click="setShowImportConfirm(false)">
-            {{ tt('cancel') }}
-          </button>
-          <button class="pc-btn-filled" @click="executeImport">
-            {{ tt('confirm') }}
-          </button>
-        </div>
-      </div>
-    </div>
+    <CAppDialogs />
 
     <!-- Help Dialog -->
     <div v-if="showHelpDlg" class="md-sheet-scrim" @click.self="setShowHelpDlg(false)">
@@ -1740,11 +1434,7 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <!-- Snackbar -->
-    <div v-if="snackShow" class="md-snackbar" :class="`md-snack-${snackType}`">
-      <span class="md-snack-indicator" aria-hidden="true" />
-      <span class="md-snack-message">{{ snackMsg }}</span>
-    </div>
+    <CSnackbar />
   </div>
 </template>
 
@@ -2154,6 +1844,162 @@ html[data-theme='dark'] .pc-btn-filled.danger {
 .pc-btn-filled:disabled {
   opacity: 0.38;
   cursor: default;
+}
+
+.md-sheet-field {
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--pc-surface-lowest);
+}
+.md-sheet-textarea {
+  display: block;
+  width: 100%;
+  min-height: 120px;
+  border: none;
+  border-radius: 0;
+  padding: 14px;
+  background: transparent;
+  color: var(--pc-on-surface);
+  font-family: 'Courier New', monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  outline: none;
+  box-shadow: none;
+  resize: none;
+  overflow: hidden;
+  box-sizing: border-box;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.md-sheet-msg {
+  margin: 0;
+  color: var(--pc-on-surface-var);
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.pc-cmd-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 10px 0 2px;
+}
+.pc-pager-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 32px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--pc-surface-low);
+  color: var(--pc-on-surface-var);
+  cursor: pointer;
+}
+.pc-pager-btn:hover {
+  background: var(--pc-surface-highest);
+}
+.pc-pager-text {
+  font-size: 12px;
+  color: var(--pc-on-surface-var);
+}
+.pc-pager-btn {
+  transition:
+    transform 150ms ease,
+    background 150ms ease,
+    box-shadow 150ms ease,
+    color 150ms ease;
+}
+.pc-icon-btn {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  background: transparent;
+  color: var(--pc-on-surface-var);
+  cursor: pointer;
+  transition:
+    transform 0.12s ease,
+    background-color 0.18s ease,
+    color 0.18s ease;
+}
+.pc-icon-btn:not(:disabled):hover {
+  transform: scale(1.04);
+}
+.pc-icon-btn:not(:disabled):active {
+  transform: scale(0.94);
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.pc-icon-btn:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+.pc-menu-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 10px;
+  background: var(--pc-surface-highest);
+  color: var(--pc-on-surface-var);
+}.pc-command-text{
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}.pc-command-text small{
+  overflow: hidden;
+  color: var(--pc-on-surface-var);
+  font-size: 11px;
+  line-height: 16px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+.pc-run-error {
+  margin-top: 6px;
+  color: var(--pc-on-surface-var);
+  font-size: 11px;
+  line-height: 1.45;
+}
+.pc-run-error {
+  color: var(--pc-error);
+}
+html[data-theme='dark'] .pc-run-error {
+  color: var(--pc-error);
+}
+.pc-manager-list {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  margin-left: 0;
+}
+.pc-manager-item {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 8px;
+  padding: 6px 4px 6px 12px;
+  border-radius: 12px;
+  background: var(--pc-surface-high);
+}
+.pc-danger-icon {
+  color: var(--pc-error);
+}
+.pc-manager-item {
+  background: var(--pc-surface-highest);
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.15s;
+}
+.pc-manager-item:hover {
+  background: color-mix(in srgb, var(--pc-on-surface) 8%, var(--pc-surface-highest));
 }
 
 </style>
@@ -4370,34 +4216,9 @@ html[data-theme='dark'] .pc-card {
   }
 }
 
-.pc-cmd-pager {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  padding: 10px 0 2px;
-}
 
-.pc-pager-btn {
-  display: inline-grid;
-  place-items: center;
-  width: 36px;
-  height: 32px;
-  border: 0;
-  border-radius: 10px;
-  background: var(--pc-surface-low);
-  color: var(--pc-on-surface-var);
-  cursor: pointer;
-}
 
-.pc-pager-btn:hover {
-  background: var(--pc-surface-highest);
-}
 
-.pc-pager-text {
-  font-size: 12px;
-  color: var(--pc-on-surface-var);
-}
 
 .pc-collapse-row {
   display: flex;
@@ -4428,18 +4249,6 @@ html[data-theme='dark'] .pc-card {
   color: var(--pc-error);
 }
 
-.pc-mgr-grip {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 36px;
-  flex: none;
-  margin-left: -4px;
-  color: var(--pc-on-surface-var);
-  opacity: 0.5;
-  cursor: grab;
-  touch-action: none;
-}
 
 /* 跟手悬浮的拖动行（半透明） */
 .pc-mgr-lift {
@@ -4452,53 +4261,11 @@ html[data-theme='dark'] .pc-card {
 }
 
 /* 拖动中原位置的占位框：与原始行等高，M3 虚线描边风格 */
-.pc-mgr-placeholder {
-  position: absolute;
-  left: 0;
-  right: 0;
-  box-sizing: border-box;
-  z-index: 1;
-  border: 2px dashed color-mix(in srgb, var(--accent) 45%, transparent);
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--accent) 8%, transparent);
-  pointer-events: none;
-}
 
 /* 拖动时目标槽位亮起的插入指示线 */
-.pc-mgr-drop-line {
-  position: absolute;
-  left: 30px;
-  right: 8px;
-  height: 3px;
-  margin-top: -1.5px;
-  border-radius: 999px;
-  background: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
-  pointer-events: none;
-  z-index: 4;
-  transition: top 120ms ease;
-}
 
-.pc-mgr-drop-line::before {
-  content: '';
-  position: absolute;
-  left: -5px;
-  top: 50%;
-  width: 7px;
-  height: 7px;
-  transform: translateY(-50%);
-  border-radius: 50%;
-  background: var(--accent);
-}
 
 /* 拖动中悬停在翻页箭头上的亮起态 */
-.pc-pager-btn {
-  transition:
-    transform 150ms ease,
-    background 150ms ease,
-    box-shadow 150ms ease,
-    color 150ms ease;
-}
 
 .pc-pager-btn-hot {
   background: var(--accent-soft);
@@ -4664,36 +4431,7 @@ html[data-theme='dark'] .pc-card {
   }
 }
 
-.pc-icon-btn {
-  position: relative;
-  display: inline-grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  flex: none;
-  padding: 0;
-  border: 0;
-  border-radius: 20px;
-  background: transparent;
-  color: var(--pc-on-surface-var);
-  cursor: pointer;
-  transition:
-    transform 0.12s ease,
-    background-color 0.18s ease,
-    color 0.18s ease;
-}
 
-.pc-icon-btn:not(:disabled):hover {
-  transform: scale(1.04);
-}
-.pc-icon-btn:not(:disabled):active {
-  transform: scale(0.94);
-  background: color-mix(in srgb, currentColor 12%, transparent);
-}
-.pc-icon-btn:disabled {
-  opacity: 0.38;
-  cursor: default;
-}
 
 .pc-power:disabled {
   background: transparent;
@@ -4992,112 +4730,20 @@ html[data-theme='dark'] .pc-metric {
   white-space: nowrap;
 }
 
-.pc-menu-icon {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  flex: none;
-  border-radius: 10px;
-  background: var(--pc-surface-highest);
-  color: var(--pc-on-surface-var);
-}.pc-command-text{
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-}.pc-command-text small{
-  overflow: hidden;
-  color: var(--pc-on-surface-var);
-  font-size: 11px;
-  line-height: 16px;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  word-break: break-all;
-}
 
 /* Command text in the manager list: at most two lines. */
-.pc-command-text small {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-}
 
 
-.pc-run-error {
-  margin-top: 6px;
-  color: var(--pc-on-surface-var);
-  font-size: 11px;
-  line-height: 1.45;
-}
 
-.pc-run-error {
-  color: var(--pc-error);
-}
 
-html[data-theme='dark'] .pc-run-error {
-  color: var(--pc-error);
-}
 
-.pc-manager-title {
-  color: var(--pc-primary);
-  font-size: 13px;
-  font-weight: 700;
-}
 
-.pc-field {
-  display: grid;
-  gap: 5px;
-  min-width: 0;
-  color: var(--pc-on-surface-var);
-  font-size: 12px;
-  font-weight: 600;
-}
 
-.pc-field input,
-.pc-field select {
-  width: 100%;
-  min-width: 0;
-  height: 40px;
-  padding: 0 12px;
-  border: 1px solid var(--pc-outline);
-  border-radius: 10px;
-  outline: none;
-  background: rgba(255, 255, 255, 0.55);
-  color: var(--pc-on-surface);
-  font-size: 14px;
-}
 
-html[data-theme='dark'] .pc-field input,
-html[data-theme='dark'] .pc-field select {
-  background: rgba(255, 255, 255, 0.06);
-}
 
-.pc-field input:focus,
-.pc-field select:focus {
-  border-color: var(--pc-primary);
-}
 
-.pc-manager-list {
-  position: relative;
-  display: grid;
-  gap: 4px;
-  margin-left: 0;
-}
 
-.pc-manager-item {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  gap: 8px;
-  padding: 6px 4px 6px 12px;
-  border-radius: 12px;
-  background: var(--pc-surface-high);
-}
 
-.pc-danger-icon {
-  color: var(--pc-error);
-}
 
 /* Shared page-entry animation: replays whenever a tab becomes active. */
 .md-page.page-active .md-hero,
@@ -5303,65 +4949,6 @@ html[data-theme='dark'] .pc-field select {
   flex-wrap: wrap;
 }
 /* hint under a form field: lighter and smaller, like a subtitle */
-.pc-field-hint {
-  font-size: 12px;
-  line-height: 1.5;
-  font-weight: 400;
-  color: var(--pc-on-surface-var);
-  opacity: 0.78;
-}
-.pc-session-check {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 40px;
-  padding: 0 12px;
-  border-radius: 20px;
-  cursor: pointer;
-  color: var(--pc-on-surface-var);
-  font-size: 13px;
-  font-weight: 500;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-tap-highlight-color: transparent;
-  transition: color 0.15s ease;
-}
-.pc-session-check input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-  pointer-events: none;
-}
-.pc-session-box {
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  box-sizing: border-box;
-  border: 2px solid var(--pc-outline);
-  border-radius: 5px;
-  color: transparent;
-  transition:
-    background 0.15s ease,
-    border-color 0.15s ease,
-    color 0.15s ease;
-}
-.pc-session-check.on {
-  color: var(--pc-on-surface);
-}
-.pc-session-check.on .pc-session-box {
-  border-color: var(--pc-primary);
-  background: var(--pc-primary);
-  color: #fff;
-}
-html[data-theme='dark'] .pc-session-check.on .pc-session-box {
-  color: #002b59;
-}
-.pc-session-check:active .pc-session-box {
-  transform: scale(0.92);
-}
 
 .md-sheet-field {
   overflow: hidden;
@@ -5405,147 +4992,26 @@ html[data-theme='dark'] .pc-session-check.on .pc-session-box {
   background: var(--pc-secondary-container);
 }
 
-.pc-mode-seg {
-  display: inline-flex;
-  width: fit-content;
-  overflow: hidden;
-  border: 1px solid var(--pc-outline-var);
-  border-radius: 999px;
-}
 
-.pc-mode-seg button {
-  padding: 8px 18px;
-  border: none;
-  border-radius: 0 !important;
-  background: transparent;
-  color: var(--pc-on-surface-var);
-  font-size: 13px;
-  cursor: pointer;
-  transition: background 0.15s;
-}
 
-.pc-mode-seg button + button {
-  border-left: 1px solid var(--pc-outline-var) !important;
-}
 
-.pc-mode-seg button:hover {
-  background: rgba(128, 128, 128, 0.12);
-}html[data-theme='dark'] .cmd-confirm-card{
-  box-shadow: 0 0 0 1px #2a2c31;
-}
 
-.pc-manager-item {
-  background: var(--pc-surface-highest);
-  cursor: pointer;
-  user-select: none;
-  transition: background-color 0.15s;
-}
 
-.pc-manager-item:hover {
-  background: color-mix(in srgb, var(--pc-on-surface) 8%, var(--pc-surface-highest));
-}
 
-.pc-task-item {
-  cursor: default;
-}
 
-.pc-task-item:hover {
-  background: var(--pc-surface-highest);
-}
 
-.pc-task-main {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  flex-direction: column;
-  gap: 2px;
-}
 
-.pc-task-name {
-  overflow: hidden;
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 18px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
 /* Lists show a command in at most two lines and never widen their row. */
-.pc-task-cmd {
-  display: -webkit-box;
-  overflow: hidden;
-  font-size: 13px;
-  line-height: 18px;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
 
-.pc-task-sub {
-  font-size: 11px;
-  line-height: 16px;
-  color: var(--pc-on-surface-var);
-}
 
-.pc-field textarea {
-  width: 100%;
-  min-width: 0;
-  min-height: 64px;
-  resize: none;
-  padding: 10px 12px;
-  border: 1px solid var(--pc-outline);
-  border-radius: 10px;
-  outline: none;
-  background: rgba(255, 255, 255, 0.55);
-  color: var(--pc-on-surface);
-  font-size: 14px;
-  line-height: 1.5;
-  resize: vertical;
-}
 
-html[data-theme='dark'] .pc-field textarea {
-  background: rgba(255, 255, 255, 0.06);
-}
 
-.pc-field textarea:focus {
-  border-color: var(--pc-primary);
-}
 
-.pc-mode-seg {
-  display: inline-flex;
-  height: 40px;
-  overflow: hidden;
-  border: 1px solid var(--pc-outline);
-  border-radius: 20px;
-}
 
-.pc-mode-seg button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 16px;
-  border: none;
-  border-radius: 0 !important;
-  background: transparent;
-  color: var(--pc-on-surface-var);
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-}
 
-.pc-mode-seg button + button {
-  border-left: 1px solid var(--pc-outline) !important;
-}
 
-.pc-mode-seg button:hover {
-  background: rgba(128, 128, 128, 0.12);
-}
 
-.pc-mode-seg [aria-checked='true'] {
-  background: var(--pc-secondary-container) !important;
-  color: var(--pc-on-secondary-container) !important;
-}
 
 .cmd-confirm-scrim {
   position: fixed;
@@ -5637,6 +5103,10 @@ html[data-theme='dark'] .pc-field textarea {
 
 /* 展开 / 收起 / 面板互切的动画实现在 script 的 animatePcBody（内联 height 过渡），此处无需额外规则 */
 </style>
+
+
+
+
 
 
 
