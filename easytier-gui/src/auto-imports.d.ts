@@ -235,10 +235,10 @@ declare global {
   const helpTipOf: typeof import('./composables/c_common_help_doc')['helpTipOf']
   const historyStartLabel: typeof import('./composables/c_pc_devices')['historyStartLabel']
   const hl: typeof import('./composables/c_common_help_doc')['hl']
-  const httpCancel: typeof import('./composables/backend')['httpCancel']
-  const httpGet: typeof import('./composables/backend')['httpGet']
-  const httpPost: typeof import('./composables/backend')['httpPost']
-  const httpRequest: typeof import('./composables/backend')['httpRequest']
+  const httpCancel: typeof import('./composables/c_common_ipc')['httpCancel']
+  const httpGet: typeof import('./composables/c_common_ipc')['httpGet']
+  const httpPost: typeof import('./composables/c_common_ipc')['httpPost']
+  const httpRequest: typeof import('./composables/c_common_ipc')['httpRequest']
   const importFromClipboard: typeof import('./composables/c_pc_devices')['importFromClipboard']
   const importPendingData: typeof import('./composables/c_global_config_io')['importPendingData']
   const importText: typeof import('./composables/c_global_config_io')['importText']
@@ -279,14 +279,14 @@ declare global {
   const longPressStart: typeof import('./composables/c_pc_devices')['longPressStart']
   const longPressTimer: typeof import('./composables/c_pc_devices')['longPressTimer']
   const luciCurrentPath: typeof import('./composables/c_router_tab')['luciCurrentPath']
-  const luciGetLastPath: typeof import('./composables/backend')['luciGetLastPath']
+  const luciGetLastPath: typeof import('./composables/c_common_ipc')['luciGetLastPath']
   const luciIdx: typeof import('./composables/c_router_tab')['luciIdx']
   const luciIframeKey: typeof import('./composables/c_router_tab')['luciIframeKey']
   const luciIframeNonce: typeof import('./composables/c_router_tab')['luciIframeNonce']
   const luciIframeSrc: typeof import('./composables/c_router_tab')['luciIframeSrc']
   const luciLoading: typeof import('./composables/c_router_tab')['luciLoading']
-  const luciProxyStart: typeof import('./composables/backend')['luciProxyStart']
-  const luciProxyStop: typeof import('./composables/backend')['luciProxyStop']
+  const luciProxyStart: typeof import('./composables/c_common_ipc')['luciProxyStart']
+  const luciProxyStop: typeof import('./composables/c_common_ipc')['luciProxyStop']
   const luciRouterId: typeof import('./composables/c_router_tab')['luciRouterId']
   const luciRouters: typeof import('./composables/c_router_tab')['luciRouters']
   const luciToml: typeof import('./composables/c_router_tab')['luciToml']
@@ -532,7 +532,7 @@ declare global {
   const taskName: typeof import('./composables/c_pc_tasks')['taskName']
   const tasksSheet: typeof import('./composables/c_pc_tasks')['tasksSheet']
   const tasksTimer: typeof import('./composables/c_pc_tasks')['tasksTimer']
-  const tcpPing: typeof import('./composables/backend')['tcpPing']
+  const tcpPing: typeof import('./composables/c_common_ipc')['tcpPing']
   const themeMode: typeof import('./composables/c_global_theme')['themeMode']
   const toBase64Url: typeof import('./composables/c_global_config_io')['toBase64Url']
   const toRaw: typeof import('vue')['toRaw']
@@ -839,10 +839,10 @@ declare module 'vue' {
     readonly helpTipOf: UnwrapRef<typeof import('./composables/c_common_help_doc')['helpTipOf']>
     readonly historyStartLabel: UnwrapRef<typeof import('./composables/c_pc_devices')['historyStartLabel']>
     readonly hl: UnwrapRef<typeof import('./composables/c_common_help_doc')['hl']>
-    readonly httpCancel: UnwrapRef<typeof import('./composables/backend')['httpCancel']>
-    readonly httpGet: UnwrapRef<typeof import('./composables/backend')['httpGet']>
-    readonly httpPost: UnwrapRef<typeof import('./composables/backend')['httpPost']>
-    readonly httpRequest: UnwrapRef<typeof import('./composables/backend')['httpRequest']>
+    readonly httpCancel: UnwrapRef<typeof import('./composables/c_common_ipc')['httpCancel']>
+    readonly httpGet: UnwrapRef<typeof import('./composables/c_common_ipc')['httpGet']>
+    readonly httpPost: UnwrapRef<typeof import('./composables/c_common_ipc')['httpPost']>
+    readonly httpRequest: UnwrapRef<typeof import('./composables/c_common_ipc')['httpRequest']>
     readonly importFromClipboard: UnwrapRef<typeof import('./composables/c_pc_devices')['importFromClipboard']>
     readonly importPendingData: UnwrapRef<typeof import('./composables/c_global_config_io')['importPendingData']>
     readonly importText: UnwrapRef<typeof import('./composables/c_global_config_io')['importText']>
@@ -883,14 +883,14 @@ declare module 'vue' {
     readonly longPressStart: UnwrapRef<typeof import('./composables/c_pc_devices')['longPressStart']>
     readonly longPressTimer: UnwrapRef<typeof import('./composables/c_pc_devices')['longPressTimer']>
     readonly luciCurrentPath: UnwrapRef<typeof import('./composables/c_router_tab')['luciCurrentPath']>
-    readonly luciGetLastPath: UnwrapRef<typeof import('./composables/backend')['luciGetLastPath']>
+    readonly luciGetLastPath: UnwrapRef<typeof import('./composables/c_common_ipc')['luciGetLastPath']>
     readonly luciIdx: UnwrapRef<typeof import('./composables/c_router_tab')['luciIdx']>
     readonly luciIframeKey: UnwrapRef<typeof import('./composables/c_router_tab')['luciIframeKey']>
     readonly luciIframeNonce: UnwrapRef<typeof import('./composables/c_router_tab')['luciIframeNonce']>
     readonly luciIframeSrc: UnwrapRef<typeof import('./composables/c_router_tab')['luciIframeSrc']>
     readonly luciLoading: UnwrapRef<typeof import('./composables/c_router_tab')['luciLoading']>
-    readonly luciProxyStart: UnwrapRef<typeof import('./composables/backend')['luciProxyStart']>
-    readonly luciProxyStop: UnwrapRef<typeof import('./composables/backend')['luciProxyStop']>
+    readonly luciProxyStart: UnwrapRef<typeof import('./composables/c_common_ipc')['luciProxyStart']>
+    readonly luciProxyStop: UnwrapRef<typeof import('./composables/c_common_ipc')['luciProxyStop']>
     readonly luciRouterId: UnwrapRef<typeof import('./composables/c_router_tab')['luciRouterId']>
     readonly luciRouters: UnwrapRef<typeof import('./composables/c_router_tab')['luciRouters']>
     readonly luciToml: UnwrapRef<typeof import('./composables/c_router_tab')['luciToml']>
@@ -1136,7 +1136,7 @@ declare module 'vue' {
     readonly taskName: UnwrapRef<typeof import('./composables/c_pc_tasks')['taskName']>
     readonly tasksSheet: UnwrapRef<typeof import('./composables/c_pc_tasks')['tasksSheet']>
     readonly tasksTimer: UnwrapRef<typeof import('./composables/c_pc_tasks')['tasksTimer']>
-    readonly tcpPing: UnwrapRef<typeof import('./composables/backend')['tcpPing']>
+    readonly tcpPing: UnwrapRef<typeof import('./composables/c_common_ipc')['tcpPing']>
     readonly themeMode: UnwrapRef<typeof import('./composables/c_global_theme')['themeMode']>
     readonly toBase64Url: UnwrapRef<typeof import('./composables/c_global_config_io')['toBase64Url']>
     readonly toRaw: UnwrapRef<typeof import('vue')['toRaw']>

@@ -1,4 +1,4 @@
-import { httpRequest } from './backend'
+import { httpRequest } from './c_common_ipc'
 
 export type CommandMode = 'INSTANT' | 'LONG_RUNNING' | 'INTERACTIVE'
 

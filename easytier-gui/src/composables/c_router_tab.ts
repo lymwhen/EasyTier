@@ -1,6 +1,6 @@
 // Fork-only 模块（结构调整 A3a 自 pages/home.vue 原样外置；除标注外未改逻辑）。
 import { computed, ref } from 'vue'
-import { luciGetLastPath, luciProxyStart, luciProxyStop } from '~/composables/backend'
+import { luciGetLastPath, luciProxyStart, luciProxyStop } from '~/composables/c_common_ipc'
 import { tt, ttx } from '~/composables/c_common_i18n'
 import { showSnack } from '~/composables/c_global_snack'
 import { showDebug } from '~/composables/c_global_tabs'

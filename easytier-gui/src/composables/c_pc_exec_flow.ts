@@ -1,7 +1,7 @@
 import { writeText } from '@tauri-apps/plugin-clipboard-manager'
 // Fork-only 命令体系模块（结构调整 A3b 自 pages/home.vue 原样外置，未改逻辑）。
 import { nextTick, reactive, ref, watch } from 'vue'
-import { httpCancel, httpRequest } from '~/composables/backend'
+import { httpCancel, httpRequest } from '~/composables/c_common_ipc'
 import { locale, tt } from '~/composables/c_common_i18n'
 import { showSnack } from '~/composables/c_global_snack'
 import { getSocks5Proxy } from '~/composables/c_net_tab'

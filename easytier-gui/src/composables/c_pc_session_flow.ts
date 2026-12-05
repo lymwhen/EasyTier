@@ -1,7 +1,7 @@
 import type { SortedWolDevice } from '~/composables/c_pc_devices'
 import type { AgentSessionSnapshot } from '~/composables/c_pc_sessions'
 // Fork-only 模块（结构调整 A3a 自 pages/home.vue 原样外置；除标注外未改逻辑）。
-import { httpRequest } from '~/composables/backend'
+import { httpRequest } from '~/composables/c_common_ipc'
 import { locale, tt } from '~/composables/c_common_i18n'
 import { askConfirm } from '~/composables/c_global_sheets'
 import { showSnack } from '~/composables/c_global_snack'

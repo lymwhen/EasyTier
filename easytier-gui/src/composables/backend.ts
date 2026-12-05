@@ -1,10 +1,9 @@
-import type { Api } from 'easytier-frontend-lib'
-import type { GetNetworkMetasResponse } from 'node_modules/easytier-frontend-lib/dist/modules/api'
-import type { ManagementStatus, OperationOutcome } from './management_status'
 import { invoke } from '@tauri-apps/api/core'
 import { type } from '@tauri-apps/plugin-os'
-import { NetworkTypes } from 'easytier-frontend-lib'
+import { Api, NetworkTypes } from 'easytier-frontend-lib'
+import { GetNetworkMetasResponse } from 'node_modules/easytier-frontend-lib/dist/modules/api'
 import { type ConfigSource, normalizeConfigSource } from './config_source'
+import type { OperationOutcome, ManagementStatus } from './management_status'
 
 type NetworkConfig = NetworkTypes.NetworkConfig
 type ValidateConfigResponse = Api.ValidateConfigResponse
@@ -17,7 +16,7 @@ interface ServiceOptions {
   config_server?: string
 }
 
-export type ServiceStatus = 'Running' | 'Stopped' | 'NotInstalled'
+export type ServiceStatus = "Running" | "Stopped" | "NotInstalled"
 
 interface StoredGuiConfig {
   config: NetworkConfig
@@ -180,75 +179,4 @@ export async function initWebClient(url?: string) {
 
 export async function isWebClientConnected() {
   return await invoke<boolean>('is_web_client_connected')
-}
-
-// ── Custom commands for WOL/LuCI (not from upstream) ──
-
-export async function httpGet(url: string, proxy?: string, timeoutSecs?: number) {
-  return await invoke<string>('http_get', { url, proxy: proxy || null, timeoutSecs: timeoutSecs ?? null })
-}
-
-export async function httpPost(url: string, proxy?: string, timeoutSecs?: number) {
-  return await invoke<string>('http_post', { url, proxy: proxy || null, timeoutSecs: timeoutSecs ?? null })
-}
-
-export interface HttpRequestOptions {
-  method: string
-  url: string
-  proxy?: string
-  timeoutSecs?: number
-  headers?: Record<string, string>
-  body?: string
-  requestId?: string
-}
-
-export interface HttpRequestResult {
-  status: number
-  headers: Record<string, string>
-  body: string
-}
-
-export async function httpRequest(options: HttpRequestOptions): Promise<HttpRequestResult> {
-  return await invoke<HttpRequestResult>('http_request', {
-    method: options.method,
-    url: options.url,
-    proxy: options.proxy || null,
-    timeoutSecs: options.timeoutSecs ?? 10,
-    headers: options.headers || null,
-    body: options.body ?? null,
-    requestId: options.requestId ?? null,
-  })
-}
-
-// Aborts an in-flight httpRequest that was started with the given requestId.
-export async function httpCancel(requestId: string): Promise<boolean> {
-  return await invoke<boolean>('http_cancel', { requestId })
-}
-
-export async function tcpPing(host: string, port: number) {
-  return await invoke<string>('tcp_ping', { host, port })
-}
-
-export async function luciProxyStart(
-  routerId: string,
-  routerIp: string,
-  username: string,
-  password: string,
-  socks5Proxy: string | null,
-) {
-  return await invoke<string>('luci_proxy_start', {
-    routerId,
-    routerIp,
-    username,
-    password,
-    socks5Proxy,
-  })
-}
-
-export async function luciProxyStop() {
-  return await invoke<void>('luci_proxy_stop')
-}
-
-export async function luciGetLastPath(routerId?: string) {
-  return await invoke<string>('luci_get_last_path', { routerId: routerId || null })
 }

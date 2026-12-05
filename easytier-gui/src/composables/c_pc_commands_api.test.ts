@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { httpRequest } from './backend'
+import { httpRequest } from './c_common_ipc'
 import {
   executeAgentCommand,
   getAgentCommandStatus,
@@ -9,7 +9,7 @@ import {
   stopAgentTask,
 } from './c_pc_commands_api'
 
-vi.mock('./backend', () => ({ httpRequest: vi.fn() }))
+vi.mock('./c_common_ipc', () => ({ httpRequest: vi.fn() }))
 
 const ok = (payload: unknown) => ({ status: 200, headers: {}, body: JSON.stringify(payload) })
 
