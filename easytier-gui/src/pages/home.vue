@@ -11,12 +11,12 @@ import { setI18nLocale, tt } from '~/composables/c_common_i18n'
 import { handleRouterTransfer, onNativeTransferEvent, type RouterTransferPayload } from '~/composables/c_common_transfer'
 import { showSnack, snackTimer } from '~/composables/c_global_snack'
 import { activeTab, defaultTab, setDefaultTab, setShowDebug, settingsIconStyle, showDebug, switchTab, type Tab } from '~/composables/c_global_tabs'
-import { buildDetail, confirmDeleteNet, connectBounce, costCls, costLabel, doConnectWithBounce, doDisconnect, editingNetToml, formatBytes, formatXLabel, getWolPathType, loadNetworks, natLabel, netConnecting, netDiscovering, netExpanded, netIfaceIpv4, netIfaceIpv6, netIndex, netInstId, netLoading, netName, netPeerInlineIp, netPeers, netPeerTitle, netPeerVersion, netRunning, netSelfIp, netSelfNat, netServers, netTrafficSpeed, networks, onDocClick, openAddNet, openNetEditor, peerKey, peerPrefixes, peerProtocols, qualityText, refreshNet, saveNetConfig, savingNet, setShowNetEditor, setShowSwitchMenu, showNetEditor, showSwitchMenu, sortedPeers, sortedServers, startNetPeriod, stopNetPeriod, switchToNet, TRAFFIC_DOWN_COLOR, TRAFFIC_MAX_POINTS, TRAFFIC_UP_COLOR, trafficChartMax, trafficChartSeries, trafficHistory } from '~/composables/c_net_tab'
-import { cancelDeviceLongPress, canRunComputerCommands, canWakeDevice, checkAllWolStatus, checkingWol, clearWolIntent, collapseDevicePanel, cpuChartSeries, cpuCores, cpuModel, curCpuPct, curDiskSpeed, curGpuPct, curMemPct, curNetSpeed, devicePanel, diskChartMax, diskChartSeries, diskFillColor, diskList, dkTotalPct, doShutdown, doWake, fetchStats, formatChartMemory, formatChartPercent, formatSpeedBps, formatSystemUptime, getWolEffectiveState, getWolPhaseLabel, gpuChartSeries, gpuModel, hasGPU, historyStartLabel, importFromClipboard, isWolBusyState, loadWolConfig, memGBChartSeries, memLabel, memTotal, memUsed, moveDeviceLongPress, netChartMax, netChartSeries, netList, netTextareaRef, onDeviceHeadClick, onPcBodyTransitionEnd, openCommandsPanel, openWolEditorFn, pcHeadMode, saveWolConfig, sessionBusy, setPcBodyRef, setShowWolEditor, showWolEditor, sortedWol, startDeviceLongPress, startWolLoop, STATS_MAX_POINTS, statsError, statsHistory, statsLoading, statsTimer, stopWolLoop, toggleDevicePanel, wolDebug, wolDevices, wolIntents, wolOnlineCount, wolOnlineRouterCount, wolRouterIps, wolTextareaRef, wolToml } from '~/composables/c_pc_devices'
+import { buildDetail, confirmDeleteNet, connectBounce, costCls, costLabel, doConnectWithBounce, doDisconnect, formatBytes, formatXLabel, getWolPathType, loadNetworks, natLabel, netConnecting, netDiscovering, netExpanded, netIfaceIpv4, netIfaceIpv6, netIndex, netInstId, netLoading, netName, netPeerInlineIp, netPeers, netPeerTitle, netPeerVersion, netRunning, netSelfIp, netSelfNat, netServers, netTrafficSpeed, networks, onDocClick, openAddNet, openNetEditor, peerKey, peerPrefixes, peerProtocols, qualityText, refreshNet, setShowSwitchMenu, showSwitchMenu, sortedPeers, sortedServers, startNetPeriod, stopNetPeriod, switchToNet, TRAFFIC_DOWN_COLOR, TRAFFIC_MAX_POINTS, TRAFFIC_UP_COLOR, trafficChartMax, trafficChartSeries, trafficHistory } from '~/composables/c_net_tab'
+import { cancelDeviceLongPress, canRunComputerCommands, canWakeDevice, checkAllWolStatus, checkingWol, clearWolIntent, collapseDevicePanel, cpuChartSeries, cpuCores, cpuModel, curCpuPct, curDiskSpeed, curGpuPct, curMemPct, curNetSpeed, devicePanel, diskChartMax, diskChartSeries, diskFillColor, diskList, dkTotalPct, doShutdown, doWake, fetchStats, formatChartMemory, formatChartPercent, formatSpeedBps, formatSystemUptime, getWolEffectiveState, getWolPhaseLabel, gpuChartSeries, gpuModel, hasGPU, historyStartLabel, isWolBusyState, loadWolConfig, memGBChartSeries, memLabel, memTotal, memUsed, moveDeviceLongPress, netChartMax, netChartSeries, netList, onDeviceHeadClick, onPcBodyTransitionEnd, openCommandsPanel, openWolEditorFn, pcHeadMode, sessionBusy, setPcBodyRef, sortedWol, startDeviceLongPress, startWolLoop, STATS_MAX_POINTS, statsError, statsHistory, statsLoading, statsTimer, stopWolLoop, toggleDevicePanel, wolDebug, wolDevices, wolIntents, wolOnlineCount, wolOnlineRouterCount, wolRouterIps } from '~/composables/c_pc_devices'
 import { canCreateSession, doCreateSession } from '~/composables/c_pc_session_flow'
-import { currentLuciRouter, loadLuciConfig, luciIdx, luciIframeKey, luciIframeSrc, luciRouters, luciToml, onLuciDocClick, openLuciEditorFn, proxyUrl, refreshLuciIframe, saveLuciConfig, setShowLuciEditor, setShowLuciMenu, showLuciEditor, showLuciMenu, startLuciProxy, stopLuciProxyFn, switchLuciRouter } from '~/composables/c_router_tab'
+import { currentLuciRouter, loadLuciConfig, luciIdx, luciIframeKey, luciIframeSrc, luciRouters, onLuciDocClick, openLuciEditorFn, proxyUrl, refreshLuciIframe, setShowLuciMenu, showLuciMenu, startLuciProxy, stopLuciProxyFn, switchLuciRouter } from '~/composables/c_router_tab'
 import { bootstrapAndroidStorageKeepLocal } from '~/composables/c_global_android_compat'
-import { growSheetTextarea, onSheetEsc } from '~/composables/c_global_sheets'
+import { onSheetEsc } from '~/composables/c_global_sheets'
 import { applyStoredTheme as applyTheme, setThemeMode, themeMode } from '~/composables/c_global_theme'
 import { listenGlobalEvents } from '~/composables/event'
 import { initMobileVpnService } from '~/composables/mobile_vpn'
@@ -1119,96 +1119,12 @@ onUnmounted(() => {
     </nav>
 
     <!-- ==================== Dialogs ==================== -->
-    <div v-if="showWolEditor" class="md-sheet-scrim" @click.self="setShowWolEditor(false)">
-      <div class="md-sheet" role="dialog" aria-modal="true" :aria-label="tt('editDevicesToml')">
-        <div v-sheet-drag="{ close: () => setShowWolEditor(false) }" class="md-sheet-handle" aria-hidden="true" />
-        <div class="md-sheet-head">
-          <div class="md-sheet-titles">
-            <div class="md-sheet-title">
-              {{ tt('editDevicesToml') }}
-            </div>
-          </div>
-        </div>
-        <div class="md-sheet-body">
-          <div class="md-sheet-field">
-            <textarea ref="wolTextareaRef" v-model="wolToml" rows="14" class="md-sheet-textarea" spellcheck="false" placeholder="[[device]]&#10;name = &quot;My PC&quot;&#10;mac = &quot;AA:BB:CC:DD:EE:FF&quot;&#10;ip = &quot;192.168.2.2&quot;&#10;interface = &quot;br-lan&quot;&#10;router_ip = &quot;192.168.2.1&quot;&#10;agent_port = 32249&#10;token = &quot;pc-agent-token&quot;&#10;rdp_user = &quot;user&quot;&#10;rdp_password = &quot;pass&quot;&#10;commands = [&#10; { name = &quot;Ping&quot;, command = &quot;ping -n 4 127.0.0.1&quot;, mode = &quot;INSTANT&quot; },&#10;]" @focus="growSheetTextarea($event.target)" @input="growSheetTextarea($event.target)" />
-          </div>
-        </div>
-        <div class="md-sheet-ft">
-          <button class="md-dlg-btn" @click="importFromClipboard('wol')">
-            {{ tt('importFromClipboard') }}
-          </button>
-          <div class="flex-1" />
-          <button class="md-dlg-btn" @click="setShowWolEditor(false)">
-            {{ tt('cancel') }}
-          </button>
-          <button class="pc-btn-filled" @click="saveWolConfig">
-            {{ tt('save') }}
-          </button>
-        </div>
-      </div>
-    </div>
+    <CDeviceEditorSheet />
 
-    <div v-if="showNetEditor" class="md-sheet-scrim" @click.self="setShowNetEditor(false)">
-      <div class="md-sheet" role="dialog" aria-modal="true" :aria-label="tt('editConfigDialog')">
-        <div v-sheet-drag="{ close: () => setShowNetEditor(false) }" class="md-sheet-handle" aria-hidden="true" />
-        <div class="md-sheet-head">
-          <div class="md-sheet-titles">
-            <div class="md-sheet-title">
-              {{ tt('editConfigDialog') }}
-            </div>
-          </div>
-        </div>
-        <div class="md-sheet-body">
-          <div class="md-sheet-field">
-            <textarea ref="netTextareaRef" v-model="editingNetToml" rows="16" class="md-sheet-textarea" spellcheck="false" placeholder="instance_name = &quot;my-network&quot;&#10;..." @focus="growSheetTextarea($event.target)" @input="growSheetTextarea($event.target)" />
-          </div>
-        </div>
-        <div class="md-sheet-ft">
-          <button class="md-dlg-btn" @click="importFromClipboard('net')">
-            {{ tt('importFromClipboard') }}
-          </button>
-          <div class="flex-1" />
-          <button class="md-dlg-btn" @click="setShowNetEditor(false)">
-            {{ tt('cancel') }}
-          </button>
-          <button class="pc-btn-filled" :disabled="savingNet" @click="saveNetConfig">
-            {{ savingNet ? '...' : tt('save') }}
-          </button>
-        </div>
-      </div>
-    </div>
+    <CNetworkEditorSheet />
 
     <!-- LuCI Router Config Editor -->
-    <div v-if="showLuciEditor" class="md-sheet-scrim" @click.self="setShowLuciEditor(false)">
-      <div class="md-sheet" role="dialog" aria-modal="true" :aria-label="tt('editRoutersToml')">
-        <div v-sheet-drag="{ close: () => setShowLuciEditor(false) }" class="md-sheet-handle" aria-hidden="true" />
-        <div class="md-sheet-head">
-          <div class="md-sheet-titles">
-            <div class="md-sheet-title">
-              {{ tt('editRoutersToml') }}
-            </div>
-          </div>
-        </div>
-        <div class="md-sheet-body">
-          <div class="md-sheet-field">
-            <textarea v-model="luciToml" rows="12" class="md-sheet-textarea" spellcheck="false" placeholder="[[router]]&#10;name = &quot;Home Router&quot;&#10;ip = &quot;192.168.2.1&quot;&#10;username = &quot;root&quot;&#10;password = &quot;admin&quot;&#10;rtoken = &quot;app-api-token&quot;" @focus="growSheetTextarea($event.target)" @input="growSheetTextarea($event.target)" />
-          </div>
-        </div>
-        <div class="md-sheet-ft">
-          <button class="md-dlg-btn" @click="importFromClipboard('luci')">
-            {{ tt('importFromClipboard') }}
-          </button>
-          <div class="flex-1" />
-          <button class="md-dlg-btn" @click="setShowLuciEditor(false)">
-            {{ tt('cancel') }}
-          </button>
-          <button class="pc-btn-filled" @click="saveLuciConfig">
-            {{ tt('save') }}
-          </button>
-        </div>
-      </div>
-    </div>
+    <CRouterEditorSheet />
 
     <CExecFlowSheet />
 
@@ -4893,6 +4809,8 @@ html[data-theme='dark'] .pc-metric {
 
 /* 展开 / 收起 / 面板互切的动画实现在 script 的 animatePcBody（内联 height 过渡），此处无需额外规则 */
 </style>
+
+
 
 
 
