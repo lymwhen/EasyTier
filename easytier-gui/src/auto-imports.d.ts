@@ -28,7 +28,9 @@ declare global {
   const WOL_SHUTDOWN_DEADLINE_MS: typeof import('./composables/c_pc_status')['WOL_SHUTDOWN_DEADLINE_MS']
   const WOL_SHUTDOWN_OFFLINE_HITS: typeof import('./composables/c_pc_status')['WOL_SHUTDOWN_OFFLINE_HITS']
   const WOL_WAKE_DEADLINE_MS: typeof import('./composables/c_pc_status')['WOL_WAKE_DEADLINE_MS']
+  const acceptActionConfirm: typeof import('./composables/c_global_sheets')['acceptActionConfirm']
   const acceptHMRUpdate: typeof import('pinia')['acceptHMRUpdate']
+  const actionConfirm: typeof import('./composables/c_global_sheets')['actionConfirm']
   const addVpnPortalClient: typeof import('./composables/backend')['addVpnPortalClient']
   const agentJson: typeof import('./composables/c_pc_commands_api')['agentJson']
   const androidPreferences: typeof import('./composables/android_management')['androidPreferences']
@@ -38,9 +40,11 @@ declare global {
   const applyWolRouterFailure: typeof import('./composables/c_pc_status')['applyWolRouterFailure']
   const applyWolRouterSuccess: typeof import('./composables/c_pc_status')['applyWolRouterSuccess']
   const applyWolSuccess: typeof import('./composables/c_pc_status')['applyWolSuccess']
+  const askConfirm: typeof import('./composables/c_global_sheets')['askConfirm']
   const bootstrapAndroidManagement: typeof import('./composables/android_management')['bootstrapAndroidManagement']
   const bootstrapAndroidStorageKeepLocal: typeof import('./composables/c_global_android_compat')['bootstrapAndroidStorageKeepLocal']
   const clearVpnPortalClients: typeof import('./composables/backend')['clearVpnPortalClients']
+  const closeActionConfirm: typeof import('./composables/c_global_sheets')['closeActionConfirm']
   const collectNetworkInfo: typeof import('./composables/backend')['collectNetworkInfo']
   const commandKeyFor: typeof import('./composables/c_pc_commands_api')['commandKeyFor']
   const computed: typeof import('vue')['computed']
@@ -76,6 +80,7 @@ declare global {
   const getNetworkMetas: typeof import('./composables/backend')['getNetworkMetas']
   const getServiceStatus: typeof import('./composables/backend')['getServiceStatus']
   const getVpnPortalInfo: typeof import('./composables/backend')['getVpnPortalInfo']
+  const growSheetTextarea: typeof import('./composables/c_global_sheets')['growSheetTextarea']
   const h: typeof import('vue')['h']
   const httpCancel: typeof import('./composables/backend')['httpCancel']
   const httpGet: typeof import('./composables/backend')['httpGet']
@@ -166,6 +171,7 @@ declare global {
   const shallowReactive: typeof import('vue')['shallowReactive']
   const shallowReadonly: typeof import('vue')['shallowReadonly']
   const shallowRef: typeof import('vue')['shallowRef']
+  const sheetScrollHost: typeof import('./composables/c_global_sheets')['sheetScrollHost']
   const stopAgentTask: typeof import('./composables/c_pc_commands_api')['stopAgentTask']
   const storeToRefs: typeof import('pinia')['storeToRefs']
   const syncMobileVpnService: typeof import('./composables/mobile_vpn')['syncMobileVpnService']
@@ -193,6 +199,7 @@ declare global {
   const useTemplateRef: typeof import('vue')['useTemplateRef']
   const useTray: typeof import('./composables/tray')['useTray']
   const userSessions: typeof import('./composables/c_pc_sessions')['userSessions']
+  const vSheetDrag: typeof import('./composables/c_global_sheets')['vSheetDrag']
   const validateConfig: typeof import('./composables/backend')['validateConfig']
   const watch: typeof import('vue')['watch']
   const watchEffect: typeof import('vue')['watchEffect']
@@ -235,7 +242,9 @@ declare module 'vue' {
     readonly WOL_SHUTDOWN_DEADLINE_MS: UnwrapRef<typeof import('./composables/c_pc_status')['WOL_SHUTDOWN_DEADLINE_MS']>
     readonly WOL_SHUTDOWN_OFFLINE_HITS: UnwrapRef<typeof import('./composables/c_pc_status')['WOL_SHUTDOWN_OFFLINE_HITS']>
     readonly WOL_WAKE_DEADLINE_MS: UnwrapRef<typeof import('./composables/c_pc_status')['WOL_WAKE_DEADLINE_MS']>
+    readonly acceptActionConfirm: UnwrapRef<typeof import('./composables/c_global_sheets')['acceptActionConfirm']>
     readonly acceptHMRUpdate: UnwrapRef<typeof import('pinia')['acceptHMRUpdate']>
+    readonly actionConfirm: UnwrapRef<typeof import('./composables/c_global_sheets')['actionConfirm']>
     readonly addVpnPortalClient: UnwrapRef<typeof import('./composables/backend')['addVpnPortalClient']>
     readonly agentJson: UnwrapRef<typeof import('./composables/c_pc_commands_api')['agentJson']>
     readonly androidPreferences: UnwrapRef<typeof import('./composables/android_management')['androidPreferences']>
@@ -245,9 +254,11 @@ declare module 'vue' {
     readonly applyWolRouterFailure: UnwrapRef<typeof import('./composables/c_pc_status')['applyWolRouterFailure']>
     readonly applyWolRouterSuccess: UnwrapRef<typeof import('./composables/c_pc_status')['applyWolRouterSuccess']>
     readonly applyWolSuccess: UnwrapRef<typeof import('./composables/c_pc_status')['applyWolSuccess']>
+    readonly askConfirm: UnwrapRef<typeof import('./composables/c_global_sheets')['askConfirm']>
     readonly bootstrapAndroidManagement: UnwrapRef<typeof import('./composables/android_management')['bootstrapAndroidManagement']>
     readonly bootstrapAndroidStorageKeepLocal: UnwrapRef<typeof import('./composables/c_global_android_compat')['bootstrapAndroidStorageKeepLocal']>
     readonly clearVpnPortalClients: UnwrapRef<typeof import('./composables/backend')['clearVpnPortalClients']>
+    readonly closeActionConfirm: UnwrapRef<typeof import('./composables/c_global_sheets')['closeActionConfirm']>
     readonly collectNetworkInfo: UnwrapRef<typeof import('./composables/backend')['collectNetworkInfo']>
     readonly commandKeyFor: UnwrapRef<typeof import('./composables/c_pc_commands_api')['commandKeyFor']>
     readonly computed: UnwrapRef<typeof import('vue')['computed']>
@@ -283,6 +294,7 @@ declare module 'vue' {
     readonly getNetworkMetas: UnwrapRef<typeof import('./composables/backend')['getNetworkMetas']>
     readonly getServiceStatus: UnwrapRef<typeof import('./composables/backend')['getServiceStatus']>
     readonly getVpnPortalInfo: UnwrapRef<typeof import('./composables/backend')['getVpnPortalInfo']>
+    readonly growSheetTextarea: UnwrapRef<typeof import('./composables/c_global_sheets')['growSheetTextarea']>
     readonly h: UnwrapRef<typeof import('vue')['h']>
     readonly httpCancel: UnwrapRef<typeof import('./composables/backend')['httpCancel']>
     readonly httpGet: UnwrapRef<typeof import('./composables/backend')['httpGet']>
@@ -373,6 +385,7 @@ declare module 'vue' {
     readonly shallowReactive: UnwrapRef<typeof import('vue')['shallowReactive']>
     readonly shallowReadonly: UnwrapRef<typeof import('vue')['shallowReadonly']>
     readonly shallowRef: UnwrapRef<typeof import('vue')['shallowRef']>
+    readonly sheetScrollHost: UnwrapRef<typeof import('./composables/c_global_sheets')['sheetScrollHost']>
     readonly stopAgentTask: UnwrapRef<typeof import('./composables/c_pc_commands_api')['stopAgentTask']>
     readonly storeToRefs: UnwrapRef<typeof import('pinia')['storeToRefs']>
     readonly syncMobileVpnService: UnwrapRef<typeof import('./composables/mobile_vpn')['syncMobileVpnService']>
@@ -400,6 +413,7 @@ declare module 'vue' {
     readonly useTemplateRef: UnwrapRef<typeof import('vue')['useTemplateRef']>
     readonly useTray: UnwrapRef<typeof import('./composables/tray')['useTray']>
     readonly userSessions: UnwrapRef<typeof import('./composables/c_pc_sessions')['userSessions']>
+    readonly vSheetDrag: UnwrapRef<typeof import('./composables/c_global_sheets')['vSheetDrag']>
     readonly validateConfig: UnwrapRef<typeof import('./composables/backend')['validateConfig']>
     readonly watch: UnwrapRef<typeof import('vue')['watch']>
     readonly watchEffect: UnwrapRef<typeof import('vue')['watchEffect']>
