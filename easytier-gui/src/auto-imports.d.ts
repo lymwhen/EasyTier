@@ -6,9 +6,23 @@
 // biome-ignore lint: disable
 export {}
 declare global {
+  const ABOUT_APP_RELEASE_URL: typeof import('./composables/c_common_help_doc')['ABOUT_APP_RELEASE_URL']
+  const ABOUT_ASSISTANT_URL: typeof import('./composables/c_common_help_doc')['ABOUT_ASSISTANT_URL']
+  const ABOUT_DEPS_RELEASE_URL: typeof import('./composables/c_common_help_doc')['ABOUT_DEPS_RELEASE_URL']
+  const ABOUT_EASYTIER_SITE_URL: typeof import('./composables/c_common_help_doc')['ABOUT_EASYTIER_SITE_URL']
+  const ABOUT_EASYTIER_URL: typeof import('./composables/c_common_help_doc')['ABOUT_EASYTIER_URL']
+  const ABOUT_README_URL: typeof import('./composables/c_common_help_doc')['ABOUT_README_URL']
+  const ABOUT_THIS_URL: typeof import('./composables/c_common_help_doc')['ABOUT_THIS_URL']
+  const ABOUT_WOLPLUS_DEP_URL: typeof import('./composables/c_common_help_doc')['ABOUT_WOLPLUS_DEP_URL']
+  const ABOUT_WOLPLUS_URL: typeof import('./composables/c_common_help_doc')['ABOUT_WOLPLUS_URL']
   const EffectScope: typeof import('vue')['EffectScope']
+  const HELP_CFG_LUCI: typeof import('./composables/c_common_help_doc')['HELP_CFG_LUCI']
+  const HELP_CFG_WOL: typeof import('./composables/c_common_help_doc')['HELP_CFG_WOL']
+  const HELP_CMD_SAMPLES: typeof import('./composables/c_common_help_doc')['HELP_CMD_SAMPLES']
+  const HELP_DOC: typeof import('./composables/c_common_help_doc')['HELP_DOC']
   const MenuItemExit: typeof import('./composables/tray')['MenuItemExit']
   const MenuItemShow: typeof import('./composables/tray')['MenuItemShow']
+  const T: typeof import('./composables/c_common_i18n')['T']
   const WOL_FAILURE_GRACE: typeof import('./composables/c_pc_status')['WOL_FAILURE_GRACE']
   const WOL_LIVE_SESSION_STATES: typeof import('./composables/c_pc_sessions')['WOL_LIVE_SESSION_STATES']
   const WOL_SHUTDOWN_DEADLINE_MS: typeof import('./composables/c_pc_status')['WOL_SHUTDOWN_DEADLINE_MS']
@@ -139,6 +153,7 @@ declare global {
   const sessionUserMatches: typeof import('./composables/c_pc_sessions')['sessionUserMatches']
   const setActivePinia: typeof import('pinia')['setActivePinia']
   const setDeviceCommandsInToml: typeof import('./composables/c_pc_commands_api')['setDeviceCommandsInToml']
+  const setI18nLocale: typeof import('./composables/c_common_i18n')['setI18nLocale']
   const setLoggingLevel: typeof import('./composables/backend')['setLoggingLevel']
   const setMapStoreSuffix: typeof import('pinia')['setMapStoreSuffix']
   const setMobileVpnErrorHandler: typeof import('./composables/mobile_vpn')['setMobileVpnErrorHandler']
@@ -160,6 +175,8 @@ declare global {
   const toRefs: typeof import('vue')['toRefs']
   const toValue: typeof import('vue')['toValue']
   const triggerRef: typeof import('vue')['triggerRef']
+  const tt: typeof import('./composables/c_common_i18n')['tt']
+  const ttx: typeof import('./composables/c_common_i18n')['ttx']
   const unescapeTomlString: typeof import('./composables/c_pc_commands_api')['unescapeTomlString']
   const unref: typeof import('vue')['unref']
   const updateNetworkConfigState: typeof import('./composables/backend')['updateNetworkConfigState']
@@ -196,9 +213,23 @@ import { UnwrapRef } from 'vue'
 declare module 'vue' {
   interface GlobalComponents {}
   interface ComponentCustomProperties {
+    readonly ABOUT_APP_RELEASE_URL: UnwrapRef<typeof import('./composables/c_common_help_doc')['ABOUT_APP_RELEASE_URL']>
+    readonly ABOUT_ASSISTANT_URL: UnwrapRef<typeof import('./composables/c_common_help_doc')['ABOUT_ASSISTANT_URL']>
+    readonly ABOUT_DEPS_RELEASE_URL: UnwrapRef<typeof import('./composables/c_common_help_doc')['ABOUT_DEPS_RELEASE_URL']>
+    readonly ABOUT_EASYTIER_SITE_URL: UnwrapRef<typeof import('./composables/c_common_help_doc')['ABOUT_EASYTIER_SITE_URL']>
+    readonly ABOUT_EASYTIER_URL: UnwrapRef<typeof import('./composables/c_common_help_doc')['ABOUT_EASYTIER_URL']>
+    readonly ABOUT_README_URL: UnwrapRef<typeof import('./composables/c_common_help_doc')['ABOUT_README_URL']>
+    readonly ABOUT_THIS_URL: UnwrapRef<typeof import('./composables/c_common_help_doc')['ABOUT_THIS_URL']>
+    readonly ABOUT_WOLPLUS_DEP_URL: UnwrapRef<typeof import('./composables/c_common_help_doc')['ABOUT_WOLPLUS_DEP_URL']>
+    readonly ABOUT_WOLPLUS_URL: UnwrapRef<typeof import('./composables/c_common_help_doc')['ABOUT_WOLPLUS_URL']>
     readonly EffectScope: UnwrapRef<typeof import('vue')['EffectScope']>
+    readonly HELP_CFG_LUCI: UnwrapRef<typeof import('./composables/c_common_help_doc')['HELP_CFG_LUCI']>
+    readonly HELP_CFG_WOL: UnwrapRef<typeof import('./composables/c_common_help_doc')['HELP_CFG_WOL']>
+    readonly HELP_CMD_SAMPLES: UnwrapRef<typeof import('./composables/c_common_help_doc')['HELP_CMD_SAMPLES']>
+    readonly HELP_DOC: UnwrapRef<typeof import('./composables/c_common_help_doc')['HELP_DOC']>
     readonly MenuItemExit: UnwrapRef<typeof import('./composables/tray')['MenuItemExit']>
     readonly MenuItemShow: UnwrapRef<typeof import('./composables/tray')['MenuItemShow']>
+    readonly T: UnwrapRef<typeof import('./composables/c_common_i18n')['T']>
     readonly WOL_FAILURE_GRACE: UnwrapRef<typeof import('./composables/c_pc_status')['WOL_FAILURE_GRACE']>
     readonly WOL_LIVE_SESSION_STATES: UnwrapRef<typeof import('./composables/c_pc_sessions')['WOL_LIVE_SESSION_STATES']>
     readonly WOL_SHUTDOWN_DEADLINE_MS: UnwrapRef<typeof import('./composables/c_pc_status')['WOL_SHUTDOWN_DEADLINE_MS']>
@@ -329,6 +360,7 @@ declare module 'vue' {
     readonly sessionUserMatches: UnwrapRef<typeof import('./composables/c_pc_sessions')['sessionUserMatches']>
     readonly setActivePinia: UnwrapRef<typeof import('pinia')['setActivePinia']>
     readonly setDeviceCommandsInToml: UnwrapRef<typeof import('./composables/c_pc_commands_api')['setDeviceCommandsInToml']>
+    readonly setI18nLocale: UnwrapRef<typeof import('./composables/c_common_i18n')['setI18nLocale']>
     readonly setLoggingLevel: UnwrapRef<typeof import('./composables/backend')['setLoggingLevel']>
     readonly setMapStoreSuffix: UnwrapRef<typeof import('pinia')['setMapStoreSuffix']>
     readonly setMobileVpnErrorHandler: UnwrapRef<typeof import('./composables/mobile_vpn')['setMobileVpnErrorHandler']>
@@ -350,6 +382,8 @@ declare module 'vue' {
     readonly toRefs: UnwrapRef<typeof import('vue')['toRefs']>
     readonly toValue: UnwrapRef<typeof import('vue')['toValue']>
     readonly triggerRef: UnwrapRef<typeof import('vue')['triggerRef']>
+    readonly tt: UnwrapRef<typeof import('./composables/c_common_i18n')['tt']>
+    readonly ttx: UnwrapRef<typeof import('./composables/c_common_i18n')['ttx']>
     readonly unescapeTomlString: UnwrapRef<typeof import('./composables/c_pc_commands_api')['unescapeTomlString']>
     readonly unref: UnwrapRef<typeof import('vue')['unref']>
     readonly updateNetworkConfigState: UnwrapRef<typeof import('./composables/backend')['updateNetworkConfigState']>
