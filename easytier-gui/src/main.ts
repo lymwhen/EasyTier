@@ -10,6 +10,16 @@ import 'easytier-frontend-lib/style.css';
 import { ConfirmationService, DialogService, ToastService } from 'primevue';
 import '~/styles.css';
 
+async function loadPreferredLanguage() {
+  const fallback = navigator.language.toLowerCase().startsWith('zh') ? 'cn' : 'en'
+  try {
+    return await I18nUtils.loadLanguageAsync(I18nUtils.preferredLanguage())
+  }
+  catch {
+    return await I18nUtils.loadLanguageAsync(fallback)
+  }
+}
+
 
 if (import.meta.env.PROD) {
   document.addEventListener('keydown', (event) => {
@@ -31,7 +41,7 @@ if (import.meta.env.PROD) {
 }
 
 async function main() {
-  await I18nUtils.loadLanguageAsync(I18nUtils.preferredLanguage())
+  await loadPreferredLanguage()
 
   const app = createApp(App)
 

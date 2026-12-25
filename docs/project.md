@@ -49,7 +49,7 @@ Tauri v2 Android App，集成 EasyTier 组网与 WOL 电脑设备管理。
 
 | 文件 | 变更 | 必要性 |
 |------|------|--------|
-| `script/build-android-windows.ps1` | **[新增]** Windows 本地 Android 构建脚本：工具链校验、可选前端依赖构建、Vite/Cargo/Gradle 编排、dist→assets/frontend 同步、APK 内前端资源逐文件哈希校验与产物落盘 F:\tmp\apk；同步时清理历史遗留的 `assets/frontend.old.*`（每份约 2.6 MB 死重） | 必要 — 本地可复现构建 |
+| `script/build-android-windows.ps1` | **[新增]** Windows 本地 Android 构建脚本：工具链校验、可选前端依赖构建、Vite/Cargo/Gradle 编排、生成 `tauri.settings.gradle` 与 `app/tauri.build.gradle.kts`（含 `dialog`/`fs` Android 插件）、dist→assets/frontend 同步、APK 内前端资源逐文件哈希校验与产物落盘 F:\tmp\apk；同步时清理历史遗留的 `assets/frontend.old.*`（每份约 2.6 MB 死重） | 必要 — 本地可复现构建 |
 | `easytier-gui/package.json` | `dev`/`build` 保持定制精简命令，移除 frontend-lib 预构建与 `vue-tsc --noEmit`；新增 `@tauri-apps/plugin-opener` | 必要 — 保持定制构建流程/浏览器打开能力 |
 | `pnpm-workspace.yaml` | 保留 native build 白名单和依赖版本约束 | Fork 适配 — 保证本地/CI 安装一致 |
 | `pnpm-lock.yaml` | 依赖锁文件更新（因新增依赖变更） | 必要 — 附带产物 |

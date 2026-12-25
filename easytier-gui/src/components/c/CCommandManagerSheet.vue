@@ -126,7 +126,7 @@ import { cmdInputEl, commandManager, deleteManagerCommand, managerDevice, manage
 
         <label class="pc-field">
           <span>{{ locale === 'cn' ? '命令' : 'Command' }}</span>
-          <textarea ref="cmdInputEl" v-model="commandManager.command" rows="2" maxlength="300" class="mono" spellcheck="false" :placeholder="locale === 'cn' ? '例如：taskkill /f /im explorer.exe & start explorer.exe' : 'Example: ping -n 4 127.0.0.1'" />
+          <textarea ref="cmdInputEl" v-model="commandManager.command" rows="2" maxlength="2000" class="mono" spellcheck="false" :placeholder="locale === 'cn' ? '例如：taskkill /f /im explorer.exe & start explorer.exe' : 'Example: ping -n 4 127.0.0.1'" />
         </label>
       </div>
 

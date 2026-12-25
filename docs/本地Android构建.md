@@ -8,7 +8,7 @@ EasyTier Tauri v2 Android App 本地构建指南，覆盖 Ubuntu/WSL 与 Windows
 
 ## Windows 快速构建（当前机器推荐）
 
-Windows 构建不要复用 WSL 生成的 `tauri.settings.gradle`。该文件包含 Linux 绝对路径，会让 Gradle 报“Tauri 子工程没有 variant”。仓库脚本会从 `Cargo.lock` 自动解析版本并重新生成 Windows 路径。
+Windows 构建不要复用 WSL 生成的 `tauri.settings.gradle` / `app/tauri.build.gradle.kts`。这些文件包含 Linux 绝对路径或缺少 Android 插件依赖，会让 Gradle 报“Tauri 子工程没有 variant”或启动时找不到插件类。仓库脚本会从 `Cargo.lock` 自动解析版本并重新生成 Windows 路径与全部 Tauri Android 插件依赖（含 `dialog`/`fs`）。
 
 ```powershell
 cd D:\projects\projectsAlpha\EasyTier
@@ -19,7 +19,7 @@ cd D:\projects\projectsAlpha\EasyTier
 
 | 参数 | 用途 |
 |------|------|
-| `-ValidateOnly` | 只检查 JDK/SDK/NDK/Rust/MinGW、生成 Windows Gradle 设置，约 1 秒 |
+| `-ValidateOnly` | 只检查 JDK/SDK/NDK/Rust/MinGW、生成 Windows Gradle 设置与插件依赖，约 1 秒 |
 | `-InstallDeps` | 重新执行 Windows `pnpm install --frozen-lockfile` |
 | `-BuildFrontendDeps` | `tauri-plugin-vpnservice` 或 `frontend-lib` 改动时额外构建两个前置包 |
 | `-CleanAndroid` | Gradle 打包前执行 `:app:clean` |
@@ -354,7 +354,7 @@ cd D:\projects\projectsAlpha\EasyTier
 脚本内部按顺序执行：
 
 1. 校验 JDK 17、SDK/NDK、MinGW、protoc、libclang 和 Rust target。
-2. 根据 `Cargo.lock` 定位 Tauri/插件源码，重新生成 Windows `tauri.settings.gradle`。
+2. 根据 `Cargo.lock` 定位 Tauri/插件源码，重新生成 Windows `tauri.settings.gradle` 与 `app/tauri.build.gradle.kts`（含 `dialog`/`fs` Android 插件）。
 3. 构建 `easytier-gui/dist`。
 4. 使用 `stable-x86_64-pc-windows-gnu` 和 NDK 27 交叉编译 `libapp_lib.so`。
 5. 同步 `dist` 到 Android assets，同步 `.so` 到 `jniLibs`，清理三个旧 Native 中间目录。
