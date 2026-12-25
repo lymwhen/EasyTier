@@ -69,6 +69,13 @@ export default defineConfig(async () => ({
         },
       ],
       dts: 'src/auto-imports.d.ts',
+      // 预构建的 workspace 依赖不能参与自动导入扫描，避免其压缩后的
+      // 局部标识符（如 tt）与 GUI 自动导入名冲突导致 Rollup 重声明错误。
+      exclude: [
+        /[\\/]node_modules[\\/]/,
+        /[\\/]\.git[\\/]/,
+        /[\\/]easytier-web[\\/]frontend-lib[\\/]dist[\\/]/,
+      ],
       dirs: [
         'src/composables',
         'src/stores',
