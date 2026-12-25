@@ -12,9 +12,9 @@ Tauri v2 Android App，集成 EasyTier 组网与 WOL 电脑设备管理。
 
 ## 相对上游变更清单
 
-> 以下为 `HEAD` 相对 `upstream/releases/v2.7.1` 的全部文件级变更及必要性说明。
+> 以下为 `HEAD` 相对上游 tag `v2.7.2` 的全部文件级变更及必要性说明。
 > 每次对上游文件进行新增/修改后，**必须**同步更新此表格。
-> 当前跟进上游：`upstream/releases/v2.7.1`（`0d9c52b1`，tag `v2.7.1`）。
+> 当前跟进上游：tag `v2.7.2`（`2d5d1c9e`，来自 `upstream/main`；上游未提供 `releases/v2.7.2` 分支）。
 
 ### 核心功能变更（必要）
 
@@ -27,7 +27,7 @@ Tauri v2 Android App，集成 EasyTier 组网与 WOL 电脑设备管理。
 | `easytier-gui/src/composables/backend.ts` | ~~新增 httpGet/httpPost/tcpPing/luciProxy* IPC 封装~~ 结构调整 C 起**已还原上游原版**，fork 封装迁至 `composables/c_common_ipc.ts`（新增） | 必要 — 上游零差异 |
 | `easytier-gui/src/composables/event.ts` | `onSaveConfigs` 改为合并本地网络配置，避免覆盖用户配置；接入上游 `normalizeConfigSource`；v2.7.1 合并时叠加上游 android 早退守卫并保留上游新增 `VPN_SERVICE_CONFIG_CHANGED` 事件 | 必要 — 修复配置覆盖 |
 | `easytier-gui/src-tauri/src/lib.rs` | 结构调整 B 后仅存 +13 行钩子（mod 声明 ×2、opener 插件、generate_handler 限定名 ×8）；原 +1764 行实现迁至新增 `src-tauri/src/c_http_bridge.rs`、`c_luci_proxy.rs` | 必要 — 后端 HTTP/代理支持 |
-| `easytier-gui/src-tauri/Cargo.toml` | 新增 `reqwest(socks,stream)`/`hyper`/`http-body-util`/`hyper-util`/`bytes`/`futures-util` + `tauri-plugin-opener`/`tauri-plugin-positioner` 依赖 | 必要 — Rust 侧流式 HTTP 客户端 + 代理服务器 + 跨平台浏览器/托盘定位 |
+| `easytier-gui/src-tauri/Cargo.toml` | 保留 Fork 的 `reqwest(socks,stream)`/`hyper`/`http-body-util`/`hyper-util`/`bytes`/`futures-util` + `tauri-plugin-opener`/`tauri-plugin-positioner` 依赖；v2.7.2 跟进新增上游 `tauri-plugin-dialog`/`tauri-plugin-fs` 与 `easytier` `system-proxy` 特性 | 必要 — Rust 侧流式 HTTP 客户端 + 代理服务器 + 跨平台浏览器/托盘定位，并跟进上游 GUI 能力 |
 | `easytier-gui/index.html` | viewport 添加 `maximum-scale=1.0, user-scalable=no` | 必要 — 禁用 Android 双指缩放 |
 | `easytier-gui/src-tauri/tauri.conf.json` | 插件权限配置：`shell.open` scope、clipboard-manager 权限 | 必要 — 跨平台浏览器打开 + 剪贴板 |
 | `easytier-gui/src-tauri/capabilities/migrated.json` | 新增 `shell:allow-open`、`clipboard-manager:allow-read`、`clipboard-manager:allow-write` 权限 | 必要 — 插件能力声明 |
@@ -54,7 +54,7 @@ Tauri v2 Android App，集成 EasyTier 组网与 WOL 电脑设备管理。
 | `pnpm-workspace.yaml` | 保留 native build 白名单和依赖版本约束 | Fork 适配 — 保证本地/CI 安装一致 |
 | `pnpm-lock.yaml` | 依赖锁文件更新（因新增依赖变更） | 必要 — 附带产物 |
 | `Cargo.lock` | Rust 依赖锁更新（新增流式传输依赖 + kcp-sys rev） | 必要 — 附带产物 |
-| `easytier-gui/src/auto-imports.d.ts` | **[自动生成]** unplugin-auto-import 更新 | 附带 — 新增 IPC 函数自动导入声明 |
+| `easytier-gui/src/auto-imports.d.ts` | **[自动生成]** unplugin-auto-import 更新；保留 Fork IPC/配置函数声明并跟进上游 `importDerpMap` | 附带 — 自动导入声明与上游同步 |
 | `easytier-gui/src/typed-router.d.ts` | **[自动生成]** 新增 `/home` 路由声明 | 附带 — 新增页面自动路由注册 |
 | `.gitignore` | 新增 Tauri Android 构建产物、`.claude/`、`.mimocode/` 忽略规则 | 必要 — 忽略本地构建/工具产物 |
 
@@ -81,7 +81,7 @@ Tauri v2 Android App，集成 EasyTier 组网与 WOL 电脑设备管理。
 
 ### 已同步至上游（无差异）
 
-以下文件此前与上游存在差异，已在 `16b7d7e` 合并 `upstream/main` 及 v2.7.1 合并后归零：
+以下文件此前与上游存在差异，已在 `16b7d7e` 合并 `upstream/main` 及 v2.7.1/v2.7.2 合并后归零：
 
 | 文件 | 说明 |
 |------|------|
@@ -919,7 +919,7 @@ Glassmorphism + Material You 混合风格，自定义 CSS 变量体系。
 ```
 第一行: [头像] [名称 · IPv4]                  [延迟]
 第二行:        [流量]              [P2P] [TCP] [NAT]
-展开:          [版本]                         [v2.7.1]
+展开:          [版本]                         [v2.7.2]
 ```
 
 - 左侧图标桌面/移动均为 `40px` 圆角头像；网络设备使用路由器图标，服务器使用服务器图标
@@ -927,7 +927,7 @@ Glassmorphism + Material You 混合风格，自定义 CSS 变量体系。
 - 网络设备 IPv4 紧随第一行名称，中间用 `·` 分隔（小圆点两侧间距 4px）；名称保持 `15px / 500`、IP 保持 `12px` 次要色，横向空间不足时仅缩略名称（ellipsis）；第二行只显示上下行流量，与右侧标签同行垂直居中，布局与服务器列表项一致
 - 除 `40px` 图标外，组网列表项字号整体小于 n3 默认稿：名称 `15px`、延迟/行内 IP `12px`、流量与标签 `11px`，流量使用粗体
 - 右侧：P2P/Relay、协议摘要、NAT 标签按 n3 chip 样式展示；协议过长时压缩，窄屏不覆盖左侧流量
-- 版本号只在展开区显示，格式为 `v2.7.1`（小写 v 前缀）
+- 版本号只在展开区显示，格式为 `v2.7.2`（小写 v 前缀）
 - 协议摘要提取公共前缀：空间足够时 `TXT-TCP, TXT-UDP` → `TXT:TCP/UDP`；右侧空间不足时压缩为 `TXT:2` / `TXT:3`
 - 卡片无 hover；点击整卡或聚焦后按 Enter/Space 展开
 - 展开区只显示版本号，不显示协议全文

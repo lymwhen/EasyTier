@@ -239,6 +239,7 @@ declare global {
   const httpGet: typeof import('./composables/c_common_ipc')['httpGet']
   const httpPost: typeof import('./composables/c_common_ipc')['httpPost']
   const httpRequest: typeof import('./composables/c_common_ipc')['httpRequest']
+  const importDerpMap: typeof import('./composables/backend')['importDerpMap']
   const importFromClipboard: typeof import('./composables/c_pc_devices')['importFromClipboard']
   const importPendingData: typeof import('./composables/c_global_config_io')['importPendingData']
   const importText: typeof import('./composables/c_global_config_io')['importText']
@@ -843,6 +844,7 @@ declare module 'vue' {
     readonly httpGet: UnwrapRef<typeof import('./composables/c_common_ipc')['httpGet']>
     readonly httpPost: UnwrapRef<typeof import('./composables/c_common_ipc')['httpPost']>
     readonly httpRequest: UnwrapRef<typeof import('./composables/c_common_ipc')['httpRequest']>
+    readonly importDerpMap: UnwrapRef<typeof import('./composables/backend')['importDerpMap']>
     readonly importFromClipboard: UnwrapRef<typeof import('./composables/c_pc_devices')['importFromClipboard']>
     readonly importPendingData: UnwrapRef<typeof import('./composables/c_global_config_io')['importPendingData']>
     readonly importText: UnwrapRef<typeof import('./composables/c_global_config_io')['importText']>
