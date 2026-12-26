@@ -63,9 +63,13 @@ Tauri v2 Android App，集成 EasyTier 组网与 WOL 电脑设备管理。
 
 | 文件 | 变更 | 必要性 |
 |------|------|--------|
-| `.github/workflows/release-tag.yml` | **[新增]** 全平台构建 + GitHub Release 自动发布（455行） | 必要 — CI 全平台构建 |
+| `.github/workflows/release-tag.yml` | **[新增]** 双平台构建 + GitHub Release 自动发布；矩阵仅保留 Windows x86_64 Core/GUI 与 Android aarch64 APK，移除 Magisk job | 必要 — CI 平台收敛 |
+| `.github/workflows/core.yml` | 检查与完整构建矩阵仅保留 Windows x86_64；移除 Magisk 构建及依赖 | 必要 — CI 平台收敛 |
+| `.github/workflows/gui.yml` | 检查与桌面构建仅保留 Windows x86_64 | 必要 — CI 平台收敛 |
+| `.github/workflows/mobile.yml` | Android 矩阵仅保留 aarch64 | 必要 — CI 平台收敛 |
+| `.github/workflows/ohos.yml` | 保留上游文件以降低合并冲突，但 `pre_job` / `ohos` job 设为 `if: false`，不再构建 OHOS | 必要 — CI 平台收敛 |
 | `.github/actions/prepare-pnpm/action.yml` | 固定使用 `pnpm -r install --frozen-lockfile` | Fork 适配 — CI 可复现安装 |
-| `.github/workflows/docker.yml` | Docker 镜像标签通用化为 `${{ github.repository_owner }}` | Fork 适配 |
+| `.github/workflows/docker.yml` | Docker 镜像标签通用化为 `${{ github.repository_owner }}`；构建 job 设为 `if: false`，不再构建多架构 Linux 镜像 | Fork 适配 — CI 平台收敛 |
 
 ### 文档/资源
 
@@ -150,16 +154,16 @@ Tauri v2 Android App，集成 EasyTier 组网与 WOL 电脑设备管理。
 <tr><td>VPN 路由配置 — <code>mobile_vpn.ts</code> 设置 <code>disallowedApplications</code> 将 App 自身排除出 VPN 避免路由死循环；配置 <code>routes</code> 将虚拟网段路由至 TUN</td><td>Android</td></tr>
 <tr><td><code>AndroidManifest.xml</code> 添加 <code>usesCleartextTraffic="true"</code> 允许 HTTP 明文请求（访问局域网路由器 CGI 和 PC Agent）</td><td>Android</td></tr>
 <tr><td>文本选择上下文菜单 — 上游 <code>main.ts</code> 中 <code>contextmenu</code> 事件 <code>preventDefault()</code> 拦截了所有长按/右键菜单；修改为仅对非 INPUT/TEXTAREA 元素拦截，输入框保留系统菜单，桌面端普通页面右键仍被阻止</td><td>Android</td></tr>
-<tr><td>APK 四架构构建 — aarch64 / armv7 / i686 / x86_64</td><td>Android</td></tr>
-<tr><td rowspan="4"><b>CI / 构建</b></td><td>Tag 推送自动触发全平台构建 + GitHub Release Draft — <code>release-tag.yml</code> (455 行)，矩阵含 Core CLI ×16、GUI 桌面 ×7、Android APK ×4、Magisk 模块</td><td>全平台（CI 产物）</td></tr>
-<tr><td>CI 兼容适配 — <code>prepare-pnpm</code> 使用 frozen lockfile、GUI/Mobile 仅构建 <code>easytier-gui...</code> 依赖闭包、Android cmdline-tools 使用稳定构建号、macOS 签名凭据缺失时回退未签名构建、<code>docker.yml</code> 仓库名通用化</td><td>Linux CI Runner</td></tr>
-<tr><td>Rust 代码 CI 合规 — <code>lib.rs</code> 通过 <code>cargo fmt</code> 格式检查 + <code>cargo clippy -D warnings</code>，确保上游 OHOS / Test workflow 通过</td><td>Linux CI Runner</td></tr>
+<tr><td>APK 构建收敛为 aarch64</td><td>Android</td></tr>
+<tr><td rowspan="4"><b>CI / 构建</b></td><td>Tag 推送自动触发双平台构建 + GitHub Release — <code>release-tag.yml</code>，矩阵仅含 Windows x86_64 Core CLI / GUI 与 Android aarch64 APK</td><td>Windows / Android（CI 产物）</td></tr>
+<tr><td>CI 兼容适配 — <code>prepare-pnpm</code> 使用 frozen lockfile、GUI/Mobile 仅构建 <code>easytier-gui...</code> 依赖闭包、Android cmdline-tools 使用稳定构建号、<code>docker.yml</code> 仓库名通用化并禁用多架构镜像构建、<code>ohos.yml</code> 保留文件但禁用构建</td><td>Windows / Android CI</td></tr>
+<tr><td>Rust 代码 CI 合规 — <code>lib.rs</code> 通过 <code>cargo fmt</code> 格式检查 + <code>cargo clippy -D warnings</code>，确保 Test workflow 通过；OHOS workflow 保留但禁用构建</td><td>Windows / Android CI</td></tr>
 <tr><td>Cargo 环境隔离 — CC/AR/BINDGEN/PROTOC/LIBCLANG_PATH/GIT_CEILING_DIRECTORIES 由 <code>/mnt/d/tools/EasyTierLinux/env.sh</code> 注入，不写入 <code>.cargo/config.toml</code>，避免宿主机路径污染 CI</td><td>本地开发（Ubuntu / WSL）</td></tr>
-<tr><td rowspan="2"><b>跨平台 GUI</b></td><td>桌面安装包构建 — Linux（deb/rpm/AppImage，x86_64 + aarch64）、macOS（dmg，x86_64 + aarch64）、Windows（nsis installer，x86_64 + i686 + aarch64）</td><td>Windows / macOS / Linux</td></tr>
-<tr><td>Desktop GUI 基于 Tauri v2 — 内嵌 easytier-core，Core 模式直连（无需 easytier-web），TOML 配置文件驱动</td><td>Windows / macOS / Linux</td></tr>
+<tr><td rowspan="2"><b>跨平台 GUI</b></td><td>当前 CI 桌面安装包仅构建 Windows x86_64 nsis installer；Linux/macOS 构建矩阵已移除</td><td>Windows（当前 CI）</td></tr>
+<tr><td>Desktop GUI 基于 Tauri v2 — 内嵌 easytier-core，Core 模式直连（无需 easytier-web），TOML 配置文件驱动；代码保持跨平台，当前 CI 仅输出 Windows x86_64</td><td>Windows（当前 CI）/ 代码跨平台</td></tr>
 </table>
 
-> **平台说明**："全平台"指 Windows / macOS / Linux 桌面端 + Android 移动端均支持。标记为特定平台的项仅在对应平台上生效。
+> **平台说明**：当前 CI / Release 仅输出 Android aarch64 与 Windows x86_64；代码层仍尽量保持跨平台，标记为特定平台的项仅在对应平台上生效。
 
 ## 系统架构
 
@@ -1212,7 +1216,7 @@ ETGC:2:<deflate压缩后的Base64URL编码>
 ## 构建流程
 
 - **本地 Android 构建** — 详见 [本地Android构建.md](本地Android构建.md)
-- **CI 全平台构建** — 详见 [CI全平台构建.md](CI全平台构建.md)
+- **CI 双平台构建** — 详见 [CI全平台构建.md](CI全平台构建.md)
 
 Windows 本地 arm64 APK 快速构建：
 

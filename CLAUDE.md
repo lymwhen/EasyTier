@@ -76,7 +76,7 @@ All project documentation is in `docs/` directory:
 |------|------|
 | `docs/project.md` | 项目详细架构：功能清单、系统架构、产品设计、UI设计、重难点方案、配置规范 |
 | `docs/本地Android构建.md` | 本地 Windows Android 构建：三步流程、.cargo/config.toml、指纹稳定性 |
-| `docs/CI全平台构建.md` | CI 全平台构建：Tag 推送触发、构建矩阵、Release Draft 发布 |
+| `docs/CI全平台构建.md` | CI 双平台构建：Tag 推送触发、Android aarch64 / Windows x86_64 构建矩阵、Release 发布 |
 | `docs/电脑性能监测功能.md` | PC 硬件性能监控：wol-agent API、前端图表渲染、Agent 部署指南 |
 | `docs/远程GUI启动.md` | 远程启动带 UI 程序的方案：`INTERACTIVE` 会话投递（现行）与已过时的计划任务路线存档、脚本、环境实测 |
 | `docs/图标制作与替换.md` | App 图标制作规范（发给制图 agent）与 SVG 换装处理流程（tauri icon / 自适应图标 / icon.rgba） |
@@ -109,7 +109,7 @@ All project documentation is in `docs/` directory:
 
 本地 Android 构建详见 [docs/本地Android构建.md](docs/本地Android构建.md)，本地构建 Android APK 时，必须严格按照此文档进行。
 - **本机（Windows）无 MSVC / VS Build Tools / gcc / Windows SDK**：禁止直接 `cargo check` / `cargo build`（含宿主机形式）验证 Rust，改动后的 Rust 编译验证唯一入口是 `script/build-android-windows.ps1`（流程与验收标准见 [docs/本地Android构建.md](docs/本地Android构建.md)）；严禁伪造 `wintun.dll`、`Packet.dll` 等打包资源或改动构建配置来绕过构建检查。
-CI 全平台构建详见 [docs/CI全平台构建.md](docs/CI全平台构建.md)。
+CI 双平台构建详见 [docs/CI全平台构建.md](docs/CI全平台构建.md)。
 图标更换详见 [docs/图标制作与替换.md](docs/图标制作与替换.md)：制作规范在该文档第一节（可直接发给制图 agent），拿到 SVG 后按第二节流程处理。
 
 ## Key Architecture Decisions
@@ -271,9 +271,9 @@ git push origin v2.6.4-c6 --force
 
 ### GitHub Release
 
-- **由 CI 自动发布**：`release-tag.yml` 在 tag push 时触发全平台构建并管理 Release
-  （Android APK ×4 架构、桌面 deb/rpm/AppImage/dmg/setup.exe、CLI 压缩包、Magisk、Web Dashboard）。
-  典型耗时 1–2 小时；用户未明确要求时不持续跟踪 Actions 结果。
+- **由 CI 自动发布**：`release-tag.yml` 在 tag push 时触发双平台构建并管理 Release
+  （Android aarch64 APK、Windows x86_64 桌面安装包与 CLI 压缩包、Web Dashboard）。
+  用户未明确要求时不持续跟踪 Actions 结果。
 - **Release 正文与 Tag Message 同源**：同一份"总—分"文案，覆盖上一个 Tag 至今的变更，
   便于在 Release 页面直接阅读；事后修正正文用 `gh release edit <tag> --notes-file <文件>`。
 
@@ -304,8 +304,8 @@ git push origin vX.Y.Z-cN
 想要 c3 那种分类精修日志，必须走标准流程。
 
 **失败自动重试**：`release-tag-retry.yml` 在 Release (Tag) 失败或被取消时自动重跑失败 job，
-最多 2 次（针对托管 macOS runner 容量不足导致的 "The job was not acquired by Runner of type
-hosted" 平台取消，如 v2.7.1-c4）；仍失败时人工 Re-run failed jobs。
+最多 2 次（针对托管 runner 容量不足导致的 "The job was not acquired by Runner of type
+hosted" 平台取消）；仍失败时人工 Re-run failed jobs。
 - **资产命名保持稳定**（如 `app-arm64-release.apk`），文档与 App 内下载入口只引用固定名字，
   不要把带时间戳的临时产物名写进长期文档
 - **不覆盖已发布资产**：已分享出去的 Release 默认不替换资产或改名；确需修正时新建 Tag 发布，

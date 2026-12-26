@@ -1,6 +1,6 @@
-# CI 全平台构建
+# CI 双平台构建
 
-> **状态**：全部通过 ✅（最后验证：v2.6.4-c1, 2026-05-30）
+> **当前策略**：CI / Release 仅构建 **Android aarch64** 与 **Windows x86_64**。
 >
 > 本仓库 fork 自 [EasyTier/EasyTier](https://github.com/EasyTier/EasyTier)，CI 配置力求最小化对上游文件的改动，确保易于跟随上游更新。
 
@@ -8,42 +8,40 @@
 
 ## 一、改动清单（vs 上游）
 
-基于上游 commit `8902cf1`，共 **6 个文件** 有改动：
+相对上游的主要改动如下；平台矩阵按 Fork 策略收敛为 Android aarch64 与 Windows x86_64：
 
-### 1.1 `.github/actions/prepare-pnpm/action.yml` — 解除 lockfile 冻结
+### 1.1 `.github/actions/prepare-pnpm/action.yml` — 固定 lockfile 安装
 
 | 项目 | 内容 |
 |------|------|
-| **改动** | `pnpm -r install` → `pnpm -r install --no-frozen-lockfile` |
+| **改动** | `pnpm -r install` → `pnpm -r install --frozen-lockfile` |
 | **行数** | 1 行 |
 | **必要性** | ⚠️ 必须 |
 
-**原因**：上游 lockfile 包含 `pnpm.overrides`（在 `package.json` 中），CI 使用的 pnpm v10 已废弃此字段。`pnpm install`（默认 `--frozen-lockfile`）在 lockfile 与 overrides 不匹配时直接失败。添加 `--no-frozen-lockfile` 允许 pnpm 自动修正 lockfile。
+**原因**：显式使用 `--frozen-lockfile`，确保 CI 安装严格跟随 `pnpm-lock.yaml`，避免依赖解析漂移。
 
-**上游合并影响**：上游 PR 修复 overrides 后可还原此行。
+**上游合并影响**：合并上游时确认 lockfile 与 `package.json` 一致；若上游安装命令已等价，可跟随上游。
 
 ---
 
-### 1.2 `.github/workflows/docker.yml` — 仓库/镜像名替换
+### 1.2 `.github/workflows/docker.yml` — 仓库/镜像名替换并禁用构建
 
 | 项目 | 内容 |
 |------|------|
-| **改动** | 上游硬编码 → `${{ github.repository }}` / `lymwhen` / `${{ github.repository_owner }}` |
-| **行数** | 16 行 |
-| **必要性** | ⚠️ 必须 |
+| **改动** | 上游硬编码 → `${{ github.repository }}` / `lymwhen` / `${{ github.repository_owner }}`；`docker` job 设为 `if: false` |
+| **必要性** | ⚠️ 必须 — 当前平台策略不构建多架构 Linux 镜像 |
 
 **原因**：上游写死 `EasyTier/EasyTier`、`KKRainbow`、`easytier/easytier`。本仓库 fork 后 org/repo 不同，不替换将操作错误的仓库/镜像。
 
-**上游合并影响**：每次上游更新此文件都需重新替换。用 `${{ github.repository }}` 和 `${{ github.repository_owner }}` 已做到最大通用性，通常不会冲突。
+**上游合并影响**：每次上游更新此文件都需重新替换。用 `${{ github.repository }}` 和 `${{ github.repository_owner }}` 已做到最大通用性，通常不会冲突；合并后需重新确认 `docker` job 的 `if: false` 仍保留。
 
 ---
 
-### 1.3 `.github/workflows/release-tag.yml` — 全平台构建 + Release（新增）
+### 1.3 `.github/workflows/release-tag.yml` — 双平台构建 + Release（新增）
 
 | 项目 | 内容 |
 |------|------|
-| **改动** | **新增文件**，tag-push 自动触发全平台构建并创建 GitHub Release（自动发布，非 Draft；可先建 Release 预写更新日志，CI 只挂资产） |
-| **行数** | 456 行 |
+| **改动** | **新增文件**，tag-push 自动触发 Android aarch64 / Windows x86_64 构建并创建 GitHub Release（自动发布，非 Draft；可先建 Release 预写更新日志，CI 只挂资产） |
 | **必要性** | ⚠️ 核心交付物 |
 
 **原因**：上游只有分支 CI（core/gui/mobile/test 等）和手动触发的 docker。没有 tag 自动发布机制。本文件实现：
@@ -51,18 +49,18 @@
 ```
 push tag v*
   ├── build-web           → Dashboard 前端
-  ├── build-core (×16)    → CLI 二进制（linux/win/mac/freebsd/mips/loongarch/riscv64/arm）
-  ├── build-gui (×7)      → 桌面安装包（deb/rpm/AppImage/dmg/nsis）
-  ├── build-mobile (×4)   → Android APK（aarch64/armv7/i686/x86_64）
-  ├── build-magisk         → Magisk 模块
-  └── release              → 收集产物 → 创建/复用 Release → 上传资产（自动发布，非 Draft）
+  ├── build-core (×1)     → Windows x86_64 CLI 二进制
+  ├── build-gui  (×1)     → Windows x86_64 nsis installer
+  ├── build-mobile (×1)   → Android aarch64 APK
+  └── release             → 收集产物 → 创建/复用 Release → 上传资产（自动发布，非 Draft）
 ```
 
-**上游合并影响**：此文件是新增的，上游不会有同名文件冲突。上游新增 CI 特性时可选择性合并。
+**上游合并影响**：此文件是新增的，上游不会有同名文件冲突。上游新增 CI 特性时可选择性合并，但必须保持双平台矩阵。
 
 另有新增文件 `release-tag-retry.yml`：`Release (Tag)` 失败或被取消时自动重跑失败 job（最多 2 次），
-应对托管 macOS runner 容量抖动。nightly 系列 workflow（nightly / nightly-release / nightly-retry）
-已于 2026-12 在 Actions 设置中**禁用**（未删除文件，避免跟进上游时产生合并冲突）。
+应对托管 runner 容量抖动。`ohos.yml` 保留上游文件但构建 job 已设为 `if: false`；
+nightly 系列 workflow（nightly / nightly-release / nightly-retry）已于 2026-12 在 Actions 设置中**禁用**
+（未删除文件，避免跟进上游时产生合并冲突）。
 
 ---
 
@@ -128,81 +126,53 @@ push tag v*
 push tag v*
   ├── release-tag.yml ← 本仓库新增
   │     ├── build-web
-  │     ├── build-core (×16, depends: build-web)
-  │     ├── build-gui  (×7,  depends: build-web)
-  │     ├── build-mobile (×4)
-  │     ├── build-magisk (depends: build-core)
+  │     ├── build-core (×1, Windows x86_64, depends: build-web)
+  │     ├── build-gui  (×1, Windows x86_64, depends: build-web)
+  │     ├── build-mobile (×1, Android aarch64)
   │     └── release (depends: all above)
   │
-  ├── ohos.yml ← 上游，tag 触发
-  │     ├── cargo_fmt_check
-  │     └── build-ohos
+  ├── ohos.yml ← 上游文件保留，但构建 job 已禁用
   │
   └── (mobile.yml / gui.yml / core.yml / test.yml) ← 上游，仅 branch push 触发
 ```
 
-> **注意**：`mobile.yml`、`gui.yml`、`core.yml` 仅响应 branch push（`develop/main/releases/**`），**不响应 tag push**。因此 tag 触发时只有 `release-tag.yml` + `ohos.yml` 运行（test.yml 仅响应 branch push，不响应 tag）。
+> **注意**：`mobile.yml`、`gui.yml`、`core.yml` 仅响应 branch push（`develop/main/releases/**`），**不响应 tag push**。因此 tag 触发时主要运行 `release-tag.yml`；`ohos.yml` 虽仍会被触发，但 job 为 `if: false`，不会申请 runner。
 
 ### 2.2 release-tag.yml 构建矩阵详情
 
-#### Core CLI (build-core) — 16 个目标
-
-| 目标 | Runner | 备注 |
-|------|--------|------|
-| `x86_64-unknown-linux-musl` | ubuntu-24.04 | |
-| `aarch64-unknown-linux-musl` | ubuntu-24.04-arm | |
-| `riscv64gc-unknown-linux-musl` | ubuntu-24.04 | |
-| `loongarch64-unknown-linux-musl` | ubuntu-24.04 | |
-| `armv7-unknown-linux-musleabihf` | ubuntu-24.04 | |
-| `armv7-unknown-linux-musleabi` | ubuntu-24.04 | |
-| `arm-unknown-linux-musleabihf` | ubuntu-24.04 | |
-| `arm-unknown-linux-musleabi` | ubuntu-24.04 | |
-| `mips-unknown-linux-musl` | ubuntu-24.04 | nightly, `-Z build-std` |
-| `mipsel-unknown-linux-musl` | ubuntu-24.04 | nightly, `-Z build-std` |
-| `x86_64-unknown-freebsd` | ubuntu-24.04 | FreeBSD 13.2 |
-| `x86_64-apple-darwin` | macos-latest | |
-| `aarch64-apple-darwin` | macos-latest | |
-| `x86_64-pc-windows-msvc` | windows-latest | |
-| `i686-pc-windows-msvc` | windows-latest | |
-| `aarch64-pc-windows-msvc` | windows-11-arm | |
-
-#### Desktop GUI (build-gui) — 7 个目标
+#### Core CLI (build-core) — 1 个目标
 
 | 目标 | Runner | 产物 |
 |------|--------|------|
-| `x86_64-unknown-linux-gnu` | ubuntu-24.04 | deb + rpm + AppImage |
-| `aarch64-unknown-linux-gnu` | ubuntu-24.04-arm | deb + rpm + AppImage |
-| `x86_64-apple-darwin` | macos-latest | dmg |
-| `aarch64-apple-darwin` | macos-latest | dmg |
+| `x86_64-pc-windows-msvc` | windows-latest | CLI 二进制压缩包 |
+
+#### Desktop GUI (build-gui) — 1 个目标
+
+| 目标 | Runner | 产物 |
+|------|--------|------|
 | `x86_64-pc-windows-msvc` | windows-latest | nsis installer (.exe) |
-| `i686-pc-windows-msvc` | windows-latest | nsis installer (.exe) |
-| `aarch64-pc-windows-msvc` | windows-11-arm | nsis installer (.exe) |
 
-#### Android (build-mobile) — 4 个架构
+#### Android (build-mobile) — 1 个架构
 
-| 目标 | ARCH |
-|------|------|
-| `aarch64-linux-android` | aarch64 |
-| `armv7-linux-androideabi` | armv7 |
-| `i686-linux-android` | i686 |
-| `x86_64-linux-android` | x86_64 |
+| 目标 | ARCH | 产物 |
+|------|------|------|
+| `aarch64-linux-android` | aarch64 | APK |
 
 ### 2.3 关键依赖项
 
 | 依赖 | 用途 |
 |------|------|
-| **cargo-zigbuild** | 非标准 Linux 目标（riscv64/loongarch/arm/freebsd）的交叉编译 |
-| **Zig 0.16.0** | cargo-zigbuild 的底层编译器 |
-| **UPX 4.2.4** | Linux 二进制压缩（loongarch/freebsd 除外） |
 | **protoc** | prost-wkt-types build.rs |
-| **tauri-apps/tauri-action@v0** | GUI 桌面安装包打包 |
-| **Android SDK 34 + NDK 26** | Android APK 构建 |
+| **tauri-apps/tauri-action@v0** | Windows GUI 桌面安装包打包 |
+| **Android SDK 34 + NDK 26** | Android aarch64 APK 构建 |
+
+> Workflow 中仍保留部分面向已移除目标的条件分支（如 Zig、UPX、macOS 签名），用于降低上游合并冲突；当前矩阵不会执行这些分支。
 
 ---
 
 ## 三、CI 构建问题排障
 
-### 3.1 OHOS — `cargo_fmt_check` 格式检查失败
+### 3.1 OHOS — `cargo_fmt_check` 格式检查失败（历史排障，当前已禁用构建）
 
 **Workflow**: EasyTier OHOS  
 **Job**: `cargo_fmt_check`  
@@ -214,7 +184,7 @@ push tag v*
 ##[error]Process completed with exit code 1.
 ```
 
-**根因**: OHOS workflow 运行 `cargo fmt --all -- --check`（working-directory 为 `easytier-contrib/easytier-ohrs`），检查整个 workspace 的 Rust 格式。`easytier-gui/src-tauri/src/lib.rs` 中我们的自定义代码（长链式调用、import 顺序）不符合 rustfmt 规范。
+**根因**: 历史 OHOS workflow 运行 `cargo fmt --all -- --check`（working-directory 为 `easytier-contrib/easytier-ohrs`），检查整个 workspace 的 Rust 格式。当前 `ohos.yml` 的构建 job 已设为 `if: false`，不会再触发该检查。`easytier-gui/src-tauri/src/lib.rs` 中我们的自定义代码（长链式调用、import 顺序）不符合 rustfmt 规范。
 
 **解决**: `cargo fmt -- easytier-gui/src-tauri/src/lib.rs`，格式化后提交。
 
@@ -262,10 +232,12 @@ error: could not compile `easytier-gui` (lib) due to 6 previous errors
 
 ---
 
-### 3.3 Test + OHOS — let-chain `&&` 格式问题
+### 3.3 Test（历史含 OHOS）— let-chain `&&` 格式问题
 
-**Workflow**: EasyTier Test + EasyTier OHOS  
-**Job**: `Check formatting` / `cargo_fmt_check`  
+**Workflow**: EasyTier Test（历史含 EasyTier OHOS）
+
+**Job**: `Check formatting` / `cargo_fmt_check`
+
 **现象**:
 ```
 ##[warning]Diff in .../lib.rs:701:
@@ -282,16 +254,16 @@ error: could not compile `easytier-gui` (lib) due to 6 previous errors
 
 **解决**: 重新运行 `cargo fmt -- easytier-gui/src-tauri/src/lib.rs`。
 
-**教训**: 手动编辑 Rust 代码后务必 `cargo fmt`，否则 OHOS / Test workflow 的格式检查会失败。
+**教训**: 手动编辑 Rust 代码后务必 `cargo fmt`，否则 Test workflow 的格式检查会失败；OHOS workflow 当前已禁用构建。
 
 ---
 
-### 3.4 Android CI — `--no-frozen-lockfile` 必要性
+### 3.4 Android CI — `--frozen-lockfile` 安装约束
 
 **Workflow**: EasyTier Mobile (上游，分支 CI) + release-tag (新增，tag CI)  
-**问题**: 不修改 prepare-pnpm 则 pnpm install 直接失败。
+**约束**: prepare-pnpm 必须使用与锁文件一致的 frozen 安装，避免 CI 与本地依赖解析不一致。
 
-**根因**: 见 [1.1 节](#11-githubactionsprepare-pnpmactionyml--解除-lockfile-冻结)。
+**说明**: 见 [1.1 节](#11-githubactionsprepare-pnpmactionyml--固定-lockfile-安装)。
 
 ---
 
@@ -316,10 +288,12 @@ error: could not compile `easytier-gui` (lib) due to 6 previous errors
 
 | 优先级 | 文件 | 策略 |
 |--------|------|------|
-| 🔴 高 | `release-tag.yml` | 新增文件，上游无冲突。合并上游新 CI 特性时手动挑选 |
+| 🔴 高 | `release-tag.yml` | 新增文件，上游无冲突。合并上游新 CI 特性时手动挑选，并保持双平台矩阵 |
+| 🔴 高 | `core.yml` / `gui.yml` / `mobile.yml` | 上游矩阵可能恢复多平台；合并后必须重新收敛为 Windows x86_64 / Android aarch64 |
+| 🔴 高 | `ohos.yml` | 合并后确认 `pre_job` 与 `ohos` job 仍为 `if: false` |
 | 🟡 中 | `lib.rs` | 我们修改最多的文件。合并上游后必须 `cargo fmt` + `cargo clippy --fix` |
 | 🟡 中 | `prepare-pnpm/action.yml` | 1 行改动。如上游修复 overrides 问题，直接还原 |
-| 🟢 低 | `docker.yml` | `${{ github.repository_owner }}` 已通用化，通常无冲突 |
+| 🟡 中 | `docker.yml` | 确认仓库名通用化保留，且 `docker` job 仍为 `if: false` |
 | 🟢 低 | `package.json` | 1 行改动。修复 TS 错误后还原 |
 | 🟢 低 | `BuildTask.kt` | 已还原为上游版本，正常跟随 |
 
@@ -342,7 +316,7 @@ cd easytier-gui && pnpm vite build && cd src-tauri && cargo check
 
 # 5. Tag CI 验证（完整）
 git tag vX.Y.Z-rc1 && git push origin vX.Y.Z-rc1
-# 等待 OHOS + Test workflow 通过
+# 等待 Release (Tag) 与相关分支 CI 通过
 # 清理: git push --delete origin vX.Y.Z-rc1 && git tag -d vX.Y.Z-rc1
 ```
 
@@ -371,23 +345,13 @@ gh release create vX.Y.Z-cN --title vX.Y.Z-cN --notes-file 更新日志.md
 git tag -a vX.Y.Z-cN -F tag_msg.txt
 git push origin vX.Y.Z-cN
 
-# CI（Release (Tag)）自动构建全平台并挂载资产；失败/被取消时 release-tag-retry 自动重跑（≤2 次）。
+# CI（Release (Tag)）自动构建 Android aarch64 / Windows x86_64 并挂载资产；失败/被取消时 release-tag-retry 自动重跑（≤2 次）。
 # 若直接推 tag，CI 用提交列表生成兜底日志；规范详见 CLAUDE.md「发布流程（规范）」
-```
-# 确保代码已推送
-git push origin main
-
-# 打正式 tag
-git tag v2.6.4-c1
-git push origin v2.6.4-c1
-
-# 等待 CI 完成 → GitHub Releases → 审核 Draft → Publish
 ```
 
 ### 测试 CI（预发布 tag）
 
 ```bash
-# 使用 rc 后缀避免触发 ohos.yml 的 !*-pre 过滤
 git tag v2.6.4-c1-rc1
 git push origin v2.6.4-c1-rc1
 
@@ -401,7 +365,6 @@ git tag -d v2.6.4-c1-rc1
 | Workflow | URL |
 |----------|-----|
 | Release (Tag) | https://github.com/lymwhen/EasyTier/actions/workflows/release-tag.yml |
-| OHOS | https://github.com/lymwhen/EasyTier/actions/workflows/ohos.yml |
 | Test | https://github.com/lymwhen/EasyTier/actions/workflows/test.yml |
 | Releases | https://github.com/lymwhen/EasyTier/releases |
 
@@ -423,6 +386,6 @@ cargo clippy --all --fix        # 自动修复 Clippy
 ## 七、提交历史
 
 ```
-4e1bcbb feat: CI 全平台构建 + GitHub Release 自动发布 (v2.6.4-c1)   ← HEAD
+4e1bcbb feat: CI 全平台构建 + GitHub Release 自动发布 (v2.6.4-c1)   ← 历史提交
 8902cf1 fix: LuCI 刷新后 iframe 白屏 — last_path 被资源请求污染
 ```

@@ -2,7 +2,7 @@
 
 EasyTier Tauri v2 Android App 本地构建指南，覆盖 Ubuntu/WSL 与 Windows。
 
-> CI 全平台构建请参阅 [docs/CI全平台构建.md](CI全平台构建.md)。
+> CI 双平台构建请参阅 [docs/CI全平台构建.md](CI全平台构建.md)。
 
 ---
 

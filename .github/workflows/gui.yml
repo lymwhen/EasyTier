@@ -68,10 +68,10 @@ jobs:
             relevant: ${{ env.RELEVANT_PATHS }}
 
   check:
-    name: Check GUI (Linux)
+    name: Check GUI (Windows)
     needs: pre_job
     if: needs.pre_job.outputs.should_skip != 'true' && needs.pre_job.outputs.full_build != 'true'
-    runs-on: ubuntu-24.04
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
 
@@ -84,7 +84,7 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          shared-key: gui-check-x86_64-unknown-linux-gnu
+          shared-key: gui-check-x86_64-pc-windows-msvc
           save-if: ${{ github.event_name != 'pull_request' }}
 
       - name: Check GUI
@@ -95,37 +95,10 @@ jobs:
       fail-fast: true
       matrix:
         include:
-          - TARGET: x86_64-unknown-linux-musl
-            OS: ubuntu-24.04
-            GUI_TARGET: x86_64-unknown-linux-gnu
-            ARTIFACT_NAME: linux-x86_64
-          - TARGET: aarch64-unknown-linux-musl
-            OS: ubuntu-24.04-arm
-            GUI_TARGET: aarch64-unknown-linux-gnu
-            ARTIFACT_NAME: linux-aarch64
-
-          - TARGET: x86_64-apple-darwin
-            OS: macos-latest
-            GUI_TARGET: x86_64-apple-darwin
-            ARTIFACT_NAME: macos-x86_64
-          - TARGET: aarch64-apple-darwin
-            OS: macos-latest
-            GUI_TARGET: aarch64-apple-darwin
-            ARTIFACT_NAME: macos-aarch64
-
           - TARGET: x86_64-pc-windows-msvc
             OS: windows-latest
             GUI_TARGET: x86_64-pc-windows-msvc
             ARTIFACT_NAME: windows-x86_64
-          - TARGET: i686-pc-windows-msvc
-            OS: windows-latest
-            GUI_TARGET: i686-pc-windows-msvc
-            ARTIFACT_NAME: windows-i686
-          - TARGET: aarch64-pc-windows-msvc
-            OS: windows-11-arm
-            GUI_TARGET: aarch64-pc-windows-msvc
-            ARTIFACT_NAME: windows-arm64
-
     runs-on: ${{ matrix.OS }}
     env:
       NAME: easytier

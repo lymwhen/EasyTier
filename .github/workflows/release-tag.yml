@@ -40,55 +40,9 @@ jobs:
       max-parallel: 4
       matrix:
         include:
-          - TARGET: x86_64-unknown-linux-musl
-            OS: ubuntu-24.04
-            ARTIFACT_NAME: linux-x86_64
-          - TARGET: aarch64-unknown-linux-musl
-            OS: ubuntu-24.04-arm
-            ARTIFACT_NAME: linux-aarch64
-          - TARGET: riscv64gc-unknown-linux-musl
-            OS: ubuntu-24.04
-            ARTIFACT_NAME: linux-riscv64
-          - TARGET: loongarch64-unknown-linux-musl
-            OS: ubuntu-24.04
-            ARTIFACT_NAME: linux-loongarch64
-          - TARGET: armv7-unknown-linux-musleabihf
-            OS: ubuntu-24.04
-            ARTIFACT_NAME: linux-armv7hf
-          - TARGET: armv7-unknown-linux-musleabi
-            OS: ubuntu-24.04
-            ARTIFACT_NAME: linux-armv7
-          - TARGET: arm-unknown-linux-musleabihf
-            OS: ubuntu-24.04
-            ARTIFACT_NAME: linux-armhf
-          - TARGET: arm-unknown-linux-musleabi
-            OS: ubuntu-24.04
-            ARTIFACT_NAME: linux-arm
-          - TARGET: mips-unknown-linux-musl
-            OS: ubuntu-24.04
-            ARTIFACT_NAME: linux-mips
-          - TARGET: mipsel-unknown-linux-musl
-            OS: ubuntu-24.04
-            ARTIFACT_NAME: linux-mipsel
-          - TARGET: x86_64-unknown-freebsd
-            OS: ubuntu-24.04
-            ARTIFACT_NAME: freebsd-13.2-x86_64
-            BSD_VERSION: 13.2
-          - TARGET: x86_64-apple-darwin
-            OS: macos-latest
-            ARTIFACT_NAME: macos-x86_64
-          - TARGET: aarch64-apple-darwin
-            OS: macos-latest
-            ARTIFACT_NAME: macos-aarch64
           - TARGET: x86_64-pc-windows-msvc
             OS: windows-latest
             ARTIFACT_NAME: windows-x86_64
-          - TARGET: i686-pc-windows-msvc
-            OS: windows-latest
-            ARTIFACT_NAME: windows-i686
-          - TARGET: aarch64-pc-windows-msvc
-            OS: windows-11-arm
-            ARTIFACT_NAME: windows-arm64
     runs-on: ${{ matrix.OS }}
     env:
       TARGET: ${{ matrix.TARGET }}
@@ -207,36 +161,6 @@ jobs:
           name: easytier-${{ matrix.ARTIFACT_NAME }}
           path: ./artifacts/*
 
-  # ── Magisk Module ──────────────────────────────────────────────
-  build-magisk:
-    runs-on: ubuntu-latest
-    needs: build-core
-    if: ${{ !cancelled() }}
-    steps:
-      - uses: actions/checkout@v5
-
-      - name: Download Linux aarch64 binaries
-        uses: actions/download-artifact@v5
-        with:
-          name: easytier-linux-aarch64
-          path: ./downloaded-binaries/
-
-      - name: Prepare binaries
-        run: |
-          mkdir -p ./easytier-contrib/easytier-magisk/
-          cp ./downloaded-binaries/easytier-core ./easytier-contrib/easytier-magisk/
-          cp ./downloaded-binaries/easytier-cli ./easytier-contrib/easytier-magisk/
-          cp ./downloaded-binaries/easytier-web ./easytier-contrib/easytier-magisk/
-
-      - uses: actions/upload-artifact@v5
-        with:
-          name: Easytier-Magisk
-          path: |
-            ./easytier-contrib/easytier-magisk
-            !./easytier-contrib/easytier-magisk/build.sh
-            !./easytier-contrib/easytier-magisk/magisk_update.json
-          if-no-files-found: error
-
   # ── Desktop GUI ─────────────────────────────────────────────────
   build-gui:
     needs: build-web
@@ -245,34 +169,10 @@ jobs:
       max-parallel: 2
       matrix:
         include:
-          - TARGET: x86_64-unknown-linux-musl
-            OS: ubuntu-24.04
-            GUI_TARGET: x86_64-unknown-linux-gnu
-            ARTIFACT_NAME: linux-x86_64
-          - TARGET: aarch64-unknown-linux-musl
-            OS: ubuntu-24.04-arm
-            GUI_TARGET: aarch64-unknown-linux-gnu
-            ARTIFACT_NAME: linux-aarch64
-          - TARGET: x86_64-apple-darwin
-            OS: macos-latest
-            GUI_TARGET: x86_64-apple-darwin
-            ARTIFACT_NAME: macos-x86_64
-          - TARGET: aarch64-apple-darwin
-            OS: macos-latest
-            GUI_TARGET: aarch64-apple-darwin
-            ARTIFACT_NAME: macos-aarch64
           - TARGET: x86_64-pc-windows-msvc
             OS: windows-latest
             GUI_TARGET: x86_64-pc-windows-msvc
             ARTIFACT_NAME: windows-x86_64
-          - TARGET: i686-pc-windows-msvc
-            OS: windows-latest
-            GUI_TARGET: i686-pc-windows-msvc
-            ARTIFACT_NAME: windows-i686
-          - TARGET: aarch64-pc-windows-msvc
-            OS: windows-11-arm
-            GUI_TARGET: aarch64-pc-windows-msvc
-            ARTIFACT_NAME: windows-arm64
     runs-on: ${{ matrix.OS }}
     env:
       TARGET: ${{ matrix.TARGET }}
@@ -345,12 +245,6 @@ jobs:
         include:
           - TARGET: aarch64-linux-android
             ARCH: aarch64
-          - TARGET: armv7-linux-androideabi
-            ARCH: armv7
-          - TARGET: i686-linux-android
-            ARCH: i686
-          - TARGET: x86_64-linux-android
-            ARCH: x86_64
     runs-on: ubuntu-latest
     env:
       TARGET: ${{ matrix.TARGET }}
@@ -408,8 +302,8 @@ jobs:
   # ── GitHub Release ──────────────────────────────────────────────
   release:
     runs-on: ubuntu-latest
-    needs: [build-core, build-gui, build-mobile, build-magisk]
-    if: ${{ !cancelled() && needs.build-core.result == 'success' && needs.build-gui.result == 'success' && needs.build-mobile.result == 'success' && needs.build-magisk.result == 'success' }}
+    needs: [build-core, build-gui, build-mobile]
+    if: ${{ !cancelled() && needs.build-core.result == 'success' && needs.build-gui.result == 'success' && needs.build-mobile.result == 'success' }}
     permissions:
       contents: write
     steps:
@@ -432,9 +326,6 @@ jobs:
             name="${dir%/}"
             name="${name#all_artifacts/}"
             case "$name" in
-              Easytier-Magisk)
-                (cd "all_artifacts/$name" && zip -r "$RUNNER_TEMP/zipped_assets/${name}-${VERSION}.zip" .)
-                ;;
               easytier-gui-*|easytier-mobile-android-*)
                 find "all_artifacts/$name" -type f -exec mv {} "$RUNNER_TEMP/zipped_assets/" \;
                 ;;

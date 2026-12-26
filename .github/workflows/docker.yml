@@ -26,7 +26,8 @@ on:
 
 jobs:
   docker:
-    if: github.repository_owner == 'lymwhen'
+    # Fork policy: only Android aarch64 and Windows x86_64 are built.
+    if: false
     runs-on: ubuntu-latest
     steps:
       -

@@ -355,18 +355,15 @@ App 有意允许明文 HTTP 访问局域网地址（`usesCleartextTraffic`），
 | 文档 | 说明 |
 |------|------|
 | [本地 Android 构建](docs/本地Android构建.md) | 三步构建流程、指纹稳定性、Cargo 增量编译缓存 |
-| [CI 全平台构建](docs/CI全平台构建.md) | Tag 推送自动触发全平台构建 + GitHub Release 发布 |
+| [CI 双平台构建](docs/CI全平台构建.md) | Tag 推送自动触发 Android aarch64 / Windows x86_64 构建 + GitHub Release 发布 |
 | [项目详细架构](docs/project.md) | 功能清单、UI 设计、重难点技术方案、配置规范 |
 
 ### CI 构建矩阵
 
 | 平台 | 产物 | 架构 |
 |------|------|------|
-| 🐧 Linux | deb / rpm / AppImage | x86_64, aarch64 |
-| 🍎 macOS | dmg | x86_64, aarch64 |
-| 🪟 Windows | nsis installer (.exe) | x86_64, i686, aarch64 |
-| 📱 Android | APK | aarch64, armv7, i686, x86_64 |
-| 🔧 CLI | 二进制 | 16 个目标 (含 MIPS/LoongArch/RISC-V/FreeBSD) |
+| 🪟 Windows | nsis installer (.exe) + CLI 二进制压缩包 | x86_64 |
+| 📱 Android | APK | aarch64 |
 
 ---
 
@@ -376,7 +373,7 @@ App 有意允许明文 HTTP 访问局域网地址（`usesCleartextTraffic`），
 |------|------|
 | [docs/project.md](docs/project.md) | 详细架构、设计决策、相对上游的完整变更清单 |
 | [docs/本地Android构建.md](docs/本地Android构建.md) | Windows/WSL 本地构建 APK 的流程与踩坑 |
-| [docs/CI全平台构建.md](docs/CI全平台构建.md) | Tag 推送触发的全平台构建与 Release 发布 |
+| [docs/CI全平台构建.md](docs/CI全平台构建.md) | Tag 推送触发的 Android aarch64 / Windows x86_64 构建与 Release 发布 |
 | [docs/电脑性能监测功能.md](docs/电脑性能监测功能.md) | 代理端性能接口与前端图表实现 |
 | [docs/远程GUI启动.md](docs/远程GUI启动.md) | 应用类命令的会话投递方案（`INTERACTIVE`）、环境等价性实测，以及已过时的计划任务路线存档 |
 | [docs/远程会话创建研究.md](../luci-app-wolplus/docs/远程会话创建研究.md) | 会话创建的方案判决矩阵与根因发现过程 |

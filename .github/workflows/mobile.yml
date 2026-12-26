@@ -71,7 +71,7 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        ARCH: ${{ fromJSON(needs.pre_job.outputs.full_build == 'true' && '["aarch64", "armv7", "i686", "x86_64"]' || '["aarch64"]') }}
+        ARCH: [aarch64]
     runs-on: ubuntu-latest
     env:
       NAME: easytier
